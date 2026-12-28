@@ -1,5 +1,5 @@
 // The songs on the iPod: Apple's when brands.js finds them, otherwise these invented ones.
-import { loadSongs } from './brands.js?v=93d2ed5422';
+import { loadSongs } from './brands.js?v=686e50c8bf';
 
 const ALBUMS = [
   ['Paper Lanterns', 'Harbour Street', 'Alternative', 'M. Okafor', ['Low Tide', 'Paper Lanterns', 'Ferry to Nowhere', 'Salt on the Window']],

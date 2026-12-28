@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=93d2ed5422">
-<link rel="apple-touch-icon" href="icon.png?v=93d2ed5422">
+<link rel="icon" href="icon.png?v=686e50c8bf">
+<link rel="apple-touch-icon" href="icon.png?v=686e50c8bf">
 <title>Music player</title>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
@@ -31,7 +31,7 @@
   .front { transform: translateZ(calc(9.95 * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=93d2ed5422) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=686e50c8bf) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -102,18 +102,18 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setLocked, tick, titleOf, tuned } from './ipod.js?v=93d2ed5422';
-  import { WIDTH, HEIGHT, draw } from './screen.js?v=93d2ed5422';
-  import { createBody } from './body.js?v=93d2ed5422';
-  import { createPress } from './press.js?v=93d2ed5422';
-  import { createSound } from './sound.js?v=93d2ed5422';
-  import { applyTuning, tuning } from './tuning.js?v=93d2ed5422';
-  import { createTilt } from './tilt.js?v=93d2ed5422';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=93d2ed5422';
-  import { LAYOUT } from './model.js?v=93d2ed5422';
-  import { NAME } from './brands.js?v=93d2ed5422';
-  import { CLIENT_ID, createPlayer, loadLibrary, resume, signIn, signOut } from './spotify.js?v=93d2ed5422';
-  import { BODY, axes, pointOnFront, shortestTurn } from './view.js?v=93d2ed5422';
+  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setLocked, tick, titleOf, tuned } from './ipod.js?v=686e50c8bf';
+  import { WIDTH, HEIGHT, draw } from './screen.js?v=686e50c8bf';
+  import { createBody } from './body.js?v=686e50c8bf';
+  import { createPress } from './press.js?v=686e50c8bf';
+  import { createSound } from './sound.js?v=686e50c8bf';
+  import { applyTuning, tuning } from './tuning.js?v=686e50c8bf';
+  import { createTilt } from './tilt.js?v=686e50c8bf';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=686e50c8bf';
+  import { LAYOUT } from './model.js?v=686e50c8bf';
+  import { NAME } from './brands.js?v=686e50c8bf';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=686e50c8bf';
+  import { BODY, axes, pointOnFront, shortestTurn } from './view.js?v=686e50c8bf';
 
   const LCD_MM = 38.4;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -361,6 +361,7 @@
     simulator.request = null;
     if (request?.view) show(request.view);
     if (request?.spotify) spotifyPressed();
+    if (request?.ownApp) location.assign('own-app.html');
     if (request?.copy) copyValues(current(ipod));
     if (request?.size) {
       simulator.size = request.size;
@@ -437,7 +438,7 @@
   });
   let spotifyPressed;
   async function connectSpotify() {
-    const state = simulator.spotify = { connected: false, note: 'Fill the player with your playlists and liked songs. Needs Spotify Premium.' };
+    const state = simulator.spotify = { connected: false, ownApp: Boolean(ownApp()), note: 'Play your own songs here. Needs Spotify Premium.' };
     const tell = (text) => { state.note = text; };
     spotifyPressed = () => {
       if (!state.connected) return signIn().catch(() => tell('This browser cannot connect.'));

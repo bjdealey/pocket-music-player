@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BODY, EYE, axes, pointOnFront, shortestTurn } from './view.js?v=93d2ed5422';
+import { BODY, EYE, axes, pointOnFront, shortestTurn } from './view.js?v=686e50c8bf';
 
 // Where a point of the body appears, from the middle of the stage.
 function project(view, point) {

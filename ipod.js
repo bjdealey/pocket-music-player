@@ -1,8 +1,8 @@
 // Menu model for the first-generation iPod. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=93d2ed5422';
-import { NAME, SERIAL } from './brands.js?v=93d2ed5422';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js?v=93d2ed5422';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=93d2ed5422';
+import { createGame, movePaddle, serve, step } from './brick.js?v=686e50c8bf';
+import { NAME, SERIAL } from './brands.js?v=686e50c8bf';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js?v=686e50c8bf';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=686e50c8bf';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -201,7 +201,9 @@ const SCREENS = {
   },
   spotify: {
     title: 'Spotify',
-    rows: ({ simulator }) => [{ label: simulator.spotify.connected ? 'Disconnect' : 'Connect', request: 'spotify' }],
+    rows: ({ simulator: { spotify } }) => (spotify.connected
+      ? [{ label: 'Disconnect', request: 'spotify' }]
+      : [{ label: 'Connect', request: 'spotify' }, { label: 'My Own App', value: spotify.ownApp ? 'On' : 'Off', request: 'ownApp' }]),
     note: ({ simulator }) => simulator.spotify.note,
   },
   choice: { rows: (ipod, screen) => valuesOf(ipod, screen.setting).map((value) => ({ label: value, choose: value })) },
@@ -231,7 +233,7 @@ export function createIpod(version = '1.0', random = Math.random) {
     held: {}, // button -> { seconds, used }: "used" means a hold already acted, so release does nothing
     carry: 0, // wheel counts not yet worth a full row
     buffer: [], // songs already read from the disk
-    // spotify is { connected, note } once the page offers it; view is null when turned by hand.
+    // spotify is { connected, ownApp, note } once the page offers it; view is null when turned by hand.
     simulator: { size: SIZES[0], view: VIEWS[0], density: 96 / 25.4, speed: 0, tilt: null, spotify: null, underlined: false, request: null },
     idle: 0, sleepLeft: 0, clicks: 0, random, now: () => new Date(),
   };

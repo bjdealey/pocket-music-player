@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tuning } from './tuning.js?v=93d2ed5422';
-import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js?v=93d2ed5422';
-import { HEIGHT, WIDTH, draw } from './screen.js?v=93d2ed5422';
-import { LIGHT, measure } from './font.js?v=93d2ed5422';
+import { tuning } from './tuning.js?v=686e50c8bf';
+import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js?v=686e50c8bf';
+import { HEIGHT, WIDTH, draw } from './screen.js?v=686e50c8bf';
+import { LIGHT, measure } from './font.js?v=686e50c8bf';
 
 const labels = (ipod) => rowsOf(ipod).map((row) => row.label);
 function choose(ipod, label) {
@@ -643,6 +643,7 @@ test('Simulator is the last row of Settings in every version, and asks the page 
   assert.equal(ipod.simulator.tilt, false);
   ipod.simulator.spotify = { connected: false, note: 'A note that is long enough to need two lines.' };
   assert.deepEqual(ask('Spotify', 'Connect'), { spotify: true });
+  assert.deepEqual(ask('My Own App'), { ownApp: true });
   assert.equal(draw(ipod).length, WIDTH * HEIGHT);
   press(ipod, 'menu');
   ipod.simulator.size = 'Fill Screen'; // the page has done it, and the view is now locked

@@ -1,6 +1,7 @@
-// Plays the listener's own Spotify songs. Needs Spotify Premium, and a listener whom the app's owner has added on Spotify's site.
+// Plays the listener's own Spotify songs. Needs Spotify Premium, and a listener whom the app's owner has added on Spotify's
+// site. Anyone else can use a Spotify app of their own: own-app.html.
 // Spotify's audio may not be mixed with other sound, so sound.js stays silent while it plays.
-import { groupBy, sortedByTitle } from './library.js?v=93d2ed5422';
+import { groupBy, sortedByTitle } from './library.js?v=686e50c8bf';
 
 // From developer.spotify.com/dashboard. Not a secret: every visitor's browser sends it. Empty hides everything about Spotify.
 export const CLIENT_ID = 'b3cba2a6e8994eec849cd17ead0592b0';
@@ -8,6 +9,7 @@ const SCOPES = 'streaming user-read-email user-read-private user-modify-playback
 const ACCOUNTS = 'https://accounts.spotify.com';
 const API = 'https://api.spotify.com/v1';
 const STORED = 'ipod-1g-spotify';
+const STORED_APP = 'ipod-1g-spotify-app';
 const MOST_SONGS = 1000; // shortcut: newest liked songs, and first songs of a playlist; raise it if someone needs more
 const LONGEST_WAIT_SECONDS = 10;
 const DRIFT_SECONDS = 1.5;
@@ -15,20 +17,28 @@ const END_SECONDS = 3;
 const START_MS = 15000; // longer than this, and the song will not play at all
 const SETTLE_MS = 1500; // Spotify's reports lag behind our commands
 
-const read = (store) => { try { return JSON.parse(store.getItem(STORED)); } catch { return null; } };
-const write = (store, value) => { try { value ? store.setItem(STORED, JSON.stringify(value)) : store.removeItem(STORED); } catch { /* not saved */ } };
+const read = (store, key = STORED) => { try { return JSON.parse(store.getItem(key)); } catch { return null; } };
+const write = (store, value, key = STORED) => { try { value ? store.setItem(key, JSON.stringify(value)) : store.removeItem(key); } catch { /* not saved */ } };
 
 let session = null; // { access, refresh, until }
-const pageAddress = () => location.origin + location.pathname.replace(/index\.html$/, '');
+// Where Spotify sends the listener back to: the iPod's page, also when asked from own-app.html.
+export const pageAddress = () => location.origin + location.pathname.replace(/[^/]*$/, '');
 const base64url = (data) => btoa(String.fromCharCode(...new Uint8Array(data))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 const random = () => base64url(crypto.getRandomValues(new Uint8Array(48)));
+
+// The Client ID of the listener's own Spotify app, if they gave one.
+export const ownApp = () => read(localStorage, STORED_APP);
+export function useOwnApp(id) {
+  if (id !== ownApp()) signOut(); // a sign-in belongs to the app it was made with
+  write(localStorage, id, STORED_APP);
+}
 
 export async function signIn() {
   const [verifier, state] = [random(), random()];
   write(sessionStorage, { verifier, state });
   const challenge = base64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   location.assign(`${ACCOUNTS}/authorize?${new URLSearchParams({
-    client_id: CLIENT_ID, response_type: 'code', redirect_uri: pageAddress(), scope: SCOPES, state, code_challenge_method: 'S256', code_challenge: challenge,
+    client_id: ownApp() ?? CLIENT_ID, response_type: 'code', redirect_uri: pageAddress(), scope: SCOPES, state, code_challenge_method: 'S256', code_challenge: challenge,
   })}`);
 }
 
@@ -38,7 +48,7 @@ export function signOut() {
 }
 
 async function requestToken(fields) {
-  const response = await fetch(`${ACCOUNTS}/api/token`, { method: 'POST', body: new URLSearchParams({ client_id: CLIENT_ID, ...fields }) });
+  const response = await fetch(`${ACCOUNTS}/api/token`, { method: 'POST', body: new URLSearchParams({ client_id: ownApp() ?? CLIENT_ID, ...fields }) });
   const answer = await response.json().catch(() => ({}));
   if (!response.ok) {
     if (answer.error === 'invalid_grant') signOut(); // the sign-in has run out; anything else may work later
@@ -79,7 +89,7 @@ async function call(path, options, tries = 3) {
     }
   }
   if (response.status === 429) throw new Error('Spotify asks to wait. Try later.');
-  if (response.status === 403) throw new Error('Spotify refused. Is this account Premium, and on the app\'s list?');
+  if (response.status === 403) throw new Error('Spotify refused. Disconnect, then try My Own App. Needs Premium.');
   if (!response.ok) throw new Error('Spotify did not answer.');
   return response.status === 204 ? null : response.json().catch(() => null);
 }
