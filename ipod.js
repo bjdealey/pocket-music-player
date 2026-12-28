@@ -1,0 +1,565 @@
+// Menu model for the first-generation iPod. No drawing and no browser code here.
+import { createGame, movePaddle, serve, step } from './brick.js';
+import { NAME, SERIAL } from './brands.js';
+import { albumOrder, artists, available, groupBy, playlists, songs } from './library.js';
+import { tuning } from './tuning.js';
+
+const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
+  'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
+  'Treble Booster', 'Treble Reducer', 'Vocal Booster'];
+
+// The first value is the default. "inline" settings change in place; the others open a list.
+const SETTINGS = {
+  shuffle: { label: 'Shuffle', inline: true },
+  repeat: { label: 'Repeat', inline: true, values: ['Off', 'One', 'All'] },
+  soundCheck: { label: 'Sound Check', inline: true, values: ['Off', 'On'] },
+  equalizer: { label: 'EQ', values: EQUALIZERS, valueInLabel: true },
+  backlight: { label: 'Backlight Timer', values: ['Off', '2 Seconds', '5 Seconds', '10 Seconds', 'Always On'] },
+  contrast: { label: 'Contrast', values: ['Normal', 'Darker', 'Lighter'] },
+  clicker: { label: 'Clicker', inline: true, values: ['On', 'Off'] },
+  sleep: { label: 'Sleep Timer', values: ['Off', '15 Minutes', '30 Minutes', '60 Minutes', '90 Minutes', '120 Minutes'] },
+  startupVolume: { label: 'Startup Volume', values: ['Last Used', 'Low', 'Medium', 'High'] },
+  language: { label: 'Language', values: ['English', 'Français', 'Deutsch', 'Japanese'] },
+};
+const MORE_LANGUAGES = [...SETTINGS.language.values, 'Korean', 'Simplified Chinese', 'Traditional Chinese'];
+
+// Everything that differs between software versions. Sources and gaps: docs/ipod-1g-spec.md, section 10.
+export const RELEASES = {
+  '1.0': {
+    main: ['playlists', 'artists', 'songs', 'settings', 'about'],
+    settings: ['shuffle', 'repeat', 'backlight', 'contrast', 'clicker', 'sleep', 'startupVolume', 'language'],
+    shuffle: ['Off', 'On'],
+    holdSelectOnAbout: 'brick',
+    selectOnNowPlaying: 'toggleTime',
+    times: 'beside',
+  },
+  '1.1': {
+    main: ['playlists', 'artists', 'songs', 'contacts', 'settings', 'about'],
+    settings: ['shuffle', 'repeat', 'equalizer', 'backlight', 'contrast', 'clicker', 'sleep', 'startupVolume', 'language'],
+    shuffle: ['Off', 'Songs', 'Albums'],
+    language: MORE_LANGUAGES,
+    holdSelectOnAbout: 'brick',
+    selectOnNowPlaying: 'scrub',
+    times: 'below',
+  },
+  '1.2': {
+    main: ['playlists', 'browse', 'extras', 'settings', 'about'],
+    settings: ['shuffle', 'repeat', 'soundCheck', 'equalizer', 'backlight', 'contrast', 'clicker', 'sleep', 'startupVolume', 'language'],
+    shuffle: ['Off', 'Songs', 'Albums'],
+    language: MORE_LANGUAGES,
+    selectOnNowPlaying: 'scrub',
+    times: 'below',
+    cableMessages: true,
+  },
+};
+RELEASES['1.3'] = {
+  ...RELEASES['1.2'],
+  main: ['playlists', 'browse', 'extras', 'settings', 'light'],
+  settings: ['about', ...RELEASES['1.2'].settings],
+  look: 'later',
+};
+RELEASES['1.5'] = { ...RELEASES['1.3'], main: ['music', 'extras', 'settings', 'shuffleSongs', 'light'], extras: ['clock', 'contacts', 'calendar'] };
+
+const BOOT_SECONDS = 2;
+const UPDATE_SECONDS = 4;
+export const VISIBLE_ROWS = 6;
+
+// From Rockbox. The rest of the wheel's feel is in tuning.js.
+export const COUNTS_PER_TURN = 96;
+const HOLD_SELECT_SECONDS = 5;
+const SEEK_RATE = 10;
+const RESTART_AFTER = 3;
+const VOLUME_BAR_SECONDS = 2;
+
+// The disk spins up to fill the memory, then stops. Waits come from reviews of the launch model.
+const BUFFERED_SONGS = 7;
+const SPIN_UP_SECONDS = 4.5;
+const REFILL_SECONDS = 2.5;
+const IDLE_OFF_SECONDS = 120;
+const STARTUP_VOLUMES = { Low: 25, Medium: 50, High: 75 };
+
+const valuesOf = (ipod, key) => RELEASES[ipod.version][key] ?? SETTINGS[key].values;
+const defaults = (version) =>
+  Object.fromEntries(RELEASES[version].settings.filter((key) => SETTINGS[key]).map((key) => [key, valuesOf({ version }, key)[0]]));
+
+const link = (id) => ({ label: SCREENS[id].title, open: { id } });
+// Built once: with a full iPod these lists are too long to rebuild for every frame.
+const groups = (lists) => {
+  const rows = lists.map(([name, list]) => ({ label: name, open: { id: 'list', title: name, songs: list }, play: list }));
+  return () => rows;
+};
+const songRows = (list) => list.map((song) => ({ label: song.title, start: { list, song } }));
+const allSongRows = songRows(songs);
+const playlistRows = groups(playlists);
+
+// Rows of the main menu that act at once instead of opening a screen.
+const ACTIONS = { light: { label: 'Backlight', light: true }, shuffleSongs: { label: 'Shuffle Songs', shuffleSongs: true } };
+
+// Contact cards and help: bold lines stand out, "space" leaves a gap above, a value stands at the right.
+const CONTACTS = {
+  Instructions: ['Your player can hold up', 'to 1,000 contacts.', 'Turn on disk use, then', 'drag contacts from your', 'address book into its', 'Contacts folder.', 'Eject it, and find them', 'on this screen.'].map((label) => ({ label })),
+  Sample: [
+    { label: 'Sample', bold: true }, { label: 'Accountant', space: true }, { label: 'Sample Company, Inc.' },
+    { label: 'Phone', bold: true, space: true }, { label: 'Home:', value: '408-555-9292' }, { label: 'Work:', value: '408-555-3131' },
+    { label: 'Mobile:', value: '408-555-1010' },
+  ],
+};
+export const VISIBLE_LINES = 8;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const dateText = (date) => `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+
+const SCREENS = {
+  main: {
+    title: NAME,
+    rows: (ipod) => [
+      ...RELEASES[ipod.version].main.map((id) => ACTIONS[id] ?? link(id)),
+      ...(ipod.queue ? [{ label: 'Now Playing', open: { id: 'nowPlaying' } }] : []),
+    ],
+  },
+  playlists: { title: 'Playlists', rows: playlistRows },
+  music: {
+    title: 'Music',
+    rows: () => [...['playlists', 'artists', 'albums', 'songs', 'genres', 'composers'].map(link), { label: 'Audiobooks', open: { id: 'list', title: 'Audiobooks', songs: [] } }],
+  },
+  browse: { title: 'Browse', rows: () => ['artists', 'albums', 'songs', 'genres', 'composers'].map(link) },
+  artists: { title: 'Artists', rows: groups(artists) },
+  albums: { title: 'Albums', rows: groups(groupBy(albumOrder, 'album')) },
+  genres: { title: 'Genres', rows: groups(groupBy(albumOrder, 'genre')) },
+  composers: { title: 'Composers', rows: groups(groupBy(albumOrder, 'composer')) },
+  songs: { title: 'Songs', rows: () => allSongRows },
+  list: { rows: (ipod, screen) => songRows(screen.songs) },
+  extras: { title: 'Extras', rows: (ipod) => [...(RELEASES[ipod.version].extras ?? ['contacts', 'calendar', 'clock']).map(link), { label: 'Game', open: { id: 'brick' } }] },
+  contacts: { title: 'Contacts', rows: () => Object.keys(CONTACTS).map((label) => ({ label, open: { id: 'contact', title: 'Contacts', lines: CONTACTS[label] } })) },
+  contact: { plain: true, rows: (ipod, screen) => screen.lines },
+  calendar: { title: 'Calendar', plain: true, rows: (ipod, screen) => [{ label: dateText(screen.day) }] },
+  clock: { title: 'Clock', plain: true, rows: (ipod) => [{ label: dateText(ipod.now()) }] },
+  settings: {
+    title: 'Settings',
+    rows: (ipod) => [
+      ...RELEASES[ipod.version].settings.map((key) => {
+        if (!SETTINGS[key]) return link(key);
+        const { label, inline, valueInLabel } = SETTINGS[key];
+        const value = ipod.settings[key];
+        if (inline) return { label, value, cycle: key };
+        return { label: valueInLabel ? `${label} - ${value}` : label, open: { id: 'choice', title: label, setting: key } };
+      }),
+      link('reset'),
+    ],
+  },
+  choice: { rows: (ipod, screen) => valuesOf(ipod, screen.setting).map((value) => ({ label: value, choose: value })) },
+  reset: { title: 'Reset All Settings', rows: () => [{ label: 'Cancel', back: true }, { label: 'Reset', reset: true }] },
+  about: {
+    title: 'About',
+    plain: true,
+    rows: (ipod) => [
+      { label: NAME, centered: true },
+      { label: 'Songs', value: String(songs.length) },
+      { label: 'Capacity', value: '4.6 GB' },
+      { label: 'Available', value: available },
+      { label: 'Version', value: ipod.version },
+      { label: 'S/N', value: SERIAL },
+    ],
+  },
+  nowPlaying: { title: 'Now Playing', rows: () => [] },
+  brick: { title: 'Brick', rows: () => [] },
+};
+
+export function createIpod(version = '1.0', random = Math.random) {
+  return {
+    version, settings: defaults(version), stack: [entry({ id: 'main' })], queue: null, booting: 0,
+    on: true, locked: false, lit: false, litSeconds: 0, volume: 50, volumeBar: 0,
+    battery: { level: 1, charging: false },
+    cable: null, // seconds since the FireWire cable went in
+    held: {}, // button -> { seconds, used }: "used" means a hold already acted, so release does nothing
+    carry: 0, // wheel counts not yet worth a full row
+    buffer: [], // songs already read from the disk
+    idle: 0, sleepLeft: 0, clicks: 0, random, now: () => new Date(),
+  };
+}
+
+const entry = (screen) => ({ ...screen, selected: 0, top: 0 });
+export const current = (ipod) => ipod.stack.at(-1);
+export const titleOf = (screen) => screen.title ?? SCREENS[screen.id].title;
+export const rowsOf = (ipod, screen = current(ipod)) => SCREENS[screen.id].rows(ipod, screen);
+// Plain screens show text without a selected row.
+export const isPlain = (screen) => Boolean(SCREENS[screen.id].plain);
+export const nowPlaying = ({ queue }) => queue.list[queue.index];
+
+function select(screen, index) {
+  screen.selected = index;
+  screen.top = Math.min(Math.max(screen.top, index - VISIBLE_ROWS + 1), index);
+}
+
+function open(ipod, screen) {
+  ipod.stack.push(entry(screen));
+  if (screen.id === 'brick') current(ipod).game = createGame();
+  if (screen.id === 'calendar') showDay(current(ipod), ipod.now());
+  if (screen.setting) select(current(ipod), valuesOf(ipod, screen.setting).indexOf(ipod.settings[screen.setting]));
+}
+
+function showDay(screen, day) {
+  screen.day = day;
+  screen.title = `${MONTHS[day.getMonth()]} ${day.getFullYear()}`;
+}
+
+// Another month keeps the day, or takes the last one the month has.
+function turnMonth(screen, months) {
+  const { day } = screen;
+  const last = new Date(day.getFullYear(), day.getMonth() + months + 1, 0);
+  last.setDate(Math.min(day.getDate(), last.getDate()));
+  showDay(screen, last);
+}
+
+function shuffled(ipod, items) {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(ipod.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+// Puts the source list in playing order. With no song given, shuffle also picks where to start.
+function arrange(ipod, source, song) {
+  const mode = ipod.settings.shuffle;
+  if (mode === 'Off') return { list: source, index: song ? source.indexOf(song) : 0 };
+  if (mode === 'Albums') {
+    const albums = shuffled(ipod, new Set(source.map(({ album }) => album)));
+    if (song) albums.sort((a, b) => (b === song.album) - (a === song.album));
+    const list = albums.flatMap((album) => source.filter((other) => other.album === album));
+    return { list, index: song ? list.indexOf(song) : 0 };
+  }
+  const list = shuffled(ipod, source);
+  if (song) list.sort((a, b) => (b === song) - (a === song));
+  return { list, index: 0 };
+}
+
+function rearrange(ipod) {
+  if (ipod.queue) Object.assign(ipod.queue, arrange(ipod, ipod.queue.source, nowPlaying(ipod)));
+}
+
+function start(ipod, source, song) {
+  ipod.queue = { source, ...arrange(ipod, source, song), seconds: 0, shownFor: 0, wait: 0, playing: true, showRemaining: false, scrubbing: false };
+  readDisk(ipod);
+  open(ipod, { id: 'nowPlaying' });
+}
+
+function readDisk(ipod) {
+  const { queue, buffer } = ipod;
+  queue.wait = 0;
+  if (buffer.includes(nowPlaying(ipod))) return;
+  queue.wait = buffer.length ? REFILL_SECONDS : SPIN_UP_SECONDS;
+  fillBuffer(ipod);
+}
+
+function fillBuffer({ buffer, queue }) {
+  buffer.splice(0, buffer.length, ...queue.list.slice(queue.index, queue.index + BUFFERED_SONGS));
+}
+
+export const isAudible = ({ on, queue, held }) =>
+  Boolean(on && queue?.playing && !queue.wait && !queue.scrubbing && !held.next?.used && !held.previous?.used);
+
+// Real iPods were updated from a computer. Switching here is this simulator's own addition.
+export function switchVersion(ipod, version) {
+  const settings = defaults(version);
+  for (const key in settings) {
+    if (valuesOf({ version }, key).includes(ipod.settings[key])) settings[key] = ipod.settings[key];
+  }
+  restart(ipod, version, settings);
+}
+
+function restart(ipod, version, settings) {
+  const { volume, locked, lit, litSeconds, held, clicks, random, now, battery, cable } = ipod;
+  Object.assign(ipod, createIpod(version, random), { settings, booting: BOOT_SECONDS, volume, locked, lit, litSeconds, held, clicks, now, battery, cable });
+  settings.sleep = 'Off';
+  setStartupVolume(ipod);
+}
+
+function setStartupVolume(ipod) {
+  ipod.volume = STARTUP_VOLUMES[ipod.settings.startupVolume] ?? ipod.volume;
+}
+
+function click(ipod) {
+  if (ipod.settings.clicker === 'On') ipod.clicks += 1;
+}
+
+function touchBacklight(ipod) {
+  const choice = ipod.settings.backlight;
+  if (choice === 'Off') return;
+  ipod.lit = true;
+  ipod.litSeconds = choice === 'Always On' ? Infinity : parseInt(choice, 10);
+}
+
+function switchLight(ipod) {
+  ipod.lit = !ipod.lit;
+  ipod.litSeconds = Infinity;
+}
+
+function powerOff(ipod) {
+  ipod.on = false;
+  ipod.lit = false;
+  ipod.settings.sleep = 'Off';
+  ipod.sleepLeft = 0;
+  ipod.buffer = [];
+  if (ipod.queue) Object.assign(ipod.queue, { playing: false, scrubbing: false });
+}
+
+// Since 1.2 a connected iPod says when the cable may come out, and does nothing else.
+export function cableMessage({ version, cable }) {
+  if (cable === null || !RELEASES[version].cableMessages) return null;
+  return cable < UPDATE_SECONDS ? { text: 'Do not disconnect' } : { text: 'OK to disconnect', safe: true };
+}
+
+export function setCable(ipod, plugged) {
+  const blocked = cableMessage(ipod);
+  ipod.cable = plugged ? 0 : null;
+  if (blocked) return restart(ipod, ipod.version, ipod.settings);
+  if (!cableMessage(ipod)) return;
+  releaseAll(ipod);
+  ipod.on = true;
+  if (ipod.queue) Object.assign(ipod.queue, { playing: false, scrubbing: false });
+}
+
+export function setLocked(ipod, locked) {
+  ipod.locked = locked;
+  ipod.held = {};
+}
+
+export function buttonDown(ipod, button) {
+  if (ipod.locked || ipod.held[button] || cableMessage(ipod)) return;
+  ipod.held[button] = { seconds: 0, used: !ipod.on };
+  ipod.idle = 0;
+  click(ipod);
+  if (ipod.on) return;
+  ipod.on = true;
+  setStartupVolume(ipod);
+  touchBacklight(ipod);
+}
+
+export function buttonUp(ipod, button) {
+  const hold = ipod.held[button];
+  delete ipod.held[button];
+  if (!hold || hold.used || !ipod.on) return;
+  const switchesLight = !ipod.booting && button === 'select' && rowsOf(ipod)[current(ipod).selected]?.light;
+  press(ipod, button);
+  if (!switchesLight) touchBacklight(ipod);
+}
+
+// Lets go of every button without pressing it, for example when the window loses focus.
+export function releaseAll(ipod) {
+  ipod.held = {};
+}
+
+function tickHolds(ipod, seconds) {
+  const { held } = ipod;
+  for (const button in held) held[button].seconds += seconds;
+
+  if (held.menu && held.play) {
+    const together = Math.min(held.menu.seconds, held.play.seconds);
+    if (together >= tuning.reset && !(held.menu.used && held.play.used)) {
+      restart(ipod, ipod.version, ipod.settings);
+      held.menu.used = held.play.used = true;
+    }
+    return;
+  }
+  for (const button of ['menu', 'play', 'select']) {
+    const hold = held[button];
+    if (!hold || hold.used || ipod.booting || hold.seconds < (tuning[button] ?? HOLD_SELECT_SECONDS)) continue;
+    const secret = button === 'select' && current(ipod).id === 'about' && RELEASES[ipod.version].holdSelectOnAbout;
+    if (button === 'select' && !secret) continue;
+    hold.used = true;
+    if (secret) open(ipod, { id: secret });
+    else if (button === 'play') powerOff(ipod);
+    else switchLight(ipod);
+  }
+}
+
+function seekDirection({ held, queue, booting }) {
+  if (!queue || booting) return 0;
+  const active = (button) => {
+    const hold = held[button];
+    if (!hold || hold.seconds < tuning.skip) return 0;
+    hold.used = true;
+    return 1;
+  };
+  return active('next') - active('previous');
+}
+
+function skip(ipod, direction) {
+  const { queue } = ipod;
+  if (!queue) return;
+  queue.scrubbing = false;
+  if (direction < 0 && (queue.seconds > RESTART_AFTER || queue.index === 0)) queue.seconds = 0;
+  else if (moveTo(ipod, queue.index + direction)) readDisk(ipod);
+}
+
+// Returns false when the list is over and the queue has ended.
+function moveTo(ipod, index) {
+  const { queue } = ipod;
+  const past = index >= queue.list.length;
+  if (past && ipod.settings.repeat !== 'All') {
+    endQueue(ipod);
+    return false;
+  }
+  Object.assign(queue, { index: past ? 0 : index, seconds: 0, shownFor: 0 });
+  return true;
+}
+
+// The next song is read ahead of time, so there is no wait between songs.
+function finishSong(ipod) {
+  const { queue } = ipod;
+  if (ipod.settings.repeat === 'One') queue.seconds = 0;
+  else if (moveTo(ipod, queue.index + 1) && !ipod.buffer.includes(nowPlaying(ipod))) fillBuffer(ipod);
+}
+
+function endQueue(ipod) {
+  ipod.queue = null;
+  ipod.stack = ipod.stack.filter((screen) => screen.id !== 'nowPlaying');
+  const { selected } = current(ipod);
+  select(current(ipod), Math.max(Math.min(selected, rowsOf(ipod).length - 1), 0));
+  // The main menu has just lost its Now Playing row, so it may be scrolled too far.
+  const main = ipod.stack[0];
+  main.top = Math.min(main.top, Math.max(rowsOf(ipod, main).length - VISIBLE_ROWS, 0));
+}
+
+export function press(ipod, button) {
+  if (ipod.booting) return;
+  const screen = current(ipod);
+
+  if (button === 'menu') {
+    if (ipod.queue) ipod.queue.scrubbing = false;
+    if (ipod.stack.length > 1) ipod.stack.pop();
+    return;
+  }
+
+  if (button === 'next' || button === 'previous') {
+    const direction = button === 'next' ? 1 : -1;
+    return screen.day ? turnMonth(screen, direction) : skip(ipod, direction);
+  }
+
+  const row = rowsOf(ipod)[screen.selected];
+  if (button === 'play') {
+    if (row?.play) start(ipod, row.play);
+    else if (ipod.queue) {
+      ipod.queue.playing = !ipod.queue.playing;
+      if (ipod.queue.playing) readDisk(ipod);
+    }
+    return;
+  }
+
+  if (screen.id === 'brick') {
+    serve(screen.game);
+  } else if (screen.id === 'nowPlaying') {
+    const field = RELEASES[ipod.version].selectOnNowPlaying === 'scrub' ? 'scrubbing' : 'showRemaining';
+    ipod.queue[field] = !ipod.queue[field];
+  } else if (row?.light) {
+    switchLight(ipod);
+  } else if (row?.shuffleSongs) {
+    ipod.settings.shuffle = 'Songs';
+    start(ipod, songs);
+  } else if (row?.open) {
+    open(ipod, row.open);
+  } else if (row?.start) {
+    start(ipod, row.start.list, row.start.song);
+  } else if (row?.cycle) {
+    const values = valuesOf(ipod, row.cycle);
+    ipod.settings[row.cycle] = values[(values.indexOf(row.value) + 1) % values.length];
+    if (row.cycle === 'shuffle') rearrange(ipod);
+  } else if (row?.choose) {
+    ipod.settings[screen.setting] = row.choose;
+    if (screen.setting === 'backlight' && row.choose === 'Off') ipod.lit = false;
+    if (screen.setting === 'sleep') ipod.sleepLeft = (parseInt(row.choose, 10) || 0) * 60;
+    ipod.stack.pop();
+  } else if (row?.back || row?.reset) {
+    if (row.reset) {
+      ipod.settings = defaults(ipod.version);
+      ipod.sleepLeft = 0;
+      rearrange(ipod);
+    }
+    ipod.stack.pop();
+  }
+}
+
+// Moves the selection by rows. On Now Playing, one step is a wheel count of volume or 1 second of seeking.
+export function turn(ipod, steps) {
+  if (ipod.booting) return;
+  const screen = current(ipod);
+  if (screen.id === 'brick') return movePaddle(screen.game, steps);
+  if (screen.id === 'nowPlaying') {
+    const { queue } = ipod;
+    if (queue.scrubbing) queue.seconds = clamp(queue.seconds + steps, nowPlaying(ipod).seconds);
+    else {
+      ipod.volume = clamp(ipod.volume + (steps * tuning.volumePerTurn) / COUNTS_PER_TURN, 100);
+      ipod.volumeBar = VOLUME_BAR_SECONDS;
+    }
+    return;
+  }
+  if (screen.day) {
+    const { day } = screen;
+    return showDay(screen, new Date(day.getFullYear(), day.getMonth(), day.getDate() + steps));
+  }
+  if (isPlain(screen)) {
+    screen.top = clamp(screen.top + steps, Math.max(rowsOf(ipod).length - VISIBLE_LINES, 0));
+    return;
+  }
+  const last = rowsOf(ipod).length - 1;
+  if (last >= 0) select(screen, clamp(screen.selected + steps, last));
+}
+
+const clamp = (value, most) => Math.min(Math.max(value, 0), most);
+
+export const rowsPerStep = (speed) =>
+  speed < tuning.fastFrom ? 1 : Math.min(2 + Math.floor((speed - tuning.fastFrom) / tuning.fastEvery), tuning.fastMost);
+
+// Takes raw wheel counts, clockwise positive, and the turning speed in degrees per second.
+export function rotate(ipod, counts, speed = 0) {
+  if (ipod.locked || !ipod.on || !counts || cableMessage(ipod)) return;
+  touchBacklight(ipod);
+  ipod.idle = 0;
+  if (['nowPlaying', 'brick'].includes(current(ipod).id)) return turn(ipod, counts);
+  if (Math.sign(counts) !== Math.sign(ipod.carry)) ipod.carry = 0;
+  ipod.carry += counts;
+  const rows = Math.trunc(ipod.carry / tuning.countsPerRow);
+  ipod.carry -= rows * tuning.countsPerRow;
+  if (!rows) return;
+  turn(ipod, rows * rowsPerStep(speed));
+  click(ipod);
+}
+
+export function tick(ipod, seconds) {
+  tickHolds(ipod, seconds);
+  if (!ipod.on) return;
+  if (ipod.booting) {
+    ipod.booting = Math.max(ipod.booting - seconds, 0);
+    return;
+  }
+  if (ipod.cable !== null) ipod.cable += seconds;
+  if (cableMessage(ipod)) return;
+  ipod.volumeBar = Math.max(ipod.volumeBar - seconds, 0);
+  ipod.litSeconds -= seconds;
+  if (ipod.litSeconds <= 0) ipod.lit = false;
+
+  const { game } = current(ipod);
+  if (game) step(game, seconds);
+
+  if (ipod.sleepLeft && (ipod.sleepLeft -= seconds) <= 0) return powerOff(ipod);
+  ipod.idle = ipod.queue?.playing || game?.moving ? 0 : ipod.idle + seconds;
+  if (ipod.idle >= IDLE_OFF_SECONDS) return powerOff(ipod);
+
+  tickSong(ipod, seconds);
+}
+
+function tickSong(ipod, seconds) {
+  const { queue } = ipod;
+  if (queue) queue.shownFor += seconds; // long names scroll by this
+  const direction = seekDirection(ipod);
+  if (direction) {
+    queue.seconds = clamp(queue.seconds + direction * SEEK_RATE * seconds, nowPlaying(ipod).seconds);
+    return;
+  }
+  if (!queue?.playing || queue.scrubbing) return;
+  const waited = Math.min(queue.wait, seconds);
+  queue.wait -= waited;
+  queue.seconds += seconds - waited;
+  if (queue.seconds >= nowPlaying(ipod).seconds) finishSong(ipod);
+}

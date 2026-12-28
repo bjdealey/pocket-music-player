@@ -1,0 +1,488 @@
+// Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
+import { BODY, EYE, axes } from './view.js';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js';
+import { HEIGHTS, LAYOUT, buildParts } from './model.js';
+import { ASIDE, HOLD_TRAVEL_MM, KNOB, LINE, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js';
+import { paintRoom } from './room.js';
+import { FLOATS_PER_VERTEX } from './shapes.js';
+
+const PRESS_MM = 0.6;
+const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
+const LEAN_MM = 0.15; // how much lower Select goes on the side under the finger
+const RING_BUTTONS = { menu: [0, -1], next: [1, 0], play: [0, 1], previous: [-1, 0] };
+// A ring button sinks and tips at once: it turns about a line under the wheel, this far from the center, so its outer edge goes down the most.
+const HINGE = 8;
+const TIP = PRESS_MM / (LAYOUT.wheel.ring - HINGE);
+// How far a pressed part lies below its rest, as a plane: [at the wheel's center, more per mm to the right, more per mm down].
+function sunkPlane(name, pose) {
+  const pressed = pose[name];
+  if (name === 'select') return [pressed * PRESS_MM, ...pose.lean.map((side) => (pressed * LEAN_MM * side) / LAYOUT.wheel.select)];
+  const way = RING_BUTTONS[name];
+  return way ? [-pressed * TIP * HINGE, ...way.map((part) => pressed * TIP * part)] : [0, 0, 0];
+}
+const ROOM_MM = 260; // from the iPod to each side of the room it reflects
+const KINDS = ['fitting', 'clear', 'steel', 'panel', 'button', 'wheel', 'gap', 'screen'];
+// Looking in through the front, the clear layer makes the white behind it look nearer than it is. From the side it shows where
+// it really lies, this much deeper.
+const DEEPER_MM = 0.45;
+const LCD_MM = [38.4, 30.72];
+// The LCD lies behind the front, so it is drawn this much larger to keep its pixels whole when seen squarely.
+const LCD_SCALE = 1 + (BODY.depth / 2 - LAYOUT.screenZ) / EYE;
+
+const float = (value) => value.toFixed(5);
+const pair = (values) => `vec2(${values.map(float)})`;
+// How far a place on the top edge is from a part given as in ports.js.
+const within = ([left, right, back, front, corner], place) => `box(${place} - ${pair([(left + right) / 2, (back + front) / 2])}, ${pair([(right - left) / 2, (front - back) / 2])}, ${float(corner)})`;
+// How much ink or etching lies at a place, in one area of the picture of marks.
+const inked = (name, place) => `inked(${place}, ${pair(AREAS[name].low)}, ${pair(AREAS[name].high)}, ${pair(AREAS[name].corner)})`;
+
+const VERTEX = `
+precision highp float;
+attribute vec3 place, normal;
+attribute vec4 tint;
+uniform mat3 turn;
+uniform vec2 stage;
+uniform vec3 shift, sunk;
+varying vec3 at, facing, own, ownNormal;
+varying vec4 dyed;
+varying float low;
+void main() {
+  own = place;
+  ownNormal = normal;
+  low = dot(sunk, vec3(1., place.xy - vec2(0., ${float(LAYOUT.wheel.y)})));
+  at = turn * (place + vec3(shift.xy, shift.z * step(8., place.z)) - vec3(0., 0., low)) - vec3(0., 0., ${float(BODY.depth / 2)});
+  facing = turn * (normal + vec3(sunk.yz * normal.z, 0.));
+  dyed = tint;
+  float w = 1. - at.z / ${float(EYE)};
+  gl_Position = vec4(at.x * 2. / stage.x, -at.y * 2. / stage.y, -at.z / 200. * w, w);
+}`;
+
+const FRAGMENT = `
+precision highp float;
+uniform sampler2D marks, lcd;
+uniform samplerCube room;
+uniform mat3 turn;
+uniform int kind;
+uniform float light, awake, turned, square;
+uniform vec3 selectSunk, shift;
+uniform float holdAt; // how far the Hold switch has slid to the right
+uniform vec4 held; // Menu, Next, Play and Previous
+varying float low;
+varying vec3 at, facing, own, ownNormal;
+varying vec4 dyed;
+const float GAP = .16; // between two pixels of the LCD, as a part of their spacing
+const vec3 SUN = vec3(-.35, -.62, .70);
+const float OUTER_GAP = .45;
+
+// 1 up to the inner distance, fading to 0 at the outer one.
+float near(float gap, float inner, float outer) { return 1. - smoothstep(inner, outer, gap); }
+float grain(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 43758.5453); }
+
+float inked(vec2 p, vec2 low, vec2 high, vec2 corner) {
+  vec2 inside = step(low, p) * step(p, high);
+  return texture2D(marks, (corner + (p - low) * ${float(MARKS_SCALE)}) / ${pair(MARKS_SIZE)}).a * inside.x * inside.y;
+}
+
+// A soft window, for the highlight on glossy plastic.
+float windowPane(vec3 r, vec3 middle, vec2 size, float blur) {
+  vec3 z = normalize(middle);
+  vec3 x = normalize(cross(vec3(0., 1., 0.), z));
+  vec3 y = cross(z, x);
+  float ahead = dot(r, z);
+  if (ahead <= 0.) return 0.;
+  vec2 p = abs(vec2(dot(r, x), dot(r, y)) / ahead);
+  return near(p.x, size.x - blur, size.x + blur) * near(p.y, size.y - blur, size.y + blur);
+}
+// What a ray leaving this point meets on the sides of the room. Level blurs it: 0 is a mirror, 9 one even color.
+vec3 seen(vec3 r, float level) {
+  vec3 from = at + vec3(0., 0., ${float(BODY.depth / 2)});
+  vec3 way = 2. * step(0., r) - 1.;
+  vec3 steps = (way * ${float(ROOM_MM)} - from) / (way * max(abs(r), 1e-5));
+  vec3 hit = from + r * min(steps.x, min(steps.y, steps.z));
+  hit.y = -hit.y;
+  // Worked out here because graphics chips get it wrong where the level changes suddenly, as at the etching.
+  float natural = log2(max(length(fwidth(hit)) * ${float(1024 / (2 * ROOM_MM))}, 1.));
+#ifdef GL_EXT_shader_texture_lod
+  vec3 light = textureCubeLodEXT(room, hit, max(level, natural)).rgb;
+#else
+  vec3 light = textureCube(room, hit, level).rgb;
+#endif
+  light = mix(vec3(dot(light, vec3(.3, .59, .11))), light, .6);
+  return pow(light, vec3(1.5)) * (1. + light * light * light * light); // lamps and windows are far brighter than white paint
+}
+
+// The same for the front, where a sharp picture straight ahead would hide the menus. There the viewer is in the way.
+vec3 gleam(vec3 r, float level) {
+  return seen(r, r.z > 0. ? mix(8., level, smoothstep(.06, .3, length(r.xy))) : level);
+}
+
+float box(vec2 p, vec2 half_, float corner) {
+  vec2 q = abs(p) - half_ + corner;
+  return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - corner;
+}
+
+// The height of the buttons, from 0 at the wheel to 1 at the outside.
+float pressable(float across) { return ${float(RING.edge)} + ${float(RING.bulge)} * (1. - pow(abs(2. * clamp(across, 0., 1.) - 1.), 3.)); }
+// Heights of the wheel's dish and of Select's dome at rest.
+float dishHeight(float r) { return ${float(DISH.low)} + (r * r - ${float(DISH.from ** 2)}) / ${float(DISH.to ** 2 - DISH.from ** 2)}; }
+float domeHeight(float r) { return ${float(DOME.top)} - ${float(DOME.drop)} * r * r / ${float(DOME.to ** 2)}; }
+
+// How far, in the body's own directions, light from the sun moves sideways for each millimeter it comes down.
+vec2 shadeWay() {
+  vec3 sun = normalize(SUN) * turn;
+  return sun.xy / max(sun.z, .35);
+}
+
+// The color of a liquid crystal layer drifts with the angle it is seen at, given sideways and up or down: olive from
+// low down, blue and pink towards the sides. Seen straight on, this is 1.
+vec3 drift(vec2 slant) {
+  float phase = 5.5 * slant.x * slant.x + 2.6 * slant.y * slant.y - 1.1 * slant.y + .7 * slant.x;
+  vec3 from = vec3(-1., -.9, 1.3);
+  return 1. + .1 * (cos(phase + from) - cos(from));
+}
+
+vec3 screen(vec2 p, vec3 toEye, vec3 r) {
+  vec2 size = vec2(${float(LCD_MM[0] * LCD_SCALE)}, ${float(LCD_MM[1] * LCD_SCALE)});
+  vec2 at01 = p / size + .5;
+  float across01 = clamp((at01.x + at01.y) / 2., 0., 1.);
+  vec2 slant = (toEye * turn).xy;
+  vec3 hue = drift(slant + p * .01);
+
+  // Without the backlight, a dull mirror behind the crystal returns the light the glass faces.
+  float mirrored = min(dot(gleam(r, 5.5), vec3(.3, .59, .11)), 1.8);
+  vec3 daylight = hue * (.55 + .5 * min(mirrored, 1.15)) * mix(.94, 1.06, across01);
+  float glare = .95 * max(mirrored - 1.15, 0.) * (1. - light); // a bright window turns the glass white
+  // Lamps at both sides leak a little.
+  float lamps = 0.;
+  for (int i = 0; i < 3; i++) lamps += near(length((at01 - vec2(-.02, .17 + .33 * float(i))) / vec2(.2, .28)), 0., 1.);
+  for (int i = 0; i < 2; i++) lamps += .8 * near(length((at01 - vec2(1.02, .22 + .56 * float(i))) / vec2(.11, .38)), 0., 1.);
+  lamps = clamp(lamps, 0., 1.) * .8;
+  vec3 lit = mix(mix(vec3(.72, .77, .90), vec3(.82, .87, .99), across01), vec3(.97, .98, 1.), lamps) * hue;
+
+  // Colors measured in photos. Crystal without power is pale by daylight, but blocks most of the backlight. That is the bare
+  // rim, the gaps between pixels, and the whole glass when the iPod is off.
+  vec3 idle = mix(vec3(.64, .665, .565) * daylight, vec3(.46, .39, .42) * hue * (1. + .35 * lamps), light);
+  vec3 clear = mix(vec3(.57, .59, .475) * daylight, lit, light);
+  vec3 dark = mix(vec3(.335, .29, .185) * daylight, lit * vec3(.66, .575, .60), light);
+
+  vec2 pixel = at01 * vec2(160., 128.);
+  vec2 soft = floor(pixel) + .5;
+  vec2 width = max(fwidth(pixel), 1e-4);
+  if (square < .5) {
+    // Tilted: soften only the pixel edges.
+    vec2 edge = floor(pixel + .5);
+    soft = edge + clamp((pixel - edge) / width, -.5, .5);
+  }
+  float inside = step(0., at01.x) * step(at01.x, 1.) * step(0., at01.y) * step(at01.y, 1.);
+  // Without the backlight, dark pixels cast a faint shadow on the mirror behind them.
+  float shadow = texture2D(lcd, (pixel - vec2(.35, .55)) / vec2(160., 128.)).a;
+  float ink = texture2D(lcd, soft / vec2(160., 128.)).a;
+  vec3 picture = mix(clear * (1. - .13 * shadow * (1. - light)), dark, ink);
+  // Dark pixels lose contrast from the side.
+  picture = mix(picture, clear, ink * min(.6 * dot(slant, slant), .4));
+  // How much of this spot the gaps between pixels cover: measured, not sampled, so that small sizes show an even grid.
+  // It fades out where screen pixels are too few to draw it.
+  vec2 low = pixel - width / 2., high = pixel + width / 2.;
+  vec2 gaps = (floor(high) - floor(low)) * GAP + max(fract(high) - 1. + GAP, 0.) - max(fract(low) - 1. + GAP, 0.);
+  gaps = clamp(gaps / width, 0., 1.);
+  float gap = (1. - (1. - gaps.x) * (1. - gaps.y)) * near(max(width.x, width.y), .4, .6);
+  vec3 color = mix(idle, picture, inside * awake * (1. - .4 * gap));
+
+  float edge = -box(p, vec2(${float(LAYOUT.window.width / 2)}, ${float(LAYOUT.window.height / 2)}), ${float(LAYOUT.window.corner)});
+  float fromBorder = edge - ${float(LAYOUT.screenBorder)};
+  // The shell's opening throws a soft shadow on the glass below it, on the sides facing the light, so it moves as the iPod
+  // turns. A little shade lies along every side. The backlight fills both in.
+  vec2 above = p + shadeWay() * ${float(LAYOUT.front - LAYOUT.screenZ)};
+  float reached = -box(above, vec2(${float(LAYOUT.window.width / 2)}, ${float(LAYOUT.window.height / 2)}), ${float(LAYOUT.window.corner)});
+  float shade = mix(.42, 1., smoothstep(-1.4, 2., reached)) * (1. - .2 * near(fromBorder, 0., 1.8));
+  // From a steep angle the unlit glass loses its color.
+  color = mix(color, vec3(dot(color, vec3(.3, .59, .11))), .8 * smoothstep(.3, .7, dot(slant, slant)) * (1. - light));
+  color = mix(color, vec3(.97, .96, .94), glare) * mix(shade, 1., .7 * light);
+  return mix(vec3(.05), color, clamp(fromBorder / max(fwidth(edge), 1e-4) + .5, 0., 1.));
+}
+
+// Which ring button lies this way from the wheel's center, how far down it is, and how far away the nearest cut is.
+vec2 ringSide(vec2 p) { return abs(p.x) > abs(p.y) ? vec2(sign(p.x), 0.) : vec2(0., sign(p.y)); }
+float ringHeld(vec2 p) { return abs(p.x) > abs(p.y) ? (p.x > 0. ? held.y : held.w) : (p.y > 0. ? held.z : held.x); }
+float ringSunk(vec2 p) { return ringHeld(p) * ${float(TIP)} * (dot(p, ringSide(p)) - ${float(HINGE)}); }
+float fromCuts(vec2 p) { return abs(abs(p.x) - abs(p.y)) * ${float(Math.SQRT1_2)}; }
+float acrossRing(float r) { return (r - ${float(LAYOUT.wheel.inner)}) / ${float(LAYOUT.wheel.ring - LAYOUT.wheel.inner)}; }
+
+// How far the parts this way from the wheel's center stand above a spot. A button does not count itself.
+// On a ring button only what a press adds counts: the light fitted to photos already holds the rest.
+float rise(vec2 p, vec2 spot, float z, float low) {
+  float r = length(p);
+  if (kind == 4 && length(spot) > ${float(LAYOUT.wheel.inner - 0.2)}) {
+    float edge = low - pressable(acrossRing(length(spot))) + pressable(0.);
+    if (r < ${float(LAYOUT.wheel.inner)}) return edge;
+    if (r > ${float(LAYOUT.wheel.ring)}) return edge - ${float(RING.edge - LAYOUT.front)};
+    return ringSide(p) == ringSide(spot) ? 0. : low - ringSunk(p);
+  }
+  if (r > ${float(LAYOUT.wheel.ring)}) return ${float(LAYOUT.front)} - z;
+  if (r > ${float(LAYOUT.wheel.inner)}) return pressable(acrossRing(r)) - ringSunk(p) * smoothstep(0., 2.5, fromCuts(p)) - z; // the wide light blurs the step at a cut
+  if (r > ${float(LAYOUT.wheel.select)}) return kind == 5 ? 0. : dishHeight(r) - z;
+  return kind == 4 ? 0. : domeHeight(r) - dot(selectSunk, vec3(1., p)) - z;
+}
+// How much sunlight reaches a spot, seen from it across the real heights. How soft the edges are is fitted to photos.
+float sunlight(vec2 spot, float z, float low) {
+  vec2 way = shadeWay();
+  float slope = max(length(way), .01), horizon = 0., far = .12;
+  for (int i = 0; i < 24; i++) {
+    horizon = max(horizon, rise(spot + way / slope * far, spot, z, low) / far);
+    far *= 1.17;
+  }
+  return 1. - .24 * smoothstep(.48, .93, horizon * slope);
+}
+// How much a step of this height, this far away, hides of the sky.
+float hides(float height, float away) { return max(height, 0.) / (max(height, 0.) + max(away, 0.) + .05); }
+
+// The symbols on the top edge are printed on the clear layer, so they throw a soft shadow on the white under it.
+float printShadow() {
+  vec3 sun = normalize(SUN) * turn;
+  vec2 p = own.xz + sun.xz / max(-sun.y, .35);
+  float ink = 0.;
+  // Blurred over about 0.7 mm, the middle of what photos show.
+  for (int i = -3; i < 4; i++) for (int j = -3; j < 4; j++) {
+    vec2 place = vec2(i, j), weight = 4. - abs(place);
+    ink += weight.x * weight.y * ${inked('top', 'p + mat2(.1, .05, -.05, .1) * place')}; // turned, so the samples never line up with a stroke
+  }
+  return ink / 256.;
+}
+
+// How far a place on the top edge is from the nearest opening in its plate.
+float fromPorts(vec2 p) {
+  vec2 socket = p - ${pair(SOCKET.middle)};
+  float cut = (socket.x + abs(socket.y) - ${float((SOCKET.wide + SOCKET.high) / 2 - SOCKET.cut)}) * ${float(Math.SQRT1_2)};
+  return min(min(max(box(socket, ${pair([SOCKET.wide / 2, SOCKET.high / 2])}, ${float(SOCKET.corner)}), cut) - ${float(SHELL)}, length(p - ${pair([0, LINE])}) - ${float(WELL)}), ${within(SLOT, 'p')});
+}
+// How high the top edge stands there, as in ports.js: a rounded rim beside each opening, and the Hold switch in its slot.
+float portHeight(vec2 p) {
+  float away = fromPorts(p);
+  if (away > 0.) return .2 * smoothstep(0., .2, away) * (1. - smoothstep(.5, .85, away));
+  if (p.x < ${float(ASIDE / 2)}) return p.x < ${float(-ASIDE / 2)} && away > ${float(-SHELL)} ? 0. : -5.;
+  vec2 knob = p - vec2(holdAt, 0.);
+  return ${within(RIDGE, 'knob')} < 0. ? .4 : ${within(KNOB, 'knob')} < 0. ? .12 : -1.2;
+}
+// How much light reaches a place on the top edge: the sun, seen across the real heights, and the sky beside the rims.
+float portLight(vec2 p, float z) {
+  vec3 sun = normalize(SUN) * turn;
+  vec2 way = sun.xz / max(-sun.y, .35);
+  float slope = max(length(way), .01), horizon = 0., far = .1;
+  for (int i = 0; i < 28; i++) {
+    horizon = max(horizon, (portHeight(p + way / slope * far) - z) / far);
+    far *= 1.13;
+  }
+  float beside = fromPorts(p) - .7;
+  return (1. - .24 * smoothstep(.35, 1.4, horizon * slope)) * (1. - .09 * step(0., beside) * near(beside, 0., 1.1));
+}
+
+void main() {
+  vec3 toEye = normalize(vec3(0., 0., ${float(EYE)}) - at);
+  vec3 n = normalize(facing);
+  bool inner = dot(n, toEye) < 0.; // the inside of a shell part
+  if (inner && kind != 1) n = -n;
+  float grazing = pow(1. - max(dot(n, toEye), 0.), 5.);
+  vec2 fromWheel = own.xy - vec2(0., ${float(LAYOUT.wheel.y)});
+
+  if (kind == 1) {
+    if (dot(facing, toEye) < 0.) discard;
+    float mark = ${inked('top', 'own.xz')} * step(ownNormal.y, -.9);
+    // Seen from the front, only the rim outside the white layer looks milky.
+    float rim = smoothstep(-1.9, -1.4, box(own.xy, vec2(30.9, 51.), 6.)) * step(.5, ownNormal.z);
+    float milky = max(mark, max(.3 * rim, .16 * (1. - smoothstep(.3, .9, ownNormal.z))));
+    // Over the window there is a gap of air behind the clear front, so light bounces off three surfaces instead of one.
+    float glass = 1. - smoothstep(-.1, .1, box(own.xy - vec2(0., ${float(LAYOUT.window.y)}), ${pair([LAYOUT.window.width / 2, LAYOUT.window.height / 2])}, ${float(LAYOUT.window.corner)}));
+    float shine = mix(.055, .11, glass) + .75 * grazing;
+    vec3 reflected = gleam(reflect(-toEye, n), 2.5) * shine;
+    gl_FragColor = vec4(mix(vec3(.93, .945, .96), vec3(.5), mark) * milky + reflected, milky + shine * (1. - milky) * .6);
+    return;
+  }
+  if (kind == 7) {
+    gl_FragColor = vec4(screen(own.xy - vec2(0., ${float(LAYOUT.window.y)}), toEye, reflect(-toEye, n)), 1.);
+    return;
+  }
+  // Light enters the gap around the ring through the clear front, so it is gray where the others are nearly black.
+  if (kind == 6) { gl_FragColor = vec4(vec3(length(fromWheel) > 25. ? OUTER_GAP : .13), 1.); return; }
+
+  vec3 color = vec3(.955, .957, .955);
+  float metal = 0., rough = .05, open = 1.;
+  if (kind == 0) {
+    color = dyed.rgb;
+    metal = dyed.a;
+    rough = .22;
+    // Less light reaches the bottom of the ports.
+    float z = -own.y - 50.95;
+    open = mix(.8, 1., smoothstep(-7., 0., z));
+    if (own.y < -40.) open *= mix(1., portLight(own.xz + vec2(shift.x, 0.), z), smoothstep(-3., -1.5, z)); // deeper down, the colors already hold the shade
+  } else if (kind == 2) {
+    // The ports plate covers the edge of this opening.
+    if (own.y < -49.7 && box(vec2(own.x, own.z - ${float((PLATE.back + 8) / 2)}), ${pair([PLATE.half - 0.05, (8 - PLATE.back) / 2 - 0.05])}, ${float(PLATE.corner)}) < 0.) discard;
+    metal = 1.;
+    float etched = inner ? 0. : ${inked('back', 'vec2(-own.x, own.y)')} * step(ownNormal.z, -.9);
+    rough = inner ? .4 : ownNormal.z > .5 ? 1. : etched; // the lip facing the front is a cut edge, not polished
+    color = mix(vec3(.80, .80, .795), vec3(1.75), etched);
+    // Pressed steel is never quite flat; a slight bulge lets reflections sweep across it.
+    n = normalize(n + turn * vec3(own.xy * .0012, 0.) * smoothstep(.96, 1., abs(ownNormal.z)));
+  } else if (kind == 3) {
+    rough = .25;
+    // Beside the ring: the shade of its edge, its shadow, and the dark of the gap around it.
+    float beside = length(fromWheel) - ${float(LAYOUT.wheel.ring)};
+    if (beside < 4.6 && own.z > ${float(LAYOUT.front - 0.01)} && ownNormal.z > .9) {
+      open = 1. - .07 * smoothstep(0., .5, .5 - ringSunk(fromWheel) * smoothstep(0., 1., fromCuts(fromWheel))) * near(beside, 0., .9);
+      open *= sunlight(fromWheel, own.z, 0.);
+    } else if (beside < .2) open = mix(OUTER_GAP, 1., smoothstep(-.2, 0., own.z - ${float(LAYOUT.front)}));
+    if (ownNormal.y < -.9) color *= 1. - .4 * printShadow();
+  } else if (kind == 4) {
+    color = mix(color, vec3(.56, .56, .565), ${inked('ring', 'own.xy')});
+  } else if (kind == 5) {
+    float c = cos(turned), s = sin(turned);
+    vec2 p = mat2(c, -s, s, c) * fromWheel;
+    float speck = grain(p * 5.) + grain(p * 2.3 + 40.) - 1.;
+    color = vec3(.945, .945, .938) * (1. + .012 * speck);
+    n = normalize(n + turn * vec3(speck, grain(p * 5. + 9.) - .5, 0.) * .03);
+    rough = .5;
+  }
+
+  if (kind == 4 || kind == 5) {
+    float out_ = length(fromWheel), across = acrossRing(out_), z = own.z - low;
+    bool ringButton = kind == 4 && across > -.1;
+    // Light fades inside the gaps, from their lower edge down and over about twice their width. Looking across a gap you see
+    // only the top of its far side, which is still light.
+    float neighbor = across > .01 ? ringSunk(sign(fromWheel) * abs(fromWheel.yx)) : low;
+    float brim = ringButton ? (across > .995 ? ${float(LAYOUT.front)} : pressable(across) - max(low, neighbor)) : across < -.1 ? min(${float(DISH.low - 0.25)}, ${float(DOME.top - DOME.drop - 0.25)} - selectSunk.x) : ${float(RING.edge)} - max(ringSunk(fromWheel), 0.);
+    open = mix(ringButton && across > .5 ? OUTER_GAP : .15, 1., smoothstep(ringButton && across > .01 ? -.32 : -.45, -.01, z - brim));
+    // Each spot lies in the shadow of what stands higher, and sees less sky beside it.
+    if (kind == 4 || ownNormal.z > .2) {
+      // Skipped where nothing within reach stands higher, to save drawing time.
+      if (kind == 4 ? low > 0. : out_ > 15.9 || out_ < 11.8) open *= sunlight(fromWheel, z, low);
+      float walls = ringButton
+        ? hides(rise(vec2(0.), fromWheel, z, low), out_ - ${float(LAYOUT.wheel.inner)}) + hides(low - neighbor, fromCuts(fromWheel))
+        : kind == 4 ? hides(${float(DISH.low)} - z, ${float(DISH.from)} - out_) : 0.;
+      open *= 1. - .3 * min(walls, 1.);
+    }
+  }
+  vec3 r = reflect(-toEye, n);
+  float lit = max(dot(n, normalize(SUN)), 0.);
+  float sky = .5 - .5 * n.y;
+  // How strongly the light models each part, fitted to photos: least on the front, most on Select and the wheel, whose curves are shallow.
+  float modeled = kind == 5 || kind == 4 && length(fromWheel) < 8. ? .5 : kind == 4 ? .33 : .15;
+  // It counts only a curve's own slope. Turning the iPod changes the light on all of its white parts alike.
+  float level = max(dot(turn * vec3(0., 0., 1.), normalize(SUN)), 0.);
+  vec3 plastic = color * (.93 + .15 * (level - .7) + modeled * (lit - level) + .05 * sky);
+  plastic += gleam(r, min(1.5 + 22. * rough, 9.)) * (.035 + .4 * grazing) * (1. - rough);
+  plastic += .1 * windowPane(r, SUN, vec2(.42, .3), .05 + rough) * (1. - 1.6 * rough);
+  // Bright white levels off instead of burning out, so that shapes stay visible from the side.
+  plastic = mix(plastic, 1. - .08 * exp(-(plastic - .92) / .08), step(.92, plastic));
+  vec3 steel = color * (seen(r, 9. * rough) + .06 * smoothstep(0., .3, rough));
+  gl_FragColor = vec4(mix(plastic, steel, metal) * open, 1.);
+}`;
+
+const ATTRIBUTES = [['place', 3], ['normal', 3], ['tint', 4]];
+const UNIFORMS = ['turn', 'stage', 'shift', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt'];
+// Resolves to { draw, setScreen }. Rejects when WebGL is unavailable.
+// draw takes the view, the stage size in millimetres and the pose: hold, light, awake (the LCD has power) and each button from 0 to 1, turned in degrees,
+// and lean: where on Select the finger is, from -1 to 1 across and down.
+export async function createBody(canvas) {
+  const gl = canvas.getContext('webgl', { antialias: true });
+  if (!gl) throw new Error('WebGL is not available');
+  const model = buildParts();
+  const marks = paintMarks();
+  const sides = paintRoom();
+  let uniforms, slots, parts, latest, pixels;
+
+  function setUp() {
+    gl.getExtension('OES_standard_derivatives');
+    gl.getExtension('EXT_shader_texture_lod');
+    const sharper = gl.getExtension('EXT_texture_filter_anisotropic'); // keeps small print readable at a slant
+    const program = gl.createProgram();
+    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable\n#extension GL_EXT_shader_texture_lod : enable\n${FRAGMENT}`]]) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
+      throw new Error(`Body shader: ${gl.getProgramInfoLog(program)} ${gl.getAttachedShaders(program).map((s) => gl.getShaderInfoLog(s))}`);
+    }
+    gl.useProgram(program);
+    uniforms = Object.fromEntries(UNIFORMS.map((name) => [name, gl.getUniformLocation(program, name)]));
+    slots = ATTRIBUTES.map(([name, size]) => ({ slot: gl.getAttribLocation(program, name), size }));
+    slots.forEach(({ slot }) => gl.enableVertexAttribArray(slot));
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, gl.ALPHA, gl.UNSIGNED_BYTE, marks);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (sharper) gl.texParameteri(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    gl.uniform1i(gl.getUniformLocation(program, 'marks'), 0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_CUBE_MAP, gl.createTexture());
+    sides.forEach((picture, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture));
+    gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+    gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.uniform1i(gl.getUniformLocation(program, 'room'), 1);
+    // The LCD keeps the last texture unit active, so setScreen can upload straight to it.
+    const lcd = 2;
+    gl.activeTexture(gl.TEXTURE0 + lcd);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(gl.getUniformLocation(program, 'lcd'), lcd);
+
+    parts = model.map(({ name, kind, vertices }) => {
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
+      return { name, kind, buffer, count: vertices.length / FLOATS_PER_VERTEX };
+    });
+    gl.enable(gl.DEPTH_TEST);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  function setScreen(image) {
+    pixels = image;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  }
+
+  function draw(...request) {
+    latest = request;
+    const [view, width, height, pose] = request;
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix3fv(uniforms.turn, false, axes(view).flat());
+    gl.uniform2f(uniforms.stage, width, height);
+    gl.uniform1f(uniforms.light, pose.light);
+    gl.uniform1f(uniforms.awake, pose.awake);
+    gl.uniform1f(uniforms.turned, (pose.turned * Math.PI) / 180);
+    gl.uniform4fv(uniforms.held, Object.keys(RING_BUTTONS).map((name) => pose[name]));
+    gl.uniform3fv(uniforms.selectSunk, sunkPlane('select', pose));
+    gl.uniform1f(uniforms.holdAt, (1 - pose.hold) * HOLD_TRAVEL_MM);
+    gl.uniform1f(uniforms.square, !view.yaw && !view.pitch ? 1 : 0);
+    for (const { name, kind, buffer, count } of parts) {
+      gl.uniform3f(uniforms.shift, name === 'hold' ? (1 - pose.hold) * HOLD_TRAVEL_MM : 0, 0, name === 'panel' || name === 'surround' ? -DEEPER_MM * (1 - Math.abs(axes(view)[2][2])) : 0);
+      gl.uniform3fv(uniforms.sunk, sunkPlane(name, pose));
+      gl.uniform1i(uniforms.kind, KINDS.indexOf(kind));
+      gl[kind === 'clear' ? 'enable' : 'disable'](gl.BLEND);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      let offset = 0;
+      for (const { slot, size } of slots) {
+        gl.vertexAttribPointer(slot, size, gl.FLOAT, false, FLOATS_PER_VERTEX * 4, offset * 4);
+        offset += size;
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, count);
+    }
+  }
+
+  canvas.addEventListener('webglcontextlost', (event) => event.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => {
+    setUp();
+    if (pixels) setScreen(pixels);
+    if (latest) draw(...latest);
+  });
+  setUp();
+  return { draw, setScreen };
+}

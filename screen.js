@@ -1,0 +1,272 @@
+// Draws the iPod's state into a 160 x 128 buffer of LCD shades: 0 clear, 2 gray, 3 dark.
+import { START_LOGO } from './brands.js';
+import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js';
+import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js';
+import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js';
+import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, nowPlaying, rowsOf, titleOf } from './ipod.js';
+
+export const WIDTH = 160;
+export const HEIGHT = 128;
+const GRAY = 2;
+const DARK = 3;
+
+const TITLE_Y = 3;
+const TITLE_WIDTH = 104; // centered, this clears the play icon and the charging bolt
+const RULE_Y = 16;
+const LIST_Y = 18;
+const ROW_HEIGHT = 18;
+const TEXT_IN_ROW = 5;
+const MARGIN = 6;
+const SCROLLBAR_X = 151;
+const SONG_LINES = [38, 55, 72];
+const LINE_HEIGHT = 13;
+
+// Names too long for the screen wait, then move left, and come round again.
+const SCROLL_WAIT = 2;
+const SCROLL_SPEED = 30;
+const SCROLL_GAP = 30;
+const CALENDAR = { left: 3, top: 34, width: 22, height: 15 };
+
+const CHEVRON = ['##...', '.##..', '..##.', '...##', '..##.', '.##..', '##...'];
+const LARGE_CHEVRON = ['.#....', '###...', '.###..', '..###.', '...###', '..###.', '.###..', '###...', '.#....'];
+
+// Positions and shapes that changed between Apple's 2002 guide and photos of 1.3 and 1.5.
+const LOOKS = {
+  early: { face: CHICAGO, chevron: CHEVRON, mainRight: 155, scrolledValues: 145, bar: 99, times: 112, positionLeft: 5, positionFace: SMALL_WIDE },
+  later: { face: CHICAGO_LATER, chevron: LARGE_CHEVRON, mainRight: 157, scrolledValues: 142, bar: 94, times: 109, positionLeft: 4, positionFace: SMALL_BOLD },
+};
+
+const PLAY = ['#........', '###......', '#####....', '#######..', '#########', '#######..', '#####....', '###......', '#........'];
+const PAUSE = Array(9).fill('###..###');
+const BATTERY = [
+  '###################.',
+  '#.................#.',
+  '#.................#.',
+  '#.................##',
+  '#..................#',
+  '#..................#',
+  '#.................##',
+  '#.................#.',
+  '#.................#.',
+  '###################.',
+];
+const SHUFFLE = ['........#..', '##....####.', '..#..#..#..', '...##......', '..#..#..#..', '##....####.', '........#..'];
+const REPEAT = ['.......##..', '.#########.', '#......##..', '#.........#', '..##......#', '.#########.', '..##.......'];
+const BATTERY_BARS = 4;
+const BOLT = ['...####.', '...###..', '..###...', '.###....', '.#######', '#######.', '....##..', '...##...', '..##....', '..#.....'];
+export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
+
+export function draw(ipod) {
+  const pixels = new Uint8Array(WIDTH * HEIGHT);
+  const plot = (x, y, shade = DARK) => {
+    if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) pixels[y * WIDTH + x] = shade;
+  };
+  const fill = (x, y, w, h, shade) => {
+    for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) plot(x + dx, y + dy, shade);
+  };
+  const bitmap = (rows, x, y, shade) =>
+    rows.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && plot(x + dx, y + dy, shade)));
+  const look = LOOKS[RELEASES[ipod.version].look ?? 'early'];
+  const measure = (string, font = look.face) => widthOf(string, font);
+  const text = (string, x, y, shade = DARK, font = look.face) => eachPixel(string, font, (dx, dy) => plot(x + dx, y + dy, shade));
+  const centered = (string, y, width = WIDTH - 2 * MARGIN) => {
+    const fitted = fit(string, width);
+    text(fitted, Math.round((WIDTH - measure(fitted)) / 2), y);
+  };
+
+  if (!ipod.on) return pixels;
+  if (ipod.booting) {
+    bitmap(START_LOGO, Math.round((WIDTH - START_LOGO[0].length) / 2), 31);
+    return pixels;
+  }
+
+  const screen = current(ipod);
+  const message = cableMessage(ipod);
+  if (!screen.game && !message) centered(titleOf(screen), TITLE_Y, TITLE_WIDTH);
+  if (ipod.queue && !message) bitmap(ipod.queue.playing ? PLAY : PAUSE, 10, TITLE_Y - 1);
+  bitmap(BATTERY, 137, TITLE_Y - 1);
+  const charging = (ipod.battery.charging || ipod.cable !== null) && ipod.battery.level < 1;
+  for (let i = 0; i < Math.ceil(ipod.battery.level * BATTERY_BARS); i++) fill(139 + i * 4, TITLE_Y + 1, 3, 6, charging ? GRAY : DARK);
+  if (charging) {
+    BOLT.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && fill(133 + dx, dy + 2, 3, 1, 0))); // clear beside the bolt
+    bitmap(BOLT, 134, 2);
+  }
+  fill(0, RULE_Y, WIDTH, 1);
+
+  if (message) drawCable(message);
+  else if (screen.game) drawBrick(screen.game);
+  else if (screen.id === 'nowPlaying') drawNowPlaying();
+  else if (screen.id === 'clock') drawClock(ipod.now());
+  else if (screen.id === 'calendar') drawCalendar(screen.day);
+  else if (screen.id === 'contact') drawText(rowsOf(ipod), screen.top);
+  else drawList(rowsOf(ipod), screen);
+  return pixels;
+
+  function drawList(rows, { selected, top }) {
+    const scrolls = rows.length > VISIBLE_ROWS;
+    const plain = isPlain(screen);
+    const listWidth = scrolls ? SCROLLBAR_X - 1 : WIDTH;
+    // Photos of the main menu show its chevrons 2 px further right than those of other menus.
+    const right = (row) => {
+      if (!scrolls) return row.open && screen.id === 'main' ? look.mainRight : WIDTH - 5;
+      return row.open ? SCROLLBAR_X - MARGIN : look.scrolledValues;
+    };
+    rows.slice(top, top + VISIBLE_ROWS).forEach((row, i) => {
+      const y = LIST_Y + i * ROW_HEIGHT;
+      if (row.centered) return centered(row.label, y + TEXT_IN_ROW);
+      const isSelected = !plain && top + i === selected;
+      const ink = isSelected ? 0 : DARK;
+      if (isSelected) fill(0, y, listWidth, ROW_HEIGHT);
+      const extra = row.open ? look.chevron[0].length : row.value ? measure(row.value) : 0;
+      if (row.open) bitmap(look.chevron, right(row) - extra, y + (ROW_HEIGHT - look.chevron.length + 1) / 2, ink);
+      else if (row.value) text(row.value, right(row) - extra, y + TEXT_IN_ROW, ink);
+      text(fit(row.label, right(row) - MARGIN - (extra && extra + 4)), MARGIN, y + TEXT_IN_ROW, ink);
+    });
+    if (scrolls) drawScrollbar(top, VISIBLE_ROWS, rows.length);
+  }
+
+  function drawScrollbar(top, visible, all) {
+    const y = RULE_Y + 1;
+    const height = HEIGHT - y;
+    fill(SCROLLBAR_X, y, 1, height);
+    fill(WIDTH - 1, y, 1, height);
+    fill(SCROLLBAR_X, HEIGHT - 1, WIDTH - SCROLLBAR_X, 1);
+    const track = height - 3;
+    const thumb = Math.max(Math.round((track * visible) / all), 4);
+    const offset = Math.round(((track - thumb) * top) / (all - visible));
+    fill(SCROLLBAR_X + 2, y + 1 + offset, WIDTH - SCROLLBAR_X - 4, thumb);
+  }
+
+  function drawText(lines, top) {
+    const scrolls = lines.length > VISIBLE_LINES;
+    const right = scrolls ? SCROLLBAR_X - MARGIN : WIDTH - 5;
+    let y = RULE_Y + 4;
+    for (const { label, value, bold, space } of lines.slice(top, top + VISIBLE_LINES)) {
+      if (space) y += 3;
+      text(label, MARGIN, y, DARK, bold ? look.face : LIGHT);
+      if (value) text(value, right - measure(value, LIGHT), y, DARK, LIGHT);
+      y += LINE_HEIGHT;
+    }
+    if (scrolls) drawScrollbar(top, VISIBLE_LINES, lines.length);
+  }
+
+  // A barred circle or a check mark, 58 px across, with the message under it.
+  function drawCable(message) {
+    const check = [[-24, 2], [-8, 18], [24, -20]];
+    for (let y = -29; y <= 29; y++) {
+      for (let x = -29; x <= 29; x++) {
+        const far = Math.hypot(x, y);
+        const inked = message.safe
+          ? Math.min(...check.slice(1).map((end, i) => distance([x, y], check[i], end))) <= 3
+          : (far < 29 && far > 24) || (far <= 24 && Math.abs(x - y) <= 2);
+        if (inked) plot(WIDTH / 2 + x, 60 + y);
+      }
+    }
+    centered(message.text, 104);
+  }
+
+  function drawClock(now) {
+    const two = (number) => String(number).padStart(2, '0');
+    const time = `${now.getHours() % 12 || 12}:${two(now.getMinutes())}:${two(now.getSeconds())}`;
+    const advance = (char) => (char === ':' ? BIG_ADVANCE / 2 : BIG_ADVANCE);
+    let x = (WIDTH - [...time].reduce((sum, char) => sum + advance(char), 0)) / 2;
+    for (const char of time) {
+      for (const [dx, dy, solid] of BIG_DIGITS[char]) plot(x + dx, 48 + dy, solid ? DARK : GRAY);
+      x += advance(char);
+    }
+    centered(dateText(now), 111);
+  }
+
+  function drawCalendar(day) {
+    const { left, top, width, height } = CALENDAR;
+    [...'SMTWTFS'].forEach((letter, i) => text(letter, left + i * width + Math.round((width - measure(letter)) / 2), 22));
+    const month = [day.getFullYear(), day.getMonth()];
+    const first = new Date(...month, 1).getDay();
+    const days = new Date(month[0], month[1] + 1, 0).getDate();
+    for (let date = 1; date <= days; date++) {
+      const cell = first + date - 1;
+      const x = left + (cell % 7) * width;
+      const y = top + Math.floor(cell / 7) * height;
+      for (const [dx, dy, w, h] of [[0, 0, width + 1, 1], [0, height, width + 1, 1], [0, 0, 1, height], [width, 0, 1, height]]) fill(x + dx, y + dy, w, h, GRAY);
+      const isSelected = date === day.getDate();
+      if (isSelected) fill(x + 1, y + 1, width - 1, height - 1);
+      const number = String(date);
+      text(number, x + 3 + Math.floor((10 - measure(number, SMALL_LIGHT)) / 2), y + 4, isSelected ? 0 : DARK, SMALL_LIGHT);
+    }
+  }
+
+  function scrolling(string, y) {
+    const width = measure(string);
+    const most = WIDTH - 2 * MARGIN;
+    if (width <= most) return centered(string, y);
+    const round = width + SCROLL_GAP;
+    const moved = Math.floor(Math.max((ipod.queue.shownFor % (SCROLL_WAIT + round / SCROLL_SPEED)) - SCROLL_WAIT, 0) * SCROLL_SPEED);
+    for (const start of [MARGIN - moved, MARGIN - moved + round]) {
+      eachPixel(string, look.face, (dx, dy) => { if (start + dx >= MARGIN && start + dx < WIDTH - MARGIN) plot(start + dx, y + dy); });
+    }
+  }
+
+  function drawNowPlaying() {
+    const { queue } = ipod;
+    const song = nowPlaying(ipod);
+    text(`${queue.index + 1} of ${queue.list.length}`, look.positionLeft, 22, DARK, look.positionFace);
+    [song.title, song.artist, song.album].forEach((line, i) => scrolling(line, SONG_LINES[i]));
+
+    const beside = RELEASES[ipod.version].times === 'beside';
+    if (!beside && ipod.settings.shuffle !== 'Off') bitmap(SHUFFLE, 143, 21);
+    if (!beside && ipod.settings.repeat !== 'Off') bitmap(REPEAT, 128, 22);
+    if (ipod.volumeBar) {
+      if (beside) drawBar(46, 98, 107, ipod.volume / 100, DARK);
+      else drawBar(7, look.bar, 144, ipod.volume / 100, GRAY);
+      return;
+    }
+    const elapsed = clock(queue.seconds);
+    const remaining = `-${clock(song.seconds - Math.floor(queue.seconds))}`;
+    const done = queue.seconds / song.seconds;
+    if (beside) {
+      const time = queue.showRemaining ? remaining : elapsed;
+      text(time, 39 - measure(time), 98);
+      drawBar(46, 98, 107, done, DARK);
+    } else {
+      drawBar(7, look.bar, 144, done, GRAY);
+      text(elapsed, 7, look.times);
+      text(remaining, 151 - measure(remaining), look.times);
+    }
+  }
+
+  function drawBrick({ bricks, paddle, ball, balls, score }) {
+    const top = RULE_Y + 1;
+    text(balls, 36, TITLE_Y);
+    text(score, 129 - measure(score), TITLE_Y);
+    bricks.forEach((whole, i) => {
+      const y = top + BRICK.top + Math.floor(i / COLUMNS) * BRICK.height;
+      if (whole) fill(BRICK.left + (i % COLUMNS) * BRICK.width, y, BRICK.width - 2, BRICK.height - 3);
+    });
+    fill(Math.round(paddle), top + PADDLE.y, PADDLE.width, PADDLE.height);
+    if (balls) fill(Math.round(ball.x), top + Math.round(ball.y), BALL, BALL);
+    else centered('Game Over', top + 62);
+  }
+
+  function drawBar(x, y, width, done, shade) {
+    const inset = [2, 1, 0, 0, 0, 0, 0, 1, 2];
+    const edge = Math.round(done * width);
+    inset.forEach((gap, dy) => {
+      const outline = dy === 0 || dy === 8;
+      for (let dx = gap; dx < width - gap; dx++) {
+        if (outline || dx === gap || dx === width - gap - 1) plot(x + dx, y + dy);
+        else if (dx < edge) plot(x + dx, y + dy, shade);
+      }
+    });
+    if (ipod.queue.scrubbing) {
+      const center = Math.min(Math.max(edge, 4), width - 5);
+      for (let dy = -4; dy <= 4; dy++) fill(x + center - 4 + Math.abs(dy), y + 4 + dy, 9 - 2 * Math.abs(dy), 1);
+    }
+  }
+
+  function fit(string, width) {
+    if (measure(string) <= width) return string;
+    let cut = string;
+    while (cut && measure(`${cut}...`) > width) cut = cut.slice(0, -1);
+    return `${cut.trimEnd()}...`;
+  }
+}

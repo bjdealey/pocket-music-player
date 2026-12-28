@@ -1,0 +1,102 @@
+// Builds the body's parts in millimetres, at sizes measured from photos of real units.
+import { portParts } from './ports.js';
+import { band, boxDistance, curve, dome, dye, cap, range, spin, straight, surface, wall } from './shapes.js';
+import { BODY } from './view.js';
+
+// Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
+// Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
+export const LAYOUT = {
+  window: { width: 41.6, height: 34.3, y: -28.75, corner: 1.5 },
+  wheel: { y: 18.8, ring: 25.8, inner: 20.15, select: 7.05 },
+  screenZ: 7.1,
+  screenBorder: 0.6, // black, around the glass of the LCD
+  front: 8.8, // how far in front of the body's middle the white front lies
+};
+// Heights of the wheel and buttons, from the body's middle. Estimates. The shader in body.js works out shadows from the same numbers.
+export const HEIGHTS = {
+  ring: { edge: 9.3, bulge: 1.25 },
+  dish: { from: LAYOUT.wheel.select + 0.16, to: LAYOUT.wheel.inner - 0.28, low: 8.9 }, // rises 1 mm on the way out
+  dome: { to: LAYOUT.wheel.select - 0.4, top: 9.8, drop: 0.8 },
+};
+const LIP = 8.62; // the back of the white front
+const SEAM = 4.2; // where the steel meets the white and clear front
+
+// A flat front with the window and wheel holes really cut out, so their edges stay smooth.
+function plate(shape, z) {
+  const { window: glass, wheel } = LAYOUT;
+  const split = -9.5;
+  const outer = boxDistance(shape);
+  const hole = boxDistance({ halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner });
+  const reach = (inside, y, angle) => {
+    let length = 0;
+    for (let i = 0; i < 80; i++) length -= inside(length * Math.cos(angle), y + length * Math.sin(angle));
+    return length;
+  };
+  const piece = (y, inner, edge) => {
+    // Where the two pieces meet the sides, so no corner is cut off.
+    const corners = [1, -1].map((side) => (Math.atan2(split - y, side * shape.halfWidth) + 2 * Math.PI) % (2 * Math.PI));
+    const angles = [...range(720).map((part) => part * 2 * Math.PI), ...corners].sort((a, b) => a - b);
+    return surface([inner, edge], angles, (inside, angle) => {
+      const length = reach(inside, y, angle);
+      return [length * Math.cos(angle), y + length * Math.sin(angle), z, 0, 0, 1];
+    });
+  };
+  return [
+    ...piece(glass.y, hole, (x, y) => Math.max(outer(x, y), y - split - 0.01)),
+    ...piece(wheel.y, (x, y) => Math.hypot(x, y - wheel.y) - wheel.ring - 0.12, (x, y) => Math.max(outer(x, y), split - y)),
+  ];
+}
+
+// The clear front covers the window and is cut only for the wheel.
+function clearFront(box, z) {
+  const { wheel } = LAYOUT;
+  const outer = boxDistance({ halfWidth: box.halfWidth - 0.45, halfHeight: box.halfHeight - 0.45, corner: box.corner - 0.45 });
+  return surface([0, 1], range(720).map((part) => part * 2 * Math.PI), (edge, angle) => {
+    let length = wheel.ring + 0.12;
+    if (edge) for (let i = 0, step; i < 200 && (step = outer(length * Math.cos(angle), wheel.y + length * Math.sin(angle))) < -1e-6; i++) length -= step;
+    return [length * Math.cos(angle), wheel.y + length * Math.sin(angle), z, 0, 0, 1];
+  });
+}
+
+const turned = (profile) => spin(profile, { y: LAYOUT.wheel.y });
+
+export function buildParts() {
+  const { wheel, window: glass } = LAYOUT;
+  const { ring, dish, dome: top } = HEIGHTS;
+  const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: 6 };
+  const inner = { halfWidth: 29.4, halfHeight: 49.5, corner: 4.5 };
+  const hole = { halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner };
+  const rim = { ...hole, halfWidth: hole.halfWidth + 1, halfHeight: hole.halfHeight + 1 };
+  const front = BODY.depth / 2;
+  const pressable = range(24).map((part) => [wheel.inner + part * (wheel.ring - wheel.inner), ring.edge + ring.bulge * (1 - Math.abs(2 * part - 1) ** 3)]);
+  const button = (from) => spin([[wheel.inner, 7.6], ...pressable, [wheel.ring, 7.6]], { from, to: from + 90, gap: 0.09, y: wheel.y });
+
+  // The wheel is a shallow dish and Select a low dome, both with soft edges.
+  const dishAt = (radius) => dish.low + (radius ** 2 - dish.from ** 2) / (dish.to ** 2 - dish.from ** 2);
+  // From the flat towards the edge at this radius. Inwards is where the part lies: 1 outside the radius, -1 inside it.
+  const rounded = (radius, z, inwards) => range(6).slice(1).map((part) => [radius + inwards * 0.4 * (1 - Math.sin((part * Math.PI) / 2)), z - 0.25 * (1 - Math.cos((part * Math.PI) / 2))]);
+
+  const parts = {
+    seam: { kind: 'panel', vertices: band({ halfWidth: 30.55, halfHeight: 50.65, corner: 5.65 }, { halfWidth: 29.3, halfHeight: 49.4, corner: 4.4 }, SEAM) },
+    panel: { kind: 'panel', vertices: [...wall(inner, [...straight(SEAM, 8.55), ...curve(0.25, 8.55, 0.25, 1)]), ...plate({ halfWidth: 29.15, halfHeight: 49.25, corner: 4.25 }, LAYOUT.front), ...wall(hole, straight(LIP, LAYOUT.front), -1), ...turned([[wheel.ring + 0.12, 7], [wheel.ring + 0.12, LAYOUT.front]])] },
+    gap: { kind: 'gap', vertices: turned([[0, 7.5], [wheel.ring + 0.2, 7.5]]) },
+    next: { kind: 'button', vertices: button(-45) },
+    play: { kind: 'button', vertices: button(45) },
+    previous: { kind: 'button', vertices: button(135) },
+    menu: { kind: 'button', vertices: button(225) },
+    wheel: { kind: 'wheel', vertices: turned([[dish.from, 7.6], ...rounded(dish.from, dishAt(dish.from), 1).reverse(), ...range(12).map((part) => dish.from + 0.4 + part * (dish.to - dish.from - 0.8)).map((radius) => [radius, dishAt(radius)]), ...rounded(dish.to, dishAt(dish.to), -1), [dish.to, 7.6]]) },
+    select: { kind: 'button', vertices: turned([...range(12).map((part) => [part * top.to, top.top - top.drop * part ** 2]), ...rounded(wheel.select, top.top - top.drop, -1), [wheel.select, 7.6]]) },
+    // The LCD lies at the bottom of a black frame, behind the white front's thin edge.
+    surround: { kind: 'fitting', vertices: dye([
+      ...wall(hole, straight(LAYOUT.screenZ, LIP), -1),
+      ...wall(rim, straight(LAYOUT.screenZ, LIP)),
+      ...band(rim, hole, LIP),
+    ], [0.065, 0.06, 0.058, 0]) },
+    screen: { kind: 'screen', vertices: cap({ ...hole, y: 0 }, 0, LAYOUT.screenZ, 1).map((v) => v.with(1, v[1] + glass.y)) },
+    ...portParts(),
+    steel: { kind: 'steel', vertices: [...wall(box, straight(SEAM, -6)), ...dome(box, -6, front - 6), ...band(box, { halfWidth: 29.7, halfHeight: 49.8, corner: 4.8 }, SEAM - 0.02)] },
+    // Last, because everything behind it shows through.
+    clear: { kind: 'clear', vertices: [...wall(box, [...straight(SEAM, front - 0.45), ...curve(0.45, front - 0.45, 0.45, 1)]), ...clearFront(box, front)] },
+  };
+  return Object.entries(parts).map(([name, { kind, vertices }]) => ({ name, kind, vertices: new Float32Array(vertices.flat()) }));
+}

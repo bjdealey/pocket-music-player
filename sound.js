@@ -1,0 +1,163 @@
+// Plays streamed previews where a song has one, a small made-up tune where it does not, and the clicker.
+import { clickSound } from './brands.js';
+
+const SCALE = [0, 2, 4, 7, 9];
+const CHORDS = [0, 9, 5, 7];
+const AHEAD_SECONDS = 1.5; // hidden tabs only wake once a second
+const DRIFT_SECONDS = 0.25;
+const PREVIEW_DRIFT_SECONDS = 0.5;
+const CLICK_LEVEL = 0.3;
+
+function seedOf(text) {
+  let seed = 7;
+  for (const letter of text) seed = (seed * 31 + letter.codePointAt(0)) >>> 0;
+  return seed;
+}
+
+const scramble = (n) => {
+  const mixed = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d);
+  return (mixed ^ (mixed >>> 12)) >>> 0;
+};
+const pitch = (semitones) => 110 * 2 ** (semitones / 12);
+
+export function tuneOf(song) {
+  const seed = seedOf(song.artist + song.title);
+  return { seed, key: seed % 12, stepSeconds: 60 / (84 + (seed % 48)) / 2 };
+}
+
+// The notes that start on one eighth-note step. The same song and step always give the same notes.
+export function notesAt({ seed, key }, step) {
+  const bar = Math.floor(step / 8);
+  const chord = key + CHORDS[(bar + seed) % CHORDS.length];
+  const notes = [];
+  if (step % 8 === 0) {
+    notes.push({ hz: pitch(chord - 12), steps: 7, level: 0.3, wave: 'sine' });
+    for (const third of [12, 19]) notes.push({ hz: pitch(chord + third), steps: 8, level: 0.07, wave: 'triangle' });
+  }
+  const roll = scramble(seed + (step % 32) + 1009 * (Math.floor(bar / 4) % 3));
+  if (roll % 5 < 3) notes.push({ hz: pitch(key + 24 + SCALE[(roll >>> 8) % 5]), steps: 1 + ((roll >>> 16) % 2), level: 0.15, wave: 'triangle' });
+  return notes;
+}
+
+export function createSound() {
+  let context, music, clicker;
+  let playing = null; // the current unbroken stretch of one song
+  let clicksHeard = 0;
+  let clickSample = null;
+  let previewSong = null;
+  const preview = typeof Audio === 'undefined' ? null : new Audio();
+  preview?.addEventListener('durationchange', () => {
+    if (Number.isFinite(preview.duration)) previewSong.seconds = preview.duration;
+  });
+  // Offline, or gone from the server: the generated tune takes over.
+  preview?.addEventListener('error', () => { previewSong.preview = null; });
+
+  // Without a recorded click, a short tone stands in.
+  async function loadClick() {
+    const data = await clickSound();
+    if (data) clickSample = await context.decodeAudioData(await (await fetch(data)).arrayBuffer());
+  }
+
+  // Returns true while the preview should play but has not loaded far enough.
+  function updatePreview(song, seconds, audible, volume) {
+    if (!song?.preview) {
+      preview.pause();
+      return false;
+    }
+    if (previewSong !== song) {
+      previewSong = song;
+      preview.src = song.preview;
+    }
+    preview.volume = volume;
+    if (!audible) {
+      preview.pause();
+      return false;
+    }
+    if (Math.abs(preview.currentTime - seconds) > PREVIEW_DRIFT_SECONDS) preview.currentTime = seconds;
+    if (preview.readyState < HTMLMediaElement.HAVE_FUTURE_DATA && !preview.ended) return true;
+    if (preview.paused && !preview.ended) preview.play().catch(() => {}); // refused until the first click or key press
+    return false;
+  }
+
+  function stop() {
+    if (!playing) return;
+    const { output } = playing;
+    output.gain.setTargetAtTime(0, context.currentTime, 0.01);
+    setTimeout(() => output.disconnect(), 100);
+    playing = null;
+  }
+
+  function play(song, seconds) {
+    const output = new GainNode(context);
+    output.connect(music);
+    const tune = tuneOf(song);
+    playing = { song, tune, output, startedAt: context.currentTime - seconds, step: Math.ceil(seconds / tune.stepSeconds) };
+  }
+
+  function schedule() {
+    const { song, tune, output, startedAt } = playing;
+    const until = Math.min(context.currentTime - startedAt + AHEAD_SECONDS, song.seconds);
+    for (; playing.step * tune.stepSeconds < until; playing.step++) {
+      const at = Math.max(startedAt + playing.step * tune.stepSeconds, context.currentTime);
+      for (const { hz, steps, level, wave } of notesAt(tune, playing.step)) {
+        const end = at + steps * tune.stepSeconds;
+        const note = new OscillatorNode(context, { type: wave, frequency: hz });
+        const shape = new GainNode(context, { gain: 0 });
+        shape.gain.setValueAtTime(0, at);
+        shape.gain.linearRampToValueAtTime(level, at + 0.015);
+        shape.gain.exponentialRampToValueAtTime(0.001, end);
+        note.connect(shape).connect(output);
+        note.start(at);
+        note.stop(end);
+      }
+    }
+  }
+
+  function click() {
+    const now = context.currentTime;
+    if (clickSample) {
+      const source = new AudioBufferSourceNode(context, { buffer: clickSample });
+      source.connect(new GainNode(context, { gain: CLICK_LEVEL })).connect(clicker);
+      source.start();
+      return;
+    }
+    const tone = new OscillatorNode(context, { type: 'square', frequency: 2400 });
+    const shape = new GainNode(context, { gain: 0.05 });
+    shape.gain.exponentialRampToValueAtTime(0.0005, now + 0.012);
+    tone.connect(shape).connect(clicker);
+    tone.start(now);
+    tone.stop(now + 0.012);
+  }
+
+  return {
+    // Browsers allow sound only after a click or key press, so call this from one.
+    unlock() {
+      if (!context) {
+        context = new AudioContext();
+        music = new GainNode(context, { gain: 0 });
+        music.connect(context.destination);
+        clicker = context.destination; // the real clicker is a speaker in the case, so volume does not affect it
+        loadClick().catch(() => {});
+      }
+      if (context.state !== 'running') context.resume();
+    },
+    // Returns true when the song has to wait for its preview to load.
+    update({ song, seconds, audible, volume, clicks }) {
+      const loudness = (volume / 100) ** 2;
+      const loading = updatePreview(song, seconds, audible, loudness);
+      const tuneAudible = audible && !song.preview;
+      if (context?.state === 'running') {
+        if (clicks > clicksHeard) click();
+        music.gain.setTargetAtTime(loudness, context.currentTime, 0.02);
+        const drifted = playing && Math.abs(context.currentTime - playing.startedAt - seconds) > DRIFT_SECONDS;
+        if (!tuneAudible || playing?.song !== song || drifted) stop();
+        if (tuneAudible) {
+          if (!playing) play(song, seconds);
+          schedule();
+        }
+      }
+      clicksHeard = clicks;
+      return loading;
+    },
+  };
+}

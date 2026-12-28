@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Music player</title>
+<style>
+  /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
+  :root { color-scheme: light dark; }
+  body { --mm: 4px; margin: 0; min-height: 100vh; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px 12px; box-sizing: border-box; background: light-dark(#e4e5e7, #121212); color: light-dark(#222, #d2d2d4); font: 16px/1.4 Arial, Helvetica, sans-serif;
+    --print: light-dark(#55585c, #b4b6b9); --moulded: light-dark(#f8f8f8, #333437); --moulded-low: light-dark(#e6e6e7, #232426); --sunk: light-dark(#d0d1d4, #48494d); --seam: light-dark(#a3a5a8, #000); }
+  main { display: grid; align-content: center; justify-items: center; gap: 14px; overflow-x: clip; }
+  /* The canvas draws the solid body. The faces lie on it as page elements, so every control still works when turned. */
+  .stage { position: relative; width: 100%; height: calc(122 * var(--mm)); perspective: calc(400 * var(--mm)); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .stage:active { cursor: grabbing; }
+  .body { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .ipod { position: absolute; left: calc(50% - 30.9 * var(--mm)); top: calc(50% - 51 * var(--mm)); width: calc(61.8 * var(--mm)); height: calc(102 * var(--mm)); transform-style: preserve-3d; transform: translateZ(calc(-9.95 * var(--mm))) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
+    pointer-events: none; } /* its own plane runs through the middle of the body and would cover Hold */
+  .front, .top, .back { pointer-events: auto; position: absolute; left: 0; width: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .front { transform: translateZ(calc(9.95 * var(--mm))); }
+  .back { top: 0; height: 100%; transform: rotateY(180deg) translateZ(calc(9.95 * var(--mm))); color: #0000006b; text-align: center; text-shadow: 0 1px 0 #ffffff70; }
+  .back span { position: absolute; left: 0; width: 100%; line-height: 1; }
+
+  /* White face with the polished steel back showing as a thin rim. The rim is drawn inside the true outline. */
+  .front { height: calc(102 * var(--mm)); border-radius: calc(5.5 * var(--mm)); background: linear-gradient(42deg, #cfcfcf, #dedede 45%, #f3f3f3); }
+  .front::before, .front::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+  .front::before { box-shadow: inset 0 0 0 calc(.35 * var(--mm)) #b4b5b6, inset 0 0 0 calc(.55 * var(--mm)) #77787a, inset calc(-.2 * var(--mm)) calc(-.2 * var(--mm)) calc(1 * var(--mm)) calc(.8 * var(--mm)) #0004, inset calc(.3 * var(--mm)) calc(.3 * var(--mm)) calc(.6 * var(--mm)) calc(.9 * var(--mm)) #fffb; }
+  .front::after { padding: calc(.35 * var(--mm)); background: conic-gradient(from -25deg, #fff, #8b8c8e 4%, #f4f4f4 9%, #9a9b9d 16%, #dadbdc 30%, #77787a 48%, #c9cacb 60%, #7f8082 78%, #e8e8e9 92%, #fff); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+
+  /* Dark recessed frame around the LCD glass. */
+  .window { position: absolute; top: calc(5.1 * var(--mm)); left: calc(10.1 * var(--mm)); width: calc(41.6 * var(--mm)); height: calc(34.3 * var(--mm)); display: grid; place-items: center; border-radius: calc(1 * var(--mm)); background: linear-gradient(#45453f, #66665e 50%, #4d4d48); box-shadow: inset 0 0 calc(.7 * var(--mm)) #000a, 0 0 0 1px #0003, 0 calc(.2 * var(--mm)) 0 #fff9; }
+  .lcd { position: relative; width: calc(38.4 * var(--mm)); height: calc(30.72 * var(--mm)); background: linear-gradient(135deg, #96968d, #bdbcb5); box-shadow: 0 0 0 calc(.35 * var(--mm)) #85857c; overflow: hidden; }
+  .lcd::before, .lcd::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .2s; }
+  .lcd::before { background: linear-gradient(135deg, #b3c0d8, #c9d4ea 45%, #dfe8ff); }
+  .window.lit { background: linear-gradient(#2e2f2f, #4a4b4b 50%, #333434); }
+  .window.lit .lcd { box-shadow: 0 0 0 calc(.35 * var(--mm)) #9b9c98, 0 0 calc(1.6 * var(--mm)) calc(.2 * var(--mm)) #cfdcff88; }
+  .window.lit .lcd::before, .window.lit .lcd::after { opacity: 1; }
+  #lcd { position: relative; z-index: 1; display: block; width: 100%; image-rendering: pixelated; }
+
+  .ring, .ring button, .wheel { position: absolute; border-radius: 50%; }
+  .ring { top: calc(44 * var(--mm)); left: calc(5.1 * var(--mm)); width: calc(51.6 * var(--mm)); height: calc(51.6 * var(--mm)); background: #868686; touch-action: none; box-shadow: 0 0 0 calc(.25 * var(--mm)) #a9a9a9, 0 0 0 calc(.45 * var(--mm)) #dcdcdc, calc(-.4 * var(--mm)) calc(.7 * var(--mm)) calc(1.4 * var(--mm)) #0003;
+    isolation: isolate; } /* one layer, or Select and the wheel tie in depth and the wheel takes its presses */
+  .ring button { inset: 0; padding: 0; border: 0; background: linear-gradient(200deg, #f1f1f1, #e6e6e6 55%, #d9d9d9); box-shadow: inset calc(.7 * var(--mm)) calc(-.7 * var(--mm)) calc(2.4 * var(--mm)) #0003, inset calc(-.4 * var(--mm)) calc(.5 * var(--mm)) calc(1 * var(--mm)) #fffc; touch-action: none; }
+  .ring svg { position: absolute; height: calc(1.6 * var(--mm)); fill: #929292; }
+  [data-button=menu] { clip-path: polygon(50% 49.7%, .3% 0, 99.7% 0); }
+  [data-button=next] { clip-path: polygon(50.3% 50%, 100% .3%, 100% 99.7%); }
+  [data-button=play] { clip-path: polygon(50% 50.3%, 99.7% 100%, .3% 100%); }
+  [data-button=previous] { clip-path: polygon(49.7% 50%, 0 99.7%, 0 .3%); }
+  .ring [data-button=menu] svg { inset: 0; width: 100%; height: 100%; }
+  .ring text { font: bold 2.75px Arial, Helvetica, sans-serif; text-anchor: middle; }
+  [data-button=next] svg { right: 3%; top: 50%; translate: 0 -50%; }
+  [data-button=play] svg { bottom: 5%; left: 50%; translate: -50%; }
+  [data-button=previous] svg { left: 3%; top: 50%; translate: 0 -50%; }
+
+  .wheel { inset: calc(5.65 * var(--mm)); overflow: hidden; background: radial-gradient(circle at 80% 0, #ececec, #dedede); box-shadow: 0 0 0 calc(.25 * var(--mm)) #7c7c7c, 0 0 calc(1.2 * var(--mm)) calc(.4 * var(--mm)) #0004; cursor: grab; touch-action: none; }
+  .wheel::before { content: ""; position: absolute; inset: 0; rotate: var(--turned, 0deg); opacity: .3; mix-blend-mode: multiply; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .wheel:active { cursor: grabbing; }
+  .ring [data-button=select] { inset: calc(18.75 * var(--mm)); background: linear-gradient(100deg, #d2d2d2, #dadada 40%, #efefef 60%, #ebebeb); box-shadow: 0 0 0 calc(.25 * var(--mm)) #9c9c9c; }
+  .ring button.down { filter: brightness(.93); }
+  .ring button:focus { outline: none; }
+  .ring button:focus-visible { background: #cfe0f8; }
+  .ring button:focus-visible svg { fill: #123e7c; }
+
+  .top { top: calc(41.05 * var(--mm)); height: calc(19.9 * var(--mm)); transform: rotateX(90deg) translateZ(calc(51 * var(--mm))); }
+  /* Facing the viewer squarely, plain layout keeps LCD pixels on whole screen pixels. */
+  .square, .square .ipod, .square .front { perspective: none; transform: none; transform-style: flat; }
+  .square :is(.top, .back) { opacity: 0; pointer-events: none; } /* hidden, but Hold stays reachable by keyboard */
+  .port { position: absolute; top: 50%; translate: -50% -50%; }
+  .firewire { left: 24.3%; width: calc(11.5 * var(--mm)); height: calc(6 * var(--mm)); background: #6f7276; clip-path: polygon(0 0, 86% 0, 100% 30%, 100% 70%, 86% 100%, 0 100%); }
+  .firewire::before { content: ""; position: absolute; inset: calc(.7 * var(--mm)); background: #26282a; clip-path: inherit; }
+  .firewire::after { content: ""; position: absolute; inset: 40% 28% 40% 18%; background: #d8d9da; }
+  .jack { left: 50%; width: calc(3.5 * var(--mm)); height: calc(3.5 * var(--mm)); border: calc(1 * var(--mm)) solid #e9eaea; border-radius: 50%; background: #1d1f20; box-shadow: 0 0 0 1px #97999c; }
+  #hold { left: 75.7%; width: calc(14 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+  #hold .slot, #hold .knob { position: absolute; border-radius: calc(2 * var(--mm)); }
+  #hold .slot { inset: calc(50% - 2 * var(--mm)) calc(50% - 5 * var(--mm)); background: #c9cbcc; box-shadow: inset 0 0 0 1px #85888b; }
+  #hold .knob { inset: calc(50% - 1.6 * var(--mm)) auto auto calc(50% - 4.6 * var(--mm)); width: calc(5.4 * var(--mm)); height: calc(3.2 * var(--mm)); translate: calc(3.8 * var(--mm)); background: #fbfbfa; box-shadow: 0 0 0 1px #85888b; transition: translate .12s; }
+  #hold[aria-checked=true] .slot { background: #f07a1c; }
+  #hold[aria-checked=true] .knob { translate: 0; }
+  #hold:focus-visible { outline: 3px solid #1c62c4; outline-offset: -3px; border-radius: 6px; }
+  /* Once the 3D model is drawn, the page elements over it are only touch areas and keyboard focus. */
+  .modelled .back, .modelled .port:not(#hold), .modelled #hold span, .modelled .ring svg, .modelled .wheel::before, .modelled .window, .modelled .front::before, .modelled .front::after { display: none; }
+  .modelled :is(.front, .ring, .ring button, .wheel) { background: none; box-shadow: none; }
+  .modelled .ring button.down { filter: none; }
+  .modelled .ring button:focus-visible { background: #1c62c455; }
+  @media (prefers-reduced-motion: reduce) { #hold .knob { transition: none; } }
+
+  .caption { margin: 0; max-width: 34em; text-align: center; text-wrap: balance; color: var(--print); }
+  #card { width: calc(85.6 * var(--mm)); height: 20px; border-radius: 3px; background: var(--print); }
+
+  /* The page's own controls are a second player front: a screen in the same letters, and five buttons for the five views. */
+  .panel { display: grid; justify-items: center; gap: 28px; min-width: 0; }
+  .screen { --ink: #1f1e21; --ground: #a3a68c; --bar: #6a6b58; box-sizing: border-box; width: 100%; max-width: 344px; padding: 12px; border-radius: 12px; background: linear-gradient(#45453f, #66665e 50%, #4d4d48); box-shadow: inset 0 0 6px #000a, 0 0 0 1px #0003, 0 2px 0 light-dark(#fff9, #fff1); }
+  .screen.lit { --ground: #cfd9ec; --bar: #77809a; background: linear-gradient(#2e2f2f, #4a4b4b 50%, #333434); }
+  .glass { position: relative; height: 396px; overflow: hidden; background: var(--ground); color: var(--ink); font: 24px/44px "LCD", Geneva, Verdana, sans-serif; font-synthesis: none; box-shadow: 0 0 0 2px #85857c; transition: background-color .2s; }
+  .screen.lit .glass { box-shadow: 0 0 0 2px #9b9c98, 0 0 14px 2px #cfdcff66; }
+  .glass section { height: 100%; }
+  .glass h2 { display: flex; justify-content: center; height: 42px; margin: 0; border-bottom: 2px solid; font: inherit; line-height: 42px; }
+  .glass h2 button { position: relative; width: 100%; padding: 0 12px; text-align: center; }
+  .glass h2 button::before { content: "<" / ""; position: absolute; left: 12px; }
+  .glass button { border: 0; border-radius: 0; background: none; color: inherit; font: inherit; line-height: inherit; cursor: pointer; }
+  @media (max-width: 367px) { .glass { font-size: 20px; } } /* the longest setting still fits its line */
+  .cell { position: absolute; top: 11px; right: 12px; fill: currentColor; }
+  .line b { font: inherit; }
+  .row, .line { box-sizing: border-box; display: flex; justify-content: space-between; width: 100%; height: 44px; margin: 0; padding: 0 12px; text-align: left; white-space: nowrap; }
+  .row { position: relative; cursor: pointer; }
+  .row.at, .glass h2 button:is(:hover, :focus-visible) { background: var(--ink); color: var(--ground); }
+  .opens::after { content: ">" / ""; margin-left: 10px; }
+  .row b { margin-left: auto; font: inherit; }
+  .row input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+  .row:has(:checked)::after { content: "\2713" / ""; }
+  .glass :focus-visible { outline: none; } /* the dark row is the focus mark, as on the player */
+  .glass :is(.row, h2 button):focus-visible, .row:has(:focus-visible) { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--ground); }
+  .glass p:not(.line) { margin: 0; padding: 4px 12px; line-height: 30px; }
+  .slider { position: relative; box-sizing: border-box; display: flex; justify-content: space-between; height: 54px; padding: 7px 12px 0; line-height: 22px; }
+  .slider input { appearance: none; position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 26px 12px 0; background: none; cursor: pointer; } /* the whole row can be touched */
+  .slider input::-webkit-slider-runnable-track { box-sizing: border-box; height: 14px; border: 2px solid var(--ink); border-radius: 6px; background: linear-gradient(var(--bar) 0 0) 0 / var(--done) no-repeat; }
+  .slider input::-moz-range-track { box-sizing: border-box; height: 14px; border: 2px solid var(--ink); border-radius: 6px; background: linear-gradient(var(--bar) 0 0) 0 / var(--done) no-repeat; }
+  .slider input::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 16px; height: 16px; margin-top: -3px; border-radius: 0; background: var(--ink); rotate: 45deg; }
+  .slider input::-moz-range-thumb { box-sizing: border-box; width: 16px; height: 16px; border: 0; border-radius: 0; background: var(--ink); rotate: 45deg; }
+  .slider:has(:focus-visible) { box-shadow: inset 0 0 0 2px var(--ink); }
+
+  .views { position: relative; width: 192px; height: 192px; border-radius: 50%; background: var(--seam); box-shadow: 0 0 0 1px var(--seam), -2px 5px 12px #0003; }
+  @media (max-width: 859px) { .views { order: -1; } } /* near the player it turns */
+  .views button { position: absolute; display: flex; box-sizing: border-box; padding: 0; border: 0; border-radius: 50%; background: linear-gradient(200deg, var(--moulded), var(--moulded-low)); box-shadow: inset -1px 2px 3px light-dark(#fff, #fff2), inset 2px -3px 6px #0002; color: var(--print); font: bold 16px/1 Arial, Helvetica, sans-serif; cursor: pointer; }
+  .views [data-view=top] { inset: 0 0 50%; border-radius: 96px 96px 0 0; clip-path: polygon(50% 99%, 1px 0, calc(100% - 1px) 0); justify-content: center; padding-top: 20px; }
+  .views [data-view=angle] { inset: 0 0 0 50%; border-radius: 0 96px 96px 0; clip-path: polygon(1% 50%, 100% 1px, 100% calc(100% - 1px)); justify-content: end; align-items: center; padding-right: 9px; }
+  .views [data-view=back] { inset: 50% 0 0; border-radius: 0 0 96px 96px; clip-path: polygon(50% 1%, calc(100% - 1px) 100%, 1px 100%); justify-content: center; align-items: end; padding-bottom: 20px; }
+  .views [data-view=side] { inset: 0 50% 0 0; border-radius: 96px 0 0 96px; clip-path: polygon(99% 50%, 0 calc(100% - 1px), 0 1px); align-items: center; padding-left: 13px; }
+  .views [data-view=front] { z-index: 1; inset: 60px; justify-content: center; align-items: center; background: linear-gradient(100deg, var(--moulded-low), var(--moulded)); box-shadow: 0 0 0 2px var(--seam); }
+  .views button:hover { background: var(--moulded); }
+  .views button:active { background: var(--sunk); }
+  .views button[aria-pressed=true] { background: light-dark(#1f1e21, #cfd9ec); color: light-dark(#f8f8f8, #1f1e21); box-shadow: none; } /* dark on light turns over, as in the menu */
+  .views button:focus-visible { outline: none; background: #1c62c4; color: #fff; }
+  @media (min-width: 860px) { body { grid-template-columns: minmax(0, 1fr) 344px; padding-right: 40px; } .panel { position: sticky; top: max(16px, 50vh - 320px); align-self: start; } }
+  .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+</style>
+</head>
+<body>
+<main>
+<div class="stage square">
+<canvas class="body" aria-hidden="true"></canvas>
+<div class="ipod" role="group" aria-label="player">
+  <div class="back" aria-hidden="true"></div>
+  <div class="top">
+    <div class="port firewire"></div>
+    <div class="port jack"></div>
+    <button class="port" id="hold" role="switch" aria-checked="false" aria-label="Hold" title="Hold switch"><span class="slot"></span><span class="knob"></span></button>
+  </div>
+  <div class="front">
+  <div class="window"><div class="lcd"><canvas id="lcd" width="160" height="128" aria-hidden="true"></canvas></div></div>
+  <div class="ring">
+    <button data-button="menu" aria-label="Menu"><svg viewBox="0 0 53 53" aria-hidden="true"><path id="menu-arc" d="M4 26.5a22.5 22.5 0 0 1 45 0" fill="none"/><text><textPath href="#menu-arc" startOffset="50%">menu</textPath></text></svg></button>
+    <button data-button="next" aria-label="Next"><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M0 0l9 6-9 6zM9 0l9 6-9 6zM18.5 0h3v12h-3z"/></svg></button>
+    <button data-button="play" aria-label="Play or pause"><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M0 0l10 6-10 6zM13 0h3v12h-3zM18.5 0h3v12h-3z"/></svg></button>
+    <button data-button="previous" aria-label="Previous"><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M22 0l-9 6 9 6zM13 0L4 6l9 6zM.5 0h3v12h-3z"/></svg></button>
+    <div class="wheel"></div>
+    <button data-button="select" aria-label="Select"></button>
+  </div>
+  </div>
+</div>
+</div>
+<p class="caption">Drag the wheel to scroll. Drag the body to turn it over.</p>
+<div id="card" hidden></div>
+<div class="spoken" role="status"></div>
+</main>
+<div class="panel">
+<form class="screen" aria-label="This page">
+  <div class="glass">
+    <section data-screen="home">
+      <h2>This Page</h2>
+      <svg class="cell" width="40" height="20" viewBox="0 0 20 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h19v3h1v4h-1v3h-19zM1 1v8h17v-8z" fill-rule="evenodd"/><path d="M2 2h3v6h-3z"/><path d="M6 2h3v6h-3z"/><path d="M10 2h3v6h-3z"/><path d="M14 2h3v6h-3z"/></svg>
+      <button type="button" class="row opens" data-open="software">Software<b id="version"></b></button>
+      <button type="button" class="row opens" data-open="size">Size<b id="size-now"></b></button>
+      <button type="button" class="row opens" data-open="wheel">Wheel</button>
+      <button type="button" class="row opens" data-open="hold">Hold Times</button>
+      <button type="button" class="row opens" data-open="keys">Keys</button>
+      <button type="button" class="row opens" data-open="battery">Battery<b id="level">Full</b></button>
+      <button type="button" class="row" id="defaults">Reset Settings<b></b></button>
+      <button type="button" class="row" id="copy">Copy Values<b></b></button>
+    </section>
+    <section data-screen="software" hidden>
+      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Software</button></h2>
+      <div id="versions"></div>
+      <p>The player restarts when you pick a version.</p>
+    </section>
+    <section data-screen="size" hidden>
+      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Size</button></h2>
+      <label class="row">Fit Window<input type="radio" name="size" value="fit" checked></label>
+      <label class="row">Large<input type="radio" name="size" value="large"></label>
+      <label class="row">Actual Size<input type="radio" name="size" value="actual"></label>
+      <div id="calibrate" hidden>
+        <p id="card-help">Slide until the gray bar is as wide as a bank card.</p>
+        <div class="slider"><label for="density">Bar</label><output for="density"></output>
+          <input id="density" type="range" min="2" max="10" step="0.01" aria-describedby="card-help"></div>
+      </div>
+    </section>
+    <section data-screen="wheel" hidden>
+      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Wheel</button></h2>
+      <div data-group="wheel"></div>
+      <p id="readout">Now 0°/s, 1 row</p>
+    </section>
+    <section data-screen="hold" hidden>
+      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Hold Times</button></h2>
+      <div data-group="hold"></div>
+      <p>How long to hold each button.</p>
+    </section>
+    <section data-screen="keys" hidden>
+      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Keys</button></h2>
+      <p class="line">Turn<b>Up, Down</b></p>
+      <p class="line">Select<b>Enter</b></p>
+      <p class="line">Menu<b>Escape</b></p>
+      <p class="line">Play<b>Space</b></p>
+      <p class="line">Skip<b>Left, Right</b></p>
+      <p>Hold a key for its second use.</p>
+    </section>
+    <section data-screen="battery" hidden>
+      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Battery</button></h2>
+      <p id="battery">This browser hides its battery level, so the player shows a full one.</p>
+      <button type="button" class="row" id="cable" role="switch" aria-checked="false">Computer Cable<b>Out</b></button>
+    </section>
+  </div>
+</form>
+<div class="views" role="group" aria-label="View">
+  <button type="button" data-view="top">Top</button>
+  <button type="button" data-view="side">Side</button>
+  <button type="button" data-view="front">Front</button>
+  <button type="button" data-view="angle">Angle</button>
+  <button type="button" data-view="back">Back</button>
+</div>
+<div class="spoken" role="status" id="done"></div>
+</div>
+<script type="module">
+  import { RELEASES, buttonDown, buttonUp, cableMessage, createIpod, current, isAudible, isPlain, nowPlaying, releaseAll, rotate, rowsOf, rowsPerStep, setCable, setLocked, switchVersion, tick, titleOf } from './ipod.js';
+  import { WIDTH, HEIGHT, draw } from './screen.js';
+  import { createBody } from './body.js';
+  import { createPress } from './press.js';
+  import { createSound } from './sound.js';
+  import { CONTROLS, applyTuning, tuning } from './tuning.js';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js';
+  import { CHICAGO } from './font.js';
+  import { LAYOUT } from './model.js';
+  import { axes, pointOnFront, shortestTurn } from './view.js';
+  import { webfont } from './webfont.js';
+
+  const LCD_MM = 38.4;
+  const PIXELS_PER_SCROLL_COUNT = 12;
+  const INK = [62, 60, 64];
+  // How opaque each LCD shade is. The glass and its glow show through from the page behind.
+  const LEVELS = { Normal: [0, 0.27, 0.54, 1], Darker: [0.12, 0.36, 0.7, 1], Lighter: [0, 0.15, 0.32, 0.6] };
+
+  // Storage can be blocked or hold something broken; the page then works with defaults.
+  const saved = (() => { try { return JSON.parse(localStorage.getItem('ipod-1g')) ?? {}; } catch { return {}; } })();
+  const save = (change) => {
+    Object.assign(saved, change);
+    try { localStorage.setItem('ipod-1g', JSON.stringify(saved)); } catch { /* not saved */ }
+  };
+  applyTuning(saved.tuning);
+
+  const ipod = createIpod(Object.hasOwn(RELEASES, saved.version) ? saved.version : undefined);
+  const sound = createSound();
+  // Like Apple's web version, start with the light on when the computer is in dark mode.
+  if (matchMedia('(prefers-color-scheme: dark)').matches) Object.assign(ipod, { lit: true, litSeconds: Infinity }).settings.backlight = 'Always On';
+  const canvas = document.querySelector('#lcd');
+  const windowGlass = document.querySelector('.window');
+  const status = document.querySelector('.spoken');
+  const wheelElement = document.querySelector('.wheel');
+  const context = canvas.getContext('2d');
+  const image = context.createImageData(WIDTH, HEIGHT);
+  const words = new Uint32Array(image.data.buffer);
+
+  const CSS_PIXELS_PER_MM = 96 / 25.4; // nominal; real screens differ, so "actual size" can be calibrated
+  const form = document.querySelector('form');
+  const density = document.querySelector('#density');
+  const card = document.querySelector('#card');
+  const sizeOf = () => form.elements.size.value;
+  const fill = (input) => input.style.setProperty('--done', `${((input.value - input.min) / (input.max - input.min)) * 100}%`);
+
+  function resize() {
+    const wide = (document.querySelector('main').clientWidth - 2) / 61.8;
+    const room = { fit: Math.min(wide, (innerHeight - 72) / 125), large: wide }[sizeOf()];
+    let mm = Number(density.value);
+    if (room) {
+      const wanted = (Math.min(room, 17) * LCD_MM / WIDTH) * devicePixelRatio;
+      // Whole screen pixels are sharpest. Below 2, halves fill the window better, and are whole in the finer drawing.
+      const lcdPixel = (wanted < 2 ? Math.floor(wanted * 2) / 2 : Math.floor(wanted)) / devicePixelRatio;
+      mm = (Math.max(lcdPixel, 1) * WIDTH) / LCD_MM;
+    }
+    document.body.style.setProperty('--mm', `${mm}px`);
+    // At actual size an LCD pixel is not a whole number of screen pixels, so hard edges would look uneven.
+    canvas.style.imageRendering = room ? '' : 'auto';
+    drawBody();
+    document.querySelector('#calibrate').hidden = card.hidden = Boolean(room);
+    document.querySelector('#size-now').textContent = { fit: 'Fit', large: 'Large', actual: 'Actual' }[sizeOf()];
+    density.previousElementSibling.value = `${(85.6 * density.value).toFixed(0)} px`;
+    fill(density);
+  }
+
+  // Side, angle and front are the three poses of Apple's own product picture.
+  const VIEWS = { side: { yaw: 90, pitch: 0 }, angle: { yaw: 60, pitch: 2 }, front: { yaw: 0, pitch: 0 }, top: { yaw: 0, pitch: -55 }, back: { yaw: 180, pitch: 0 } };
+  const DEGREES_PER_PIXEL = 0.45;
+  const SNAP_DEGREES = 4;
+  const stage = document.querySelector('.stage');
+  const device = document.querySelector('.ipod');
+  const bodyCanvas = document.querySelector('.body');
+  let body = null;
+  const view = { yaw: 0, pitch: 0 };
+  const millimetre = () => parseFloat(document.body.style.getPropertyValue('--mm'));
+
+  // At most one drawing per frame, however many things changed. Sizing the canvas clears it, so that waits too.
+  let waiting = 0;
+  const MOST_PIXELS = 8e6; // about 250 MB of graphics memory
+  const drawBody = () => { waiting ||= requestAnimationFrame(paintBody); };
+  function paintBody() {
+    waiting = 0;
+    const { width, height } = stage.getBoundingClientRect();
+    // Drawn larger than shown, then shrunk: that smooths reflections and etching, which the browser's own smoothing skips.
+    const finer = Math.max(1, Math.min(2, Math.sqrt(MOST_PIXELS / (width * height)) / devicePixelRatio));
+    const [w, h] = [width, height].map((size) => Math.round(size * devicePixelRatio * finer));
+    if (bodyCanvas.width !== w || bodyCanvas.height !== h) Object.assign(bodyCanvas, { width: w, height: h });
+    body?.draw(view, width / millimetre(), height / millimetre(), pose);
+  }
+
+  // Until the model has loaded, or if it cannot, the flat drawing shows instead.
+  createBody(bodyCanvas).then((made) => {
+    body = made;
+    body.setScreen(image);
+    stage.classList.add('modelled');
+    drawBody();
+  }).catch((error) => console.warn('3D model not shown:', error.message));
+
+  const viewButtons = document.querySelectorAll('[data-view]');
+  const same = (a, b) => Math.abs(a.pitch - b.pitch) < 0.01 && Math.abs(shortestTurn(a.yaw, b.yaw)) < 0.01;
+  function turnTo(yaw, pitch) {
+    view.yaw = shortestTurn(0, yaw);
+    view.pitch = Math.min(Math.max(pitch, -90), 90);
+    stage.classList.toggle('square', !view.yaw && !view.pitch);
+    device.style.setProperty('--yaw', `${view.yaw}deg`);
+    device.style.setProperty('--pitch', `${view.pitch}deg`);
+    for (const button of viewButtons) button.setAttribute('aria-pressed', same(VIEWS[button.dataset.view], view));
+    drawBody();
+  }
+
+  // Where the moving parts are, and how many milliseconds each takes from one end to the other.
+  const TRAVEL_MS = { hold: 110, light: 180, awake: 250 };
+  const presses = Object.fromEntries(['menu', 'next', 'play', 'previous', 'select'].map((name) => [name, createPress()]));
+  const goal = { turned: 0, ...Object.fromEntries([...Object.keys(TRAVEL_MS), ...Object.keys(presses)].map((part) => [part, 0])) };
+  const pose = { ...goal, lean: [0, 0] };
+  const WHEEL_LAG_MS = 25; // the wheel has weight: it follows the finger a moment late
+  let moving = 0;
+  function move(change) {
+    Object.assign(goal, change);
+    for (const [name, press] of Object.entries(presses)) if (change[name]) press.push();
+    if (moving) return;
+    let last = performance.now();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const frame = (now) => {
+      const passed = Math.max(now - last, 0);
+      last = now;
+      const left = shortestTurn(pose.turned, goal.turned);
+      pose.turned = still || Math.abs(left) < 0.05 ? goal.turned : pose.turned + left * (1 - Math.exp(-passed / WHEEL_LAG_MS));
+      for (const [name, press] of Object.entries(presses)) pose[name] = still ? goal[name] : press.step(goal[name], passed / 1000);
+      for (const [part, length] of Object.entries(TRAVEL_MS)) {
+        const step = still ? 1 : passed / length;
+        pose[part] += Math.min(Math.max(goal[part] - pose[part], -step), step);
+      }
+      drawBody();
+      moving = Object.keys(goal).some((part) => pose[part] !== goal[part]) ? requestAnimationFrame(frame) : 0;
+    };
+    moving = requestAnimationFrame(frame);
+  }
+
+  let turning = 0;
+  function show(name) {
+    cancelAnimationFrame(turning);
+    const from = { ...view };
+    const across = shortestTurn(from.yaw, VIEWS[name].yaw);
+    const down = VIEWS[name].pitch - from.pitch;
+    const length = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450;
+    const start = performance.now();
+    const frame = (now) => {
+      const part = length ? Math.min(Math.max((now - start) / length, 0), 1) : 1;
+      const eased = 1 - (1 - part) ** 3;
+      turnTo(from.yaw + across * eased, from.pitch + down * eased);
+      if (part < 1) turning = requestAnimationFrame(frame);
+    };
+    frame(start);
+  }
+
+  document.querySelector('.views').addEventListener('click', ({ target }) => target.dataset.view && show(target.dataset.view));
+
+  let grip = null;
+  stage.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || grip || event.target.closest('button, .wheel')) return;
+    cancelAnimationFrame(turning);
+    grip = { id: event.pointerId, x: event.clientX, y: event.clientY, ...view };
+    stage.setPointerCapture(event.pointerId);
+  });
+  stage.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== grip?.id) return;
+    turnTo(grip.yaw + (event.clientX - grip.x) * DEGREES_PER_PIXEL, grip.pitch - (event.clientY - grip.y) * DEGREES_PER_PIXEL);
+  });
+  stage.addEventListener('lostpointercapture', (event) => {
+    if (event.pointerId !== grip?.id) return;
+    grip = null;
+    if (Math.abs(view.yaw) < SNAP_DEGREES && Math.abs(view.pitch) < SNAP_DEGREES) turnTo(0, 0); // keeps the screen sharp
+  });
+
+  // Keyboard focus on a control that faces away turns the player to show it.
+  device.addEventListener('focusin', ({ target }) => {
+    if (!target.matches(':focus-visible')) return;
+    const [, down, out] = axes(view);
+    if (target.id === 'hold') { if (down[2] > -0.3) show('top'); } else if (out[2] < 0.3) show('front');
+  });
+
+  function describe() {
+    if (!ipod.on) return 'Off';
+    if (ipod.booting) return 'Restarting';
+    if (cableMessage(ipod)) return cableMessage(ipod).text;
+    const screen = current(ipod);
+    if (screen.game) return `Brick, ${screen.game.balls ? `${screen.game.balls} balls left` : `game over, score ${screen.game.score}`}`;
+    if (screen.id === 'nowPlaying') {
+      const song = nowPlaying(ipod);
+      const volume = ipod.volumeBar ? `, volume ${Math.round(ipod.volume)}` : '';
+      return `Now Playing, ${song.title}, ${song.artist}, ${ipod.queue.playing ? 'playing' : 'paused'}${volume}`;
+    }
+    if (isPlain(screen)) return [titleOf(screen), ...rowsOf(ipod).flatMap(({ label, value }) => [label, value])].filter(Boolean).join(', ');
+    const row = rowsOf(ipod)[screen.selected];
+    return [titleOf(screen), row?.label, row?.value].filter(Boolean).join(', ');
+  }
+
+  let shown = '';
+  function render() {
+    const shades = draw(ipod);
+    const picture = `${ipod.settings.contrast} ${shades.join('')}`;
+    if (picture !== shown) paintScreen(shades);
+    shown = picture;
+    windowGlass.classList.toggle('lit', ipod.lit);
+    form.classList.toggle('lit', ipod.lit); // the page's screen shares the player's light
+    if (goal.light !== Number(ipod.lit) || goal.awake !== Number(ipod.on)) move({ light: Number(ipod.lit), awake: Number(ipod.on) });
+    const spoken = describe();
+    if (status.textContent !== spoken) status.textContent = spoken;
+    const loading = sound.update({ song: ipod.queue && nowPlaying(ipod), seconds: ipod.queue?.seconds, audible: isAudible(ipod), volume: ipod.volume, clicks: ipod.clicks });
+    if (loading) ipod.queue.wait = Math.max(ipod.queue.wait, 0.1);
+  }
+
+  function paintScreen(shades) {
+    const packed = new Uint32Array(new Uint8ClampedArray(LEVELS[ipod.settings.contrast].flatMap((level) => [...INK, level * 255])).buffer);
+    shades.forEach((shade, i) => { words[i] = packed[shade]; });
+    context.putImageData(image, 0, 0);
+    body?.setScreen(image);
+    move({});
+  }
+
+  for (const event of ['pointerdown', 'pointerup', 'keydown']) addEventListener(event, sound.unlock, { capture: true });
+
+  let turned = 0;
+  function turnWheel(degrees) {
+    turned = (turned + degrees) % 360;
+    wheelElement.style.setProperty('--turned', `${turned}deg`);
+    move({ turned });
+  }
+
+  const act = (run) => { run(); render(); };
+  const buttons = Object.fromEntries([...document.querySelectorAll('[data-button]')].map((element) => [element.dataset.button, element]));
+
+  // Select goes down a little more on the side under the finger.
+  const leanTo = (place) => { pose.lean = place.map((mm) => Math.min(Math.max(mm / LAYOUT.wheel.select, -1), 1)); };
+  const down = (name) => act(() => { buttons[name].classList.add('down'); move({ [name]: 1 }); buttonDown(ipod, name); });
+  const up = (name) => act(() => { buttons[name].classList.remove('down'); move({ [name]: 0 }); buttonUp(ipod, name); });
+  const letGo = () => act(() => {
+    Object.values(buttons).forEach((element) => element.classList.remove('down'));
+    move({ menu: 0, next: 0, play: 0, previous: 0, select: 0 });
+    keysDown.clear();
+    releaseAll(ipod);
+  });
+
+  for (const [name, element] of Object.entries(buttons)) {
+    element.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      element.setPointerCapture(event.pointerId);
+      if (name === 'select') leanTo(fromCenter(event));
+      down(name);
+    });
+    element.addEventListener('pointerup', () => up(name));
+    element.addEventListener('pointercancel', letGo);
+    // Screen readers send a click with no pointer or key press before it.
+    element.addEventListener('click', (event) => { if (event.detail === 0) { down(name); up(name); } });
+  }
+
+  const wheel = createWheel();
+  let finger = null;
+  const fromCenter = (event) => {
+    const box = stage.getBoundingClientRect();
+    const mm = millimetre();
+    const [x, y] = pointOnFront(view, (event.clientX - box.left - box.width / 2) / mm, (event.clientY - box.top - box.height / 2) / mm);
+    return [x, y - LAYOUT.wheel.y];
+  };
+  wheelElement.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || finger !== null) return;
+    finger = event.pointerId;
+    wheelElement.setPointerCapture(finger);
+    wheel.start(...fromCenter(event));
+  });
+  wheelElement.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== finger) return;
+    const { change, counts, speed } = wheel.move(...fromCenter(event), event.timeStamp);
+    turnWheel(change);
+    readout.textContent = `Now ${Math.round(speed)}°/s, ${rowsPerStep(speed)} row${rowsPerStep(speed) === 1 ? '' : 's'}`;
+    if (counts) act(() => rotate(ipod, counts, speed));
+  });
+  wheelElement.addEventListener('lostpointercapture', () => { finger = null; });
+
+  let scrolled = 0;
+  wheelElement.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    scrolled += event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
+    const counts = Math.trunc(scrolled / PIXELS_PER_SCROLL_COUNT);
+    scrolled -= counts * PIXELS_PER_SCROLL_COUNT;
+    turnWheel(counts * DEGREES_PER_COUNT);
+    if (counts) act(() => rotate(ipod, counts));
+  }, { passive: false });
+
+  const TURN_KEYS = { ArrowUp: -1, ArrowDown: 1 };
+  const BUTTON_KEYS = { Enter: 'select', Escape: 'menu', ' ': 'play', ArrowLeft: 'previous', ArrowRight: 'next' };
+  const keysDown = new Map();
+  addEventListener('keydown', (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || form.contains(event.target)) return;
+    if (event.target.closest('#hold, .views') && (event.key === 'Enter' || event.key === ' ')) return;
+    const focused = event.target.dataset?.button;
+    const button = focused && (event.key === 'Enter' || event.key === ' ') ? focused : BUTTON_KEYS[event.key];
+    if (!button && !TURN_KEYS[event.key]) return;
+    event.preventDefault();
+    if (!button) {
+      const counts = TURN_KEYS[event.key] * tuning.countsPerRow;
+      turnWheel(counts * DEGREES_PER_COUNT);
+      return act(() => rotate(ipod, counts));
+    }
+    if (event.repeat || keysDown.has(event.key)) return;
+    keysDown.set(event.key, button);
+    if (button === 'select') leanTo([0, 0]);
+    down(button);
+  });
+  addEventListener('keyup', (event) => {
+    const button = keysDown.get(event.key);
+    if (!button) return;
+    event.preventDefault();
+    keysDown.delete(event.key);
+    up(button);
+  });
+
+  document.querySelector('#hold').addEventListener('click', ({ currentTarget }) => act(() => {
+    setLocked(ipod, !ipod.locked);
+    currentTarget.setAttribute('aria-checked', ipod.locked);
+    move({ hold: Number(ipod.locked) });
+  }));
+  stage.addEventListener('contextmenu', (event) => event.preventDefault());
+  addEventListener('blur', letGo);
+
+  const readout = document.querySelector('#readout');
+  // The page's menu works like the player's: one dark row, which follows the pointer or the keys, and Escape goes back.
+  document.fonts.add(new FontFace('LCD', webfont(CHICAGO)));
+  const screens = [...form.querySelectorAll('[data-screen]')];
+  const point = (row) => {
+    form.querySelector('.at')?.classList.remove('at');
+    row?.classList.add('at');
+  };
+  const say = (button, text) => { button.querySelector('b').textContent = document.querySelector('#done').textContent = text; };
+  function open(name) {
+    const from = screens.find((screen) => !screen.hidden);
+    screens.forEach((screen) => { screen.hidden = screen.dataset.screen !== name; });
+    const to = screens.find((screen) => !screen.hidden);
+    const target = name === 'home' ? to.querySelector(`[data-open=${from.dataset.screen}]`) : to.querySelector('[data-open]');
+    target.focus();
+    point(name === 'home' ? target : to.querySelector('.row:has(:checked)') ?? to.querySelector('.row'));
+    document.querySelectorAll('#defaults b, #copy b').forEach((note) => { note.textContent = ''; });
+  }
+  form.addEventListener('click', ({ target }) => { const button = target.closest('[data-open]'); if (button) open(button.dataset.open); });
+  for (const event of ['pointerover', 'focusin']) form.addEventListener(event, ({ target }) => { const row = target.closest('.row'); if (row) point(row); });
+  form.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && screens[0].hidden) return open('home');
+    const step = TURN_KEYS[event.key];
+    if (!step || event.target.type !== 'button') return;
+    event.preventDefault();
+    const stops = [...screens.find((screen) => !screen.hidden).querySelectorAll('button, input')];
+    const next = stops[stops.indexOf(event.target) + step];
+    (next?.type === 'radio' ? form.querySelector('section:not([hidden]) :checked') : next)?.focus();
+  });
+  point(form.querySelector('.row'));
+  const sliders = CONTROLS.map(({ key, group, label, min, max, step, show }) => {
+    const row = document.createElement('div');
+    row.className = 'slider';
+    row.innerHTML = `<label for="${key}">${label}</label><output for="${key}"></output><input id="${key}" type="range" min="${min}" max="${max}" step="${step}">`;
+    const [, output, input] = row.children;
+    const refresh = () => {
+      input.value = tuning[key];
+      output.value = show(tuning[key]);
+      input.setAttribute('aria-valuetext', show(tuning[key]));
+      fill(input);
+    };
+    input.addEventListener('input', () => {
+      tuning[key] = input.valueAsNumber;
+      refresh();
+      save({ tuning });
+    });
+    refresh();
+    form.querySelector(`[data-group=${group}]`).append(row);
+    return refresh;
+  });
+  const versions = document.querySelector('#versions');
+  versions.innerHTML = Object.keys(RELEASES).map((name) => `<label class="row">${name}<input type="radio" name="version" value="${name}"></label>`).join('');
+  form.elements.version.value = document.querySelector('#version').textContent = ipod.version;
+  versions.addEventListener('change', ({ target }) => {
+    act(() => switchVersion(ipod, target.value));
+    document.querySelector('#version').textContent = ipod.version;
+    save({ version: ipod.version });
+  });
+  document.querySelector('#cable').addEventListener('click', ({ currentTarget }) => {
+    const plugged = ipod.cable === null;
+    act(() => setCable(ipod, plugged));
+    currentTarget.setAttribute('aria-checked', plugged);
+    currentTarget.querySelector('b').textContent = plugged ? 'In' : 'Out';
+  });
+  document.querySelector('#defaults').addEventListener('click', ({ currentTarget }) => {
+    applyTuning();
+    sliders.forEach((refresh) => refresh());
+    save({ tuning });
+    say(currentTarget, 'Done');
+  });
+  document.querySelector('#copy').addEventListener('click', async ({ currentTarget }) => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(tuning, null, 2));
+      say(currentTarget, 'Copied');
+    } catch {
+      say(currentTarget, 'Blocked');
+    }
+  });
+
+  form.addEventListener('submit', (event) => event.preventDefault());
+  form.elements.size.value = ['fit', 'large', 'actual'].includes(saved.size) ? saved.size : 'fit';
+  density.value = Number.isFinite(saved.density) ? saved.density : CSS_PIXELS_PER_MM;
+  form.elements.size.forEach((choice) => choice.addEventListener('change', () => { save({ size: sizeOf() }); resize(); }));
+  density.addEventListener('input', () => { save({ density: density.valueAsNumber }); resize(); });
+
+  // Safari and Firefox do not offer this.
+  navigator.getBattery?.().then((battery) => {
+    const update = () => act(() => {
+      ipod.battery = { level: battery.level, charging: battery.charging };
+      const level = `${Math.round(battery.level * 100)}%`;
+      document.querySelector('#level').textContent = level;
+      document.querySelector('#battery').textContent = `${level}${battery.charging ? ', plugged in' : ''}. The player shows this computer's battery.`;
+      document.querySelectorAll('.cell path').forEach((bar, i) => { if (i) bar.style.display = i <= Math.ceil(battery.level * 4) ? '' : 'none'; });
+    });
+    battery.addEventListener('levelchange', update);
+    battery.addEventListener('chargingchange', update);
+    update();
+  }).catch(() => {});
+
+  let last = performance.now();
+  setInterval(() => {
+    const now = performance.now();
+    act(() => tick(ipod, (now - last) / 1000));
+    last = now;
+  }, 30);
+
+  addEventListener('resize', resize);
+  resize();
+  turnTo(0, 0);
+  render();
+</script>
+</body>
+</html>
