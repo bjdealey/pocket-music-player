@@ -1,7 +1,7 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { portParts } from './ports.js';
-import { band, boxDistance, curve, dome, dye, cap, range, spin, straight, surface, wall } from './shapes.js';
-import { BODY } from './view.js';
+import { portParts } from './ports.js?v=c10a734cfa';
+import { band, boxDistance, curve, dome, dye, cap, range, spin, straight, surface, wall } from './shapes.js?v=c10a734cfa';
+import { BODY } from './view.js?v=c10a734cfa';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.

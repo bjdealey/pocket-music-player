@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tuning } from './tuning.js';
-import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js';
-import { HEIGHT, WIDTH, draw } from './screen.js';
-import { LIGHT, measure } from './font.js';
+import { tuning } from './tuning.js?v=c10a734cfa';
+import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js?v=c10a734cfa';
+import { HEIGHT, WIDTH, draw } from './screen.js?v=c10a734cfa';
+import { LIGHT, measure } from './font.js?v=c10a734cfa';
 
 const labels = (ipod) => rowsOf(ipod).map((row) => row.label);
 function choose(ipod, label) {
@@ -637,6 +637,10 @@ test('Simulator is the last row of Settings in every version, and asks the page 
   assert.deepEqual(ask('View', 'Back'), { view: 'Back' });
   assert.deepEqual(ask('Copy Values'), { copy: true });
   assert.ok(!labels(ipod).includes('Spotify'));
+  assert.ok(!labels(ipod).includes('Tilt')); // nothing to tilt
+  ipod.simulator.tilt = true;
+  choose(ipod, 'Tilt');
+  assert.equal(ipod.simulator.tilt, false);
   ipod.simulator.spotify = { connected: false, note: 'A note that is long enough to need two lines.' };
   assert.deepEqual(ask('Spotify', 'Connect'), { spotify: true });
   assert.equal(draw(ipod).length, WIDTH * HEIGHT);

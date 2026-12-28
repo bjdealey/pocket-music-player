@@ -1,10 +1,10 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { BODY, EYE, axes } from './view.js';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js';
-import { ASIDE, HOLD_TRAVEL_MM, KNOB, LINE, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js';
-import { paintRoom } from './room.js';
-import { FLOATS_PER_VERTEX } from './shapes.js';
+import { BODY, EYE, axes } from './view.js?v=c10a734cfa';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=c10a734cfa';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=c10a734cfa';
+import { ASIDE, HOLD_TRAVEL_MM, KNOB, LINE, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js?v=c10a734cfa';
+import { paintRoom } from './room.js?v=c10a734cfa';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=c10a734cfa';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
@@ -43,22 +43,18 @@ attribute vec4 tint;
 uniform mat3 turn;
 uniform vec2 stage;
 uniform vec3 shift, sunk;
-uniform vec3 outline; // how much wider and taller the body is to each side, and the radius of its corners
+uniform vec2 wider; // how much wider and taller the body is, to each side
 varying vec3 at, facing, own, ownNormal;
 varying vec4 dyed;
 varying float low;
 const vec2 HALF = vec2(${float(BODY.width / 2)}, ${float(BODY.height / 2)});
-// Moves the edges to the outline, with their profile as it is. The window and the wheel lie further in and stay.
+// Moves the edges outwards, with their profile as it is. The window and the wheel lie further in and stay.
 vec2 stretched(vec2 p) {
   const float EDGE = 3.5;
-  vec2 q = abs(p), arc = q - HALF + ${float(CORNER)}, middle = HALF + outline.xy - outline.z;
-  if (arc.x > 0. && arc.y > 0.) {
-    float inset = ${float(CORNER)} - length(arc);
-    return inset > EDGE ? p : sign(p) * (middle + normalize(arc) * (outline.z - inset));
-  }
-  if (HALF.x - q.x < EDGE) return sign(p) * vec2(q.x + outline.x, min(q.y, middle.y));
-  if (HALF.y - q.y < EDGE) return sign(p) * vec2(min(q.x, middle.x), q.y + outline.y);
-  return p;
+  vec2 q = abs(p), arc = q - HALF + ${float(CORNER)};
+  bool atCorner = arc.x > 0. && arc.y > 0.;
+  vec2 moves = atCorner ? vec2(step(${float(CORNER)} - EDGE, length(arc))) : step(HALF - EDGE, q);
+  return p + sign(p) * moves * wider;
 }
 void main() {
   vec3 place = vec3(stretched(corner.xy), corner.z);
@@ -79,7 +75,8 @@ uniform samplerCube room;
 uniform mat3 turn;
 uniform int kind;
 uniform float light, awake, turned, square;
-uniform vec3 selectSunk, shift, outline;
+uniform vec3 selectSunk, shift;
+uniform vec2 wider;
 uniform float holdAt; // how far the Hold switch has slid to the right
 uniform vec4 held; // Menu, Next, Play and Previous
 varying float low;
@@ -303,7 +300,7 @@ void main() {
     if (dot(facing, toEye) < 0.) discard;
     float mark = ${inked('top', 'own.xz')} * step(ownNormal.y, -.9);
     // Seen from the front, only the rim outside the white layer looks milky.
-    float rim = smoothstep(-1.9, -1.4, box(own.xy, vec2(30.9, 51.) + outline.xy, outline.z)) * step(.5, ownNormal.z);
+    float rim = smoothstep(-1.9, -1.4, box(own.xy, vec2(30.9, 51.) + wider, 6.)) * step(.5, ownNormal.z);
     float milky = max(mark, max(.3 * rim, .16 * (1. - smoothstep(.3, .9, ownNormal.z))));
     // Over the window there is a gap of air behind the clear front, so light bounces off three surfaces instead of one.
     float glass = 1. - smoothstep(-.1, .1, box(own.xy - vec2(0., ${float(LAYOUT.window.y)}), ${pair([LAYOUT.window.width / 2, LAYOUT.window.height / 2])}, ${float(LAYOUT.window.corner)}));
@@ -393,11 +390,11 @@ void main() {
 }`;
 
 const ATTRIBUTES = [['corner', 3], ['normal', 3], ['tint', 4]];
-const UNIFORMS = ['turn', 'stage', 'shift', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'outline'];
+const UNIFORMS = ['turn', 'stage', 'shift', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider'];
 // Resolves to { draw, setScreen }. Rejects when WebGL is unavailable.
 // draw takes the view, the stage size in millimetres and the pose: hold, light, awake (the LCD has power) and each button from 0 to 1, turned in degrees,
 // and lean: where on Select the finger is, from -1 to 1 across and down. "fitted" says that LCD pixels are whole on the page.
-// "outline" makes the body wider and taller to each side, with other corners: see the vertex shader.
+// "wider" moves the edges of the body outwards, in millimetres to each side.
 export async function createBody(canvas) {
   const gl = canvas.getContext('webgl', { antialias: true });
   if (!gl) throw new Error('WebGL is not available');
@@ -466,8 +463,8 @@ export async function createBody(canvas) {
 
   function draw(...request) {
     latest = request;
-    const [view, width, height, pose, { fitted = true, outline = [0, 0, CORNER] } = {}] = request;
-    gl.uniform3fv(uniforms.outline, outline);
+    const [view, width, height, pose, { fitted = true, wider = [0, 0] } = {}] = request;
+    gl.uniform2fv(uniforms.wider, wider);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix3fv(uniforms.turn, false, axes(view).flat());

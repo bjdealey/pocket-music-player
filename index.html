@@ -5,105 +5,71 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" href="data:,">
+<meta name="apple-mobile-web-app-title" content="Player">
+<link rel="icon" href="icon.png?v=c10a734cfa">
+<link rel="apple-touch-icon" href="icon.png?v=c10a734cfa">
 <title>Music player</title>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
   :root { color-scheme: light dark; -webkit-tap-highlight-color: transparent; }
   body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } /* holding a button must not select text or bring up a magnifier */
-  button, .row, a { touch-action: manipulation; } /* two quick taps are two presses, not a zoom */
+  button, a { touch-action: manipulation; } /* two quick taps are two presses, not a zoom */
   body { --mm: 4px; margin: 0; min-height: 100vh; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px 12px; box-sizing: border-box; background: light-dark(#e4e5e7, #121212); color: light-dark(#222, #d2d2d4); font: 16px/1.4 Arial, Helvetica, sans-serif;
-    --print: light-dark(#55585c, #b4b6b9); --moulded: light-dark(#f8f8f8, #333437); --moulded-low: light-dark(#e6e6e7, #232426); --sunk: light-dark(#d0d1d4, #48494d); --seam: light-dark(#a3a5a8, #000); }
+    --print: light-dark(#55585c, #b4b6b9); }
   main { display: grid; align-content: center; justify-items: center; gap: 14px; overflow-x: clip; }
   /* The canvas draws the solid body. The faces lie on it as page elements, so every control still works when turned. */
   .stage { position: relative; width: 100%; height: calc(122 * var(--mm)); perspective: calc(400 * var(--mm)); cursor: grab; }
   /* A finger on the player turns it, whichever way it faces. Beside it, the page scrolls. */
   .grab { position: absolute; left: calc(50% - 30.9 * var(--mm)); top: calc(50% - 51 * var(--mm)); width: calc(61.8 * var(--mm)); height: calc(102 * var(--mm)); }
   .grab, .ipod, .ipod * { touch-action: none; }
-  .stage { scroll-padding-top: max(env(safe-area-inset-top), env(safe-area-inset-left)); } /* only read by the script */
   .stage:active { cursor: grabbing; }
   .full .stage:active { cursor: auto; }
   .body { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
   .ipod { position: absolute; left: calc(50% - 30.9 * var(--mm)); top: calc(50% - 51 * var(--mm)); width: calc(61.8 * var(--mm)); height: calc(102 * var(--mm)); transform-style: preserve-3d; transform: translateZ(calc(-9.95 * var(--mm))) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
     pointer-events: none; } /* its own plane runs through the middle of the body and would cover Hold */
-  .front, .top, .back { pointer-events: auto; position: absolute; left: 0; width: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .front, .top { pointer-events: auto; position: absolute; left: 0; width: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
   .front { transform: translateZ(calc(9.95 * var(--mm))); }
-  .back { top: 0; height: 100%; transform: rotateY(180deg) translateZ(calc(9.95 * var(--mm))); color: #0000006b; text-align: center; text-shadow: 0 1px 0 #ffffff70; }
-  .back span { position: absolute; left: 0; width: 100%; line-height: 1; }
 
-  /* White face with the polished steel back showing as a thin rim. The rim is drawn inside the true outline. */
-  .front { height: calc(102 * var(--mm)); border-radius: calc(5.5 * var(--mm)); background: linear-gradient(42deg, #cfcfcf, #dedede 45%, #f3f3f3); }
-  .front::before, .front::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
-  .front::before { box-shadow: inset 0 0 0 calc(.35 * var(--mm)) #b4b5b6, inset 0 0 0 calc(.55 * var(--mm)) #77787a, inset calc(-.2 * var(--mm)) calc(-.2 * var(--mm)) calc(1 * var(--mm)) calc(.8 * var(--mm)) #0004, inset calc(.3 * var(--mm)) calc(.3 * var(--mm)) calc(.6 * var(--mm)) calc(.9 * var(--mm)) #fffb; }
-  .front::after { padding: calc(.35 * var(--mm)); background: conic-gradient(from -25deg, #fff, #8b8c8e 4%, #f4f4f4 9%, #9a9b9d 16%, #dadbdc 30%, #77787a 48%, #c9cacb 60%, #7f8082 78%, #e8e8e9 92%, #fff); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+  /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
+  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=c10a734cfa) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .modelled .front { background: none; filter: none; }
+  .stage:not(.modelled) .body { visibility: hidden; }
 
-  /* Dark recessed frame around the LCD glass. */
-  .window { position: absolute; top: calc(5.1 * var(--mm)); left: calc(10.1 * var(--mm)); width: calc(41.6 * var(--mm)); height: calc(34.3 * var(--mm)); display: grid; place-items: center; border-radius: calc(1 * var(--mm)); background: linear-gradient(#45453f, #66665e 50%, #4d4d48); box-shadow: inset 0 0 calc(.7 * var(--mm)) #000a, 0 0 0 1px #0003, 0 calc(.2 * var(--mm)) 0 #fff9; }
-  .lcd { position: relative; width: calc(38.4 * var(--mm)); height: calc(30.72 * var(--mm)); background: linear-gradient(135deg, #96968d, #bdbcb5); box-shadow: 0 0 0 calc(.35 * var(--mm)) #85857c; overflow: hidden; }
-  .lcd::before, .lcd::after { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .2s; }
-  .lcd::before { background: linear-gradient(135deg, #b3c0d8, #c9d4ea 45%, #dfe8ff); }
-  .window.lit { background: linear-gradient(#2e2f2f, #4a4b4b 50%, #333434); }
-  .window.lit .lcd { box-shadow: 0 0 0 calc(.35 * var(--mm)) #9b9c98, 0 0 calc(1.6 * var(--mm)) calc(.2 * var(--mm)) #cfdcff88; }
-  .window.lit .lcd::before, .window.lit .lcd::after { opacity: 1; }
-  #lcd { position: relative; z-index: 1; display: block; width: 100%; image-rendering: pixelated; }
+  #lcd { position: absolute; top: calc(6.89 * var(--mm)); left: calc(11.7 * var(--mm)); width: calc(38.4 * var(--mm)); image-rendering: pixelated; }
+  #lcd.lit { background: #c9d4ea; }
+  .modelled #lcd { display: none; }
 
   .ring, .ring button, .wheel { position: absolute; border-radius: 50%; }
-  .ring { top: calc(44 * var(--mm)); left: calc(5.1 * var(--mm)); width: calc(51.6 * var(--mm)); height: calc(51.6 * var(--mm)); background: #868686; touch-action: none; box-shadow: 0 0 0 calc(.25 * var(--mm)) #a9a9a9, 0 0 0 calc(.45 * var(--mm)) #dcdcdc, calc(-.4 * var(--mm)) calc(.7 * var(--mm)) calc(1.4 * var(--mm)) #0003;
+  .ring { top: calc(44 * var(--mm)); left: calc(5.1 * var(--mm)); width: calc(51.6 * var(--mm)); height: calc(51.6 * var(--mm)); touch-action: none;
     isolation: isolate; } /* one layer, or Select and the wheel tie in depth and the wheel takes its presses */
-  .ring button { inset: 0; padding: 0; border: 0; background: linear-gradient(200deg, #f1f1f1, #e6e6e6 55%, #d9d9d9); box-shadow: inset calc(.7 * var(--mm)) calc(-.7 * var(--mm)) calc(2.4 * var(--mm)) #0003, inset calc(-.4 * var(--mm)) calc(.5 * var(--mm)) calc(1 * var(--mm)) #fffc; touch-action: none; }
-  .ring svg { position: absolute; height: calc(1.6 * var(--mm)); fill: #929292; }
+  .ring button { inset: 0; padding: 0; border: 0; background: none; touch-action: none; }
   [data-button=menu] { clip-path: polygon(50% 49.7%, .3% 0, 99.7% 0); }
   [data-button=next] { clip-path: polygon(50.3% 50%, 100% .3%, 100% 99.7%); }
   [data-button=play] { clip-path: polygon(50% 50.3%, 99.7% 100%, .3% 100%); }
   [data-button=previous] { clip-path: polygon(49.7% 50%, 0 99.7%, 0 .3%); }
-  .ring [data-button=menu] svg { inset: 0; width: 100%; height: 100%; }
-  .ring text { font: bold 2.75px Arial, Helvetica, sans-serif; text-anchor: middle; }
-  [data-button=next] svg { right: 3%; top: 50%; translate: 0 -50%; }
-  [data-button=play] svg { bottom: 5%; left: 50%; translate: -50%; }
-  [data-button=previous] svg { left: 3%; top: 50%; translate: 0 -50%; }
-
-  .wheel { inset: calc(5.65 * var(--mm)); overflow: hidden; background: radial-gradient(circle at 80% 0, #ececec, #dedede); box-shadow: 0 0 0 calc(.25 * var(--mm)) #7c7c7c, 0 0 calc(1.2 * var(--mm)) calc(.4 * var(--mm)) #0004; cursor: grab; touch-action: none; }
-  .wheel::before { content: ""; position: absolute; inset: 0; rotate: var(--turned, 0deg); opacity: .3; mix-blend-mode: multiply; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  .wheel { inset: calc(5.65 * var(--mm)); cursor: grab; touch-action: none; }
   .wheel:active { cursor: grabbing; }
-  .ring [data-button=select] { inset: calc(18.75 * var(--mm)); background: linear-gradient(100deg, #d2d2d2, #dadada 40%, #efefef 60%, #ebebeb); box-shadow: 0 0 0 calc(.25 * var(--mm)) #9c9c9c; }
-  .ring button.down { filter: brightness(.93); }
+  .ring [data-button=select] { inset: calc(18.75 * var(--mm)); }
+  .stage:not(.modelled) .ring button.down { background: #0001; }
   .ring button:focus { outline: none; }
-  .ring button:focus-visible { background: #cfe0f8; }
-  .ring button:focus-visible svg { fill: #123e7c; }
+  .ring button:focus-visible { background: #1c62c455; }
 
   .top { top: calc(41.05 * var(--mm)); height: calc(19.9 * var(--mm)); transform: rotateX(90deg) translateZ(calc(51 * var(--mm))); }
   /* Facing the viewer squarely, plain layout keeps LCD pixels on whole screen pixels. */
   .square, .square .ipod, .square .front { perspective: none; transform: none; transform-style: flat; }
-  .square :is(.top, .back) { opacity: 0; pointer-events: none; } /* hidden, but Hold stays reachable by keyboard */
-  .port { position: absolute; top: 50%; translate: -50% -50%; }
-  .firewire { left: 24.3%; width: calc(11.5 * var(--mm)); height: calc(6 * var(--mm)); background: #6f7276; clip-path: polygon(0 0, 86% 0, 100% 30%, 100% 70%, 86% 100%, 0 100%); }
-  .firewire::before { content: ""; position: absolute; inset: calc(.7 * var(--mm)); background: #26282a; clip-path: inherit; }
-  .firewire::after { content: ""; position: absolute; inset: 40% 28% 40% 18%; background: #d8d9da; }
-  .jack { left: 50%; width: calc(3.5 * var(--mm)); height: calc(3.5 * var(--mm)); border: calc(1 * var(--mm)) solid #e9eaea; border-radius: 50%; background: #1d1f20; box-shadow: 0 0 0 1px #97999c; }
-  #hold { left: 75.7%; width: calc(14 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
-  #hold .slot, #hold .knob { position: absolute; border-radius: calc(2 * var(--mm)); }
-  #hold .slot { inset: calc(50% - 2 * var(--mm)) calc(50% - 5 * var(--mm)); background: #c9cbcc; box-shadow: inset 0 0 0 1px #85888b; }
-  #hold .knob { inset: calc(50% - 1.6 * var(--mm)) auto auto calc(50% - 4.6 * var(--mm)); width: calc(5.4 * var(--mm)); height: calc(3.2 * var(--mm)); translate: calc(3.8 * var(--mm)); background: #fbfbfa; box-shadow: 0 0 0 1px #85888b; transition: translate .12s; }
-  #hold[aria-checked=true] .slot { background: #f07a1c; }
-  #hold[aria-checked=true] .knob { translate: 0; }
+  .square .top { opacity: 0; pointer-events: none; } /* hidden, but Hold stays reachable by keyboard */
+  #hold { position: absolute; top: 50%; translate: -50% -50%; left: 75.7%; width: calc(14 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
   #hold:focus-visible { outline: 3px solid #1c62c4; outline-offset: -3px; border-radius: 6px; }
-  /* Once the 3D model is drawn, the page elements over it are only touch areas and keyboard focus. */
-  .modelled .back, .modelled .port:not(#hold), .modelled #hold span, .modelled .ring svg, .modelled .wheel::before, .modelled .window, .modelled .front::before, .modelled .front::after { display: none; }
-  .stage:not(.modelled) .body { visibility: hidden; }
-  .modelled :is(.front, .ring, .ring button, .wheel) { background: none; box-shadow: none; }
-  .modelled .ring button.down { filter: none; }
-  .modelled .ring button:focus-visible { background: #1c62c455; }
-  @media (prefers-reduced-motion: reduce) { #hold .knob { transition: none; } }
 
   .caption { margin: 0; max-width: 34em; text-align: center; text-wrap: balance; color: var(--print); }
   .caption a { display: grid; justify-items: center; gap: 14px; color: inherit; } /* Spotify wants half its symbol's height clear around the logo */
   #card { width: calc(85.6 * var(--mm)); height: 20px; border-radius: 3px; background: var(--print); }
 
-  /* The front fills the whole screen. */
-  .full { overflow: hidden; }
+  /* The front fills the whole screen, and goes on past its edges. The background is its color, for the browser's own bars. */
+  .full { overflow: hidden; background: #ededed; }
   .full .stage { position: fixed; inset: 0; height: auto; cursor: auto; touch-action: none; }
-  .full .stage:not(.modelled) { background: #dedede; }
-  .full .body { filter: none; }
+  .full .body, .full .front { filter: none; }
+  .full .stage:not(.modelled) .front { mask: linear-gradient(90deg, #0000 3%, #000 10% 90%, #0000 97%), linear-gradient(#0000 2%, #000 6% 94%, #0000 98%); mask-composite: intersect; } /* hides the picture's own edges */
   .full :is(.top, .caption) { visibility: hidden; }
   .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>
@@ -114,19 +80,16 @@
 <canvas class="body" aria-hidden="true"></canvas>
 <div class="grab"></div>
 <div class="ipod" role="group" aria-label="player">
-  <div class="back" aria-hidden="true"></div>
   <div class="top">
-    <div class="port firewire"></div>
-    <div class="port jack"></div>
-    <button class="port" id="hold" role="switch" aria-checked="false" aria-label="Hold" title="Hold switch"><span class="slot"></span><span class="knob"></span></button>
+    <button id="hold" role="switch" aria-checked="false" aria-label="Hold" title="Hold switch"></button>
   </div>
   <div class="front">
-  <div class="window"><div class="lcd"><canvas id="lcd" width="160" height="128" aria-hidden="true"></canvas></div></div>
+  <canvas id="lcd" width="160" height="128" aria-hidden="true"></canvas>
   <div class="ring">
-    <button data-button="menu" aria-label="Menu"><svg viewBox="0 0 53 53" aria-hidden="true"><path id="menu-arc" d="M4 26.5a22.5 22.5 0 0 1 45 0" fill="none"/><text><textPath href="#menu-arc" startOffset="50%">menu</textPath></text></svg></button>
-    <button data-button="next" aria-label="Next"><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M0 0l9 6-9 6zM9 0l9 6-9 6zM18.5 0h3v12h-3z"/></svg></button>
-    <button data-button="play" aria-label="Play or pause"><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M0 0l10 6-10 6zM13 0h3v12h-3zM18.5 0h3v12h-3z"/></svg></button>
-    <button data-button="previous" aria-label="Previous"><svg viewBox="0 0 22 12" aria-hidden="true"><path d="M22 0l-9 6 9 6zM13 0L4 6l9 6zM.5 0h3v12h-3z"/></svg></button>
+    <button data-button="menu" aria-label="Menu"></button>
+    <button data-button="next" aria-label="Next"></button>
+    <button data-button="play" aria-label="Play or pause"></button>
+    <button data-button="previous" aria-label="Previous"></button>
     <div class="wheel"></div>
     <button data-button="select" aria-label="Select"></button>
   </div>
@@ -139,17 +102,18 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setLocked, tick, titleOf, tuned } from './ipod.js';
-  import { WIDTH, HEIGHT, draw } from './screen.js';
-  import { createBody } from './body.js';
-  import { createPress } from './press.js';
-  import { createSound } from './sound.js';
-  import { applyTuning, tuning } from './tuning.js';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js';
-  import { CORNER, LAYOUT } from './model.js';
-  import { NAME } from './brands.js';
-  import { CLIENT_ID, createPlayer, loadLibrary, resume, signIn, signOut } from './spotify.js';
-  import { BODY, axes, pointOnFront, shortestTurn } from './view.js';
+  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setLocked, tick, titleOf, tuned } from './ipod.js?v=c10a734cfa';
+  import { WIDTH, HEIGHT, draw } from './screen.js?v=c10a734cfa';
+  import { createBody } from './body.js?v=c10a734cfa';
+  import { createPress } from './press.js?v=c10a734cfa';
+  import { createSound } from './sound.js?v=c10a734cfa';
+  import { applyTuning, tuning } from './tuning.js?v=c10a734cfa';
+  import { createTilt } from './tilt.js?v=c10a734cfa';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=c10a734cfa';
+  import { LAYOUT } from './model.js?v=c10a734cfa';
+  import { NAME } from './brands.js?v=c10a734cfa';
+  import { CLIENT_ID, createPlayer, loadLibrary, resume, signIn, signOut } from './spotify.js?v=c10a734cfa';
+  import { BODY, axes, pointOnFront, shortestTurn } from './view.js?v=c10a734cfa';
 
   const LCD_MM = 38.4;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -170,7 +134,6 @@
   // Like Apple's web version, start with the light on when the computer is in dark mode.
   if (matchMedia('(prefers-color-scheme: dark)').matches) Object.assign(ipod, { lit: true, litSeconds: Infinity }).settings.backlight = 'Always On';
   const canvas = document.querySelector('#lcd');
-  const windowGlass = document.querySelector('.window');
   const status = document.querySelector('.spoken');
   const wheelElement = document.querySelector('.wheel');
   const context = canvas.getContext('2d');
@@ -182,6 +145,7 @@
   if (saved.density >= 2 && saved.density <= 10) simulator.density = saved.density;
   const isFull = () => simulator.size === 'Fill Screen';
   const card = document.querySelector('#card');
+  const PAST_EDGES_MM = 20; // in Fill Screen the front goes on this far, so that tilting never shows its edge
   let fit = {}; // how the body is drawn at this size
 
   function resize() {
@@ -200,9 +164,7 @@
     if (isFull()) {
       const { width, height } = stage.getBoundingClientRect();
       mm = Math.min(width / BODY.width, height / BODY.height);
-      // shortcut: browsers do not tell how round the screen's corners are. On iPhones that have them, it is close to the height of the notch.
-      const notch = parseFloat(getComputedStyle(stage).scrollPaddingTop);
-      fit.outline = [(width / mm - BODY.width) / 2, (height / mm - BODY.height) / 2, notch >= 40 ? notch / mm : CORNER];
+      fit.wider = [(width / mm - BODY.width) / 2 + PAST_EDGES_MM, (height / mm - BODY.height) / 2 + PAST_EDGES_MM];
     }
     document.body.style.setProperty('--mm', `${mm}px`);
     // Where an LCD pixel is not a whole number of screen pixels, hard edges would look uneven.
@@ -218,7 +180,9 @@
   const device = document.querySelector('.ipod');
   const bodyCanvas = document.querySelector('.body');
   let body = null;
-  const view = { yaw: 0, pitch: 0 };
+  const isModelled = () => stage.classList.contains('modelled');
+  const view = { yaw: 0, pitch: 0 }; // as chosen or dragged
+  const seen = { ...view }; // with the tilt of the phone
   const millimetre = () => parseFloat(document.body.style.getPropertyValue('--mm'));
 
   // At most one drawing per frame, however many things changed. Sizing the canvas clears it, so that waits too.
@@ -229,32 +193,64 @@
     waiting = 0;
     const { width, height } = stage.getBoundingClientRect();
     // Drawn larger than shown, then shrunk: that smooths reflections and etching, which the browser's own smoothing skips.
-    const finer = Math.max(1, Math.min(2, Math.sqrt(MOST_PIXELS / (width * height)) / devicePixelRatio));
+    // The pixels of a phone are too small to need it, and its graphics chip has enough to do.
+    const finer = devicePixelRatio >= 3 ? 1 : Math.max(1, Math.min(2, Math.sqrt(MOST_PIXELS / (width * height)) / devicePixelRatio));
     const [w, h] = [width, height].map((size) => Math.round(size * devicePixelRatio * finer));
     if (bodyCanvas.width !== w || bodyCanvas.height !== h) Object.assign(bodyCanvas, { width: w, height: h });
-    body?.draw(view, width / millimetre(), height / millimetre(), pose, fit);
+    body?.draw(seen, width / millimetre(), height / millimetre(), pose, fit);
   }
 
-  // Until the model has loaded, if it cannot, or while the browser takes the graphics away, the flat drawing shows instead.
+  // Until the model has loaded, if it cannot, or while the browser takes the graphics away, its picture shows instead.
   createBody(bodyCanvas).then((made) => {
     body = made;
     body.setScreen(image);
-    stage.classList.add('modelled');
-    drawBody();
-    bodyCanvas.addEventListener('webglcontextlost', () => stage.classList.remove('modelled'));
-    bodyCanvas.addEventListener('webglcontextrestored', () => stage.classList.add('modelled'));
+    paintBody(); // before it shows, so that nothing flashes
+    const showModel = (isShown) => { stage.classList.toggle('modelled', isShown); aim(); };
+    showModel(true);
+    bodyCanvas.addEventListener('webglcontextlost', () => showModel(false));
+    bodyCanvas.addEventListener('webglcontextrestored', () => showModel(true));
   }).catch((error) => console.warn('3D model not shown:', error.message));
 
   const same = (a, b) => Math.abs(a.pitch - b.pitch) < 0.01 && Math.abs(shortestTurn(a.yaw, b.yaw)) < 0.01;
   function turnTo(yaw, pitch) {
     view.yaw = shortestTurn(0, yaw);
     view.pitch = Math.min(Math.max(pitch, -90), 90);
-    stage.classList.toggle('square', !view.yaw && !view.pitch);
-    device.style.setProperty('--yaw', `${view.yaw}deg`);
-    device.style.setProperty('--pitch', `${view.pitch}deg`);
     simulator.view = Object.keys(VIEWS).find((name) => same(VIEWS[name], view)) ?? null;
+    aim();
+  }
+
+  let tilt = { yaw: 0, pitch: 0 };
+  function aim() {
+    // The picture that stands in for the model has only a front.
+    Object.assign(seen, isModelled() ? { yaw: shortestTurn(0, view.yaw + tilt.yaw), pitch: view.pitch + tilt.pitch } : { yaw: 0, pitch: 0 });
+    stage.classList.toggle('square', !seen.yaw && !seen.pitch);
+    device.style.setProperty('--yaw', `${seen.yaw}deg`);
+    device.style.setProperty('--pitch', `${seen.pitch}deg`);
     drawBody();
   }
+
+  const tilting = createTilt();
+  if (window.DeviceOrientationEvent && navigator.maxTouchPoints && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    simulator.tilt = saved.tilt ?? true;
+    addEventListener('deviceorientation', (event) => {
+      if (event.beta === null) return;
+      const now = tilting.follow(event, screen.orientation?.angle ?? 0);
+      const next = simulator.tilt ? now : { yaw: 0, pitch: 0 };
+      if (next.yaw === tilt.yaw && next.pitch === tilt.pitch) return;
+      tilt = next;
+      aim();
+    });
+  }
+  // iPhones and iPads ask first, and only right after a touch.
+  let isTiltAsked = false;
+  if (window.DeviceOrientationEvent?.requestPermission) addEventListener('touchend', async () => {
+    const ask = simulator.tilt && !isTiltAsked;
+    isTiltAsked = Boolean(simulator.tilt); // switching it off and on asks again
+    if (!ask) return;
+    const answer = await DeviceOrientationEvent.requestPermission().catch(() => 'unanswered');
+    if (answer === 'denied') act(() => { simulator.tilt = false; });
+    if (answer === 'unanswered') isTiltAsked = false;
+  }, { capture: true });
 
   // Where the moving parts are, and how many milliseconds each takes from one end to the other.
   const TRAVEL_MS = { hold: 110, light: 180, awake: 250 };
@@ -315,7 +311,7 @@
   let grip = null;
   let tapped = -Infinity; // when the last tap on the body ended
   stage.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || isFull() || isTaken(grip, event) || event.target.closest('button, .wheel')) return;
+    if (event.button !== 0 || isFull() || !isModelled() || isTaken(grip, event) || event.target.closest('button, .wheel')) return;
     if (event.pointerType !== 'mouse' && !event.target.closest(ON_IPOD)) return;
     cancelAnimationFrame(turning);
     grip = { id: event.pointerId, x: event.clientX, y: event.clientY, since: event.timeStamp, ...view };
@@ -337,7 +333,7 @@
   // Keyboard focus on a control that faces away turns the player to show it.
   device.addEventListener('focusin', ({ target }) => {
     if (!target.matches(':focus-visible')) return;
-    const [, down, out] = axes(view);
+    const [, down, out] = axes(seen);
     if (target.id === 'hold') { if (down[2] > -0.3) show('Top'); } else if (out[2] < 0.3) show('Front');
   });
 
@@ -378,7 +374,7 @@
       save({ density: simulator.density });
       if (simulator.size === 'Actual Size') resize();
     }
-    const kept = { version: ipod.version, size: simulator.size, tuning: { ...tuning } };
+    const kept = { version: ipod.version, size: simulator.size, tilt: simulator.tilt, tuning: { ...tuning } };
     if (Object.keys(kept).some((name) => JSON.stringify(kept[name]) !== JSON.stringify(saved[name]))) save(kept);
     card.hidden = current(ipod).control?.key !== 'density';
     const help = cableMessage(ipod) ? 'Press Menu to take the cable out.' : HELP;
@@ -401,7 +397,7 @@
     const picture = `${ipod.settings.contrast} ${shades.join('')}`;
     if (picture !== shown) paintScreen(shades);
     shown = picture;
-    windowGlass.classList.toggle('lit', ipod.lit);
+    canvas.classList.toggle('lit', ipod.lit);
     if (goal.light !== Number(ipod.lit) || goal.awake !== Number(ipod.on)) move({ light: Number(ipod.lit), awake: Number(ipod.on) });
     const spoken = describe();
     if (status.textContent !== spoken) status.textContent = spoken;
@@ -498,7 +494,7 @@
   const fromCenter = (event) => {
     const box = stage.getBoundingClientRect();
     const mm = millimetre();
-    const [x, y] = pointOnFront(view, (event.clientX - box.left - box.width / 2) / mm, (event.clientY - box.top - box.height / 2) / mm);
+    const [x, y] = pointOnFront(seen, (event.clientX - box.left - box.width / 2) / mm, (event.clientY - box.top - box.height / 2) / mm);
     return [x, y - LAYOUT.wheel.y];
   };
   wheelElement.addEventListener('pointerdown', (event) => {
