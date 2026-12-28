@@ -7,12 +7,17 @@
 <title>Music player</title>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
-  :root { color-scheme: light dark; }
+  :root { color-scheme: light dark; -webkit-tap-highlight-color: transparent; }
+  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } /* holding a button must not select text or bring up a magnifier */
+  button, .row, a { touch-action: manipulation; } /* two quick taps are two presses, not a zoom */
   body { --mm: 4px; margin: 0; min-height: 100vh; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px 12px; box-sizing: border-box; background: light-dark(#e4e5e7, #121212); color: light-dark(#222, #d2d2d4); font: 16px/1.4 Arial, Helvetica, sans-serif;
     --print: light-dark(#55585c, #b4b6b9); --moulded: light-dark(#f8f8f8, #333437); --moulded-low: light-dark(#e6e6e7, #232426); --sunk: light-dark(#d0d1d4, #48494d); --seam: light-dark(#a3a5a8, #000); }
   main { display: grid; align-content: center; justify-items: center; gap: 14px; overflow-x: clip; }
   /* The canvas draws the solid body. The faces lie on it as page elements, so every control still works when turned. */
-  .stage { position: relative; width: 100%; height: calc(122 * var(--mm)); perspective: calc(400 * var(--mm)); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .stage { position: relative; width: 100%; height: calc(122 * var(--mm)); perspective: calc(400 * var(--mm)); cursor: grab; }
+  /* A finger on the player turns it, whichever way it faces. Beside it, the page scrolls. */
+  .grab { position: absolute; left: calc(50% - 30.9 * var(--mm)); top: calc(50% - 51 * var(--mm)); width: calc(61.8 * var(--mm)); height: calc(102 * var(--mm)); }
+  .grab, .ipod, .ipod * { touch-action: none; }
   .stage:active { cursor: grabbing; }
   .body { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
   .ipod { position: absolute; left: calc(50% - 30.9 * var(--mm)); top: calc(50% - 51 * var(--mm)); width: calc(61.8 * var(--mm)); height: calc(102 * var(--mm)); transform-style: preserve-3d; transform: translateZ(calc(-9.95 * var(--mm))) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
@@ -105,7 +110,8 @@
   .line b { font: inherit; }
   .row, .line { box-sizing: border-box; display: flex; justify-content: space-between; width: 100%; height: 44px; margin: 0; padding: 0 12px; text-align: left; white-space: nowrap; }
   .row { position: relative; cursor: pointer; }
-  .row.at, .glass h2 button:is(:hover, :focus-visible) { background: var(--ink); color: var(--ground); }
+  .row.at, .glass h2 button:focus-visible { background: var(--ink); color: var(--ground); }
+  @media (hover: hover) { .glass h2 button:hover { background: var(--ink); color: var(--ground); } .views button:hover { background: var(--moulded); } } /* touch would leave these behind */
   .opens::after { content: ">" / ""; margin-left: 10px; }
   .row b { margin-left: auto; font: inherit; }
   .row input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -114,7 +120,7 @@
   .glass :is(.row, h2 button):focus-visible, .row:has(:focus-visible) { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--ground); }
   .glass p:not(.line) { margin: 0; padding: 4px 12px; line-height: 30px; }
   .slider { position: relative; box-sizing: border-box; display: flex; justify-content: space-between; height: 54px; padding: 7px 12px 0; line-height: 22px; }
-  .slider input { appearance: none; position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 26px 12px 0; background: none; cursor: pointer; } /* the whole row can be touched */
+  .slider input { appearance: none; position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 26px 12px 0; background: none; cursor: pointer; touch-action: pan-y; } /* the whole row can be touched */
   .slider input::-webkit-slider-runnable-track { box-sizing: border-box; height: 14px; border: 2px solid var(--ink); border-radius: 6px; background: linear-gradient(var(--bar) 0 0) 0 / var(--done) no-repeat; }
   .slider input::-moz-range-track { box-sizing: border-box; height: 14px; border: 2px solid var(--ink); border-radius: 6px; background: linear-gradient(var(--bar) 0 0) 0 / var(--done) no-repeat; }
   .slider input::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 16px; height: 16px; margin-top: -3px; border-radius: 0; background: var(--ink); rotate: 45deg; }
@@ -129,7 +135,6 @@
   .views [data-view=back] { inset: 50% 0 0; border-radius: 0 0 96px 96px; clip-path: polygon(50% 1%, calc(100% - 1px) 100%, 1px 100%); justify-content: center; align-items: end; padding-bottom: 20px; }
   .views [data-view=side] { inset: 0 50% 0 0; border-radius: 96px 0 0 96px; clip-path: polygon(99% 50%, 0 calc(100% - 1px), 0 1px); align-items: center; padding-left: 13px; }
   .views [data-view=front] { z-index: 1; inset: 60px; justify-content: center; align-items: center; background: linear-gradient(100deg, var(--moulded-low), var(--moulded)); box-shadow: 0 0 0 2px var(--seam); }
-  .views button:hover { background: var(--moulded); }
   .views button:active { background: var(--sunk); }
   .views button[aria-pressed=true] { background: light-dark(#1f1e21, #cfd9ec); color: light-dark(#f8f8f8, #1f1e21); box-shadow: none; } /* dark on light turns over, as in the menu */
   .views button:focus-visible { outline: none; background: #1c62c4; color: #fff; }
@@ -141,6 +146,7 @@
 <main>
 <div class="stage square">
 <canvas class="body" aria-hidden="true"></canvas>
+<div class="grab"></div>
 <div class="ipod" role="group" aria-label="player">
   <div class="back" aria-hidden="true"></div>
   <div class="top">
@@ -399,9 +405,17 @@
 
   document.querySelector('.views').addEventListener('click', ({ target }) => target.dataset.view && show(target.dataset.view));
 
+  const ON_IPOD = '.grab, .ipod';
+  // Safari can scroll, select or magnify in spite of the styles, so touches on the player are kept from it. Hold needs its click.
+  for (const name of ['touchstart', 'touchmove']) {
+    stage.addEventListener(name, (event) => {
+      if (event.cancelable && event.target.closest(ON_IPOD) && !event.target.closest('#hold')) event.preventDefault();
+    }, { passive: false });
+  }
   let grip = null;
   stage.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || grip || event.target.closest('button, .wheel')) return;
+    if (event.pointerType !== 'mouse' && !event.target.closest(ON_IPOD)) return;
     cancelAnimationFrame(turning);
     grip = { id: event.pointerId, x: event.clientX, y: event.clientY, ...view };
     stage.setPointerCapture(event.pointerId);
@@ -465,7 +479,7 @@
     move({});
   }
 
-  for (const event of ['pointerdown', 'pointerup', 'keydown']) addEventListener(event, () => { sound.unlock(); spotify?.unlock(); }, { capture: true });
+  for (const event of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(event, () => { sound.unlock(); spotify?.unlock(); }, { capture: true });
 
   let spotify = null;
   const credit = document.querySelector('#credit a');
