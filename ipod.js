@@ -1,8 +1,8 @@
 // Menu model for the first-generation iPod. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=501b1e5999';
-import { NAME, SERIAL } from './brands.js?v=501b1e5999';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js?v=501b1e5999';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=501b1e5999';
+import { createGame, movePaddle, serve, step } from './brick.js?v=93d2ed5422';
+import { NAME, SERIAL } from './brands.js?v=93d2ed5422';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js?v=93d2ed5422';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=93d2ed5422';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
