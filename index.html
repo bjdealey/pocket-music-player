@@ -85,6 +85,7 @@
   #hold:focus-visible { outline: 3px solid #1c62c4; outline-offset: -3px; border-radius: 6px; }
   /* Once the 3D model is drawn, the page elements over it are only touch areas and keyboard focus. */
   .modelled .back, .modelled .port:not(#hold), .modelled #hold span, .modelled .ring svg, .modelled .wheel::before, .modelled .window, .modelled .front::before, .modelled .front::after { display: none; }
+  .stage:not(.modelled) .body { visibility: hidden; }
   .modelled :is(.front, .ring, .ring button, .wheel) { background: none; box-shadow: none; }
   .modelled .ring button.down { filter: none; }
   .modelled .ring button:focus-visible { background: #1c62c455; }
@@ -337,12 +338,14 @@
     body?.draw(view, width / millimetre(), height / millimetre(), pose);
   }
 
-  // Until the model has loaded, or if it cannot, the flat drawing shows instead.
+  // Until the model has loaded, if it cannot, or while the browser takes the graphics away, the flat drawing shows instead.
   createBody(bodyCanvas).then((made) => {
     body = made;
     body.setScreen(image);
     stage.classList.add('modelled');
     drawBody();
+    bodyCanvas.addEventListener('webglcontextlost', () => stage.classList.remove('modelled'));
+    bodyCanvas.addEventListener('webglcontextrestored', () => stage.classList.add('modelled'));
   }).catch((error) => console.warn('3D model not shown:', error.message));
 
   const viewButtons = document.querySelectorAll('[data-view]');
