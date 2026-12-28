@@ -412,9 +412,12 @@
       if (event.cancelable && event.target.closest(ON_IPOD) && !event.target.closest('#hold')) event.preventDefault();
     }, { passive: false });
   }
+  // Browsers sometimes never say that a finger has left. A new first finger means that all earlier ones have.
+  const isTaken = (holder, event) => holder !== null && !event.isPrimary;
+  const ENDINGS = ['pointerup', 'pointercancel', 'lostpointercapture'];
   let grip = null;
   stage.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || grip || event.target.closest('button, .wheel')) return;
+    if (event.button !== 0 || isTaken(grip, event) || event.target.closest('button, .wheel')) return;
     if (event.pointerType !== 'mouse' && !event.target.closest(ON_IPOD)) return;
     cancelAnimationFrame(turning);
     grip = { id: event.pointerId, x: event.clientX, y: event.clientY, ...view };
@@ -424,7 +427,7 @@
     if (event.pointerId !== grip?.id) return;
     turnTo(grip.yaw + (event.clientX - grip.x) * DEGREES_PER_PIXEL, grip.pitch - (event.clientY - grip.y) * DEGREES_PER_PIXEL);
   });
-  stage.addEventListener('lostpointercapture', (event) => {
+  for (const ending of ENDINGS) stage.addEventListener(ending, (event) => {
     if (event.pointerId !== grip?.id) return;
     grip = null;
     if (Math.abs(view.yaw) < SNAP_DEGREES && Math.abs(view.pitch) < SNAP_DEGREES) turnTo(0, 0); // keeps the screen sharp
@@ -565,7 +568,7 @@
     return [x, y - LAYOUT.wheel.y];
   };
   wheelElement.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || finger !== null) return;
+    if (event.button !== 0 || isTaken(finger, event)) return;
     finger = event.pointerId;
     wheelElement.setPointerCapture(finger);
     wheel.start(...fromCenter(event));
@@ -577,7 +580,7 @@
     readout.textContent = `Now ${Math.round(speed)}°/s, ${rowsPerStep(speed)} row${rowsPerStep(speed) === 1 ? '' : 's'}`;
     if (counts) act(() => rotate(ipod, counts, speed));
   });
-  wheelElement.addEventListener('lostpointercapture', () => { finger = null; });
+  for (const ending of ENDINGS) wheelElement.addEventListener(ending, (event) => { if (event.pointerId === finger) finger = null; });
 
   let scrolled = 0;
   wheelElement.addEventListener('wheel', (event) => {
