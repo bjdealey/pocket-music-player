@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=686e50c8bf">
-<link rel="apple-touch-icon" href="icon.png?v=686e50c8bf">
+<link rel="icon" href="icon.png?v=8e1a3de781">
+<link rel="apple-touch-icon" href="icon.png?v=8e1a3de781">
 <title>Music player</title>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
@@ -31,7 +31,7 @@
   .front { transform: translateZ(calc(9.95 * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=686e50c8bf) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=8e1a3de781) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -102,18 +102,18 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setLocked, tick, titleOf, tuned } from './ipod.js?v=686e50c8bf';
-  import { WIDTH, HEIGHT, draw } from './screen.js?v=686e50c8bf';
-  import { createBody } from './body.js?v=686e50c8bf';
-  import { createPress } from './press.js?v=686e50c8bf';
-  import { createSound } from './sound.js?v=686e50c8bf';
-  import { applyTuning, tuning } from './tuning.js?v=686e50c8bf';
-  import { createTilt } from './tilt.js?v=686e50c8bf';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=686e50c8bf';
-  import { LAYOUT } from './model.js?v=686e50c8bf';
-  import { NAME } from './brands.js?v=686e50c8bf';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=686e50c8bf';
-  import { BODY, axes, pointOnFront, shortestTurn } from './view.js?v=686e50c8bf';
+  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setLocked, tick, titleOf, tuned } from './ipod.js?v=8e1a3de781';
+  import { WIDTH, HEIGHT, draw } from './screen.js?v=8e1a3de781';
+  import { createBody } from './body.js?v=8e1a3de781';
+  import { createPress } from './press.js?v=8e1a3de781';
+  import { createSound } from './sound.js?v=8e1a3de781';
+  import { applyTuning, tuning } from './tuning.js?v=8e1a3de781';
+  import { createTilt } from './tilt.js?v=8e1a3de781';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=8e1a3de781';
+  import { LAYOUT } from './model.js?v=8e1a3de781';
+  import { NAME } from './brands.js?v=8e1a3de781';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=8e1a3de781';
+  import { BODY, axes, pointOnFront, shortestTurn } from './view.js?v=8e1a3de781';
 
   const LCD_MM = 38.4;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -145,7 +145,7 @@
   if (saved.density >= 2 && saved.density <= 10) simulator.density = saved.density;
   const isFull = () => simulator.size === 'Fill Screen';
   const card = document.querySelector('#card');
-  const PAST_EDGES_MM = 20; // in Fill Screen the front goes on this far, so that tilting never shows its edge
+  const PAST_EDGES_MM = 20; // in Fill Screen the front goes on this far, so that its edges and corners stay out of sight
   let fit = {}; // how the body is drawn at this size
 
   function resize() {
@@ -169,7 +169,7 @@
     document.body.style.setProperty('--mm', `${mm}px`);
     // Where an LCD pixel is not a whole number of screen pixels, hard edges would look uneven.
     canvas.style.imageRendering = room ? '' : 'auto';
-    drawBody();
+    aim();
   }
 
   // Side, angle and front are the three poses of Apple's own product picture.
@@ -182,7 +182,7 @@
   let body = null;
   const isModelled = () => stage.classList.contains('modelled');
   const view = { yaw: 0, pitch: 0 }; // as chosen or dragged
-  const seen = { ...view }; // with the tilt of the phone
+  const seen = { ...view }; // with the tilt of the phone, which in Fill Screen moves only the light
   const millimetre = () => parseFloat(document.body.style.getPropertyValue('--mm'));
 
   // At most one drawing per frame, however many things changed. Sizing the canvas clears it, so that waits too.
@@ -197,7 +197,7 @@
     const finer = devicePixelRatio >= 3 ? 1 : Math.max(1, Math.min(2, Math.sqrt(MOST_PIXELS / (width * height)) / devicePixelRatio));
     const [w, h] = [width, height].map((size) => Math.round(size * devicePixelRatio * finer));
     if (bodyCanvas.width !== w || bodyCanvas.height !== h) Object.assign(bodyCanvas, { width: w, height: h });
-    body?.draw(seen, width / millimetre(), height / millimetre(), pose, fit);
+    body?.draw(seen, width / millimetre(), height / millimetre(), pose, isFull() ? { ...fit, lit: tilt } : fit);
   }
 
   // Until the model has loaded, if it cannot, or while the browser takes the graphics away, its picture shows instead.
@@ -222,7 +222,7 @@
   let tilt = { yaw: 0, pitch: 0 };
   function aim() {
     // The picture that stands in for the model has only a front.
-    Object.assign(seen, isModelled() ? { yaw: shortestTurn(0, view.yaw + tilt.yaw), pitch: view.pitch + tilt.pitch } : { yaw: 0, pitch: 0 });
+    Object.assign(seen, isModelled() && !isFull() ? { yaw: shortestTurn(0, view.yaw + tilt.yaw), pitch: view.pitch + tilt.pitch } : { yaw: 0, pitch: 0 });
     stage.classList.toggle('square', !seen.yaw && !seen.pitch);
     device.style.setProperty('--yaw', `${seen.yaw}deg`);
     device.style.setProperty('--pitch', `${seen.pitch}deg`);

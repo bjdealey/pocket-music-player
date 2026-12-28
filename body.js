@@ -1,10 +1,10 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { BODY, EYE, axes } from './view.js?v=686e50c8bf';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=686e50c8bf';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=686e50c8bf';
-import { ASIDE, HOLD_TRAVEL_MM, KNOB, LINE, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js?v=686e50c8bf';
-import { paintRoom } from './room.js?v=686e50c8bf';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=686e50c8bf';
+import { BODY, EYE, axes } from './view.js?v=8e1a3de781';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=8e1a3de781';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=8e1a3de781';
+import { ASIDE, HOLD_TRAVEL_MM, KNOB, LINE, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js?v=8e1a3de781';
+import { paintRoom } from './room.js?v=8e1a3de781';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=8e1a3de781';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
@@ -40,7 +40,7 @@ const VERTEX = `
 precision highp float;
 attribute vec3 corner, normal;
 attribute vec4 tint;
-uniform mat3 turn;
+uniform mat3 turn, stands; // how the light meets the body, and how the body is shown: the same but for Fill Screen
 uniform vec2 stage;
 uniform vec3 shift, sunk;
 uniform vec2 wider; // how much wider and taller the body is, to each side
@@ -61,11 +61,13 @@ void main() {
   own = place;
   ownNormal = normal;
   low = dot(sunk, vec3(1., place.xy - vec2(0., ${float(LAYOUT.wheel.y)})));
-  at = turn * (place + vec3(shift.xy, shift.z * step(8., place.z)) - vec3(0., 0., low)) - vec3(0., 0., ${float(BODY.depth / 2)});
+  place += vec3(shift.xy, shift.z * step(8., place.z) - low);
+  at = turn * place - vec3(0., 0., ${float(BODY.depth / 2)});
+  vec3 shown = stands * place - vec3(0., 0., ${float(BODY.depth / 2)});
   facing = turn * (normal + vec3(sunk.yz * normal.z, 0.));
   dyed = tint;
-  float w = 1. - at.z / ${float(EYE)};
-  gl_Position = vec4(at.x * 2. / stage.x, -at.y * 2. / stage.y, -at.z / 200. * w, w);
+  float w = 1. - shown.z / ${float(EYE)};
+  gl_Position = vec4(shown.x * 2. / stage.x, -shown.y * 2. / stage.y, -shown.z / 200. * w, w);
 }`;
 
 const FRAGMENT = `
@@ -390,11 +392,11 @@ void main() {
 }`;
 
 const ATTRIBUTES = [['corner', 3], ['normal', 3], ['tint', 4]];
-const UNIFORMS = ['turn', 'stage', 'shift', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider'];
+const UNIFORMS = ['turn', 'stands', 'stage', 'shift', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider'];
 // Resolves to { draw, setScreen }. Rejects when WebGL is unavailable.
 // draw takes the view, the stage size in millimetres and the pose: hold, light, awake (the LCD has power) and each button from 0 to 1, turned in degrees,
 // and lean: where on Select the finger is, from -1 to 1 across and down. "fitted" says that LCD pixels are whole on the page.
-// "wider" moves the edges of the body outwards, in millimetres to each side.
+// "wider" moves the edges of the body outwards, in millimetres to each side. "lit" is a view of its own for the light, for a body that keeps still.
 export async function createBody(canvas) {
   const gl = canvas.getContext('webgl', { antialias: true });
   if (!gl) throw new Error('WebGL is not available');
@@ -463,11 +465,12 @@ export async function createBody(canvas) {
 
   function draw(...request) {
     latest = request;
-    const [view, width, height, pose, { fitted = true, wider = [0, 0] } = {}] = request;
+    const [view, width, height, pose, { fitted = true, wider = [0, 0], lit = view } = {}] = request;
     gl.uniform2fv(uniforms.wider, wider);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.uniformMatrix3fv(uniforms.turn, false, axes(view).flat());
+    gl.uniformMatrix3fv(uniforms.turn, false, axes(lit).flat());
+    gl.uniformMatrix3fv(uniforms.stands, false, axes(view).flat());
     gl.uniform2f(uniforms.stage, width, height);
     gl.uniform1f(uniforms.light, pose.light);
     gl.uniform1f(uniforms.awake, pose.awake);

@@ -1,6 +1,6 @@
 // The top edge: the white plate, FireWire socket, headphone jack and Hold switch. Sizes were measured from photos of six
 // real units' top edges; how deep things go is estimated. See section 1 of docs/ipod-1g-spec.md.
-import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=686e50c8bf';
+import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=8e1a3de781';
 
 const TOP = 50.95; // from the body's center to the plate
 export const HOLD_TRAVEL_MM = 1.7;
