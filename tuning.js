@@ -1,4 +1,4 @@
-// How the controls feel. The page's menu lists them by group; a label and its value must fit one LCD line.
+// How the controls feel. The Simulator page in Settings lists them by group; a label and its value must fit one LCD line.
 // None of these values is confirmed; docs/ipod-1g-spec.md gives the basis for each.
 export const CONTROLS = [
   { key: 'countsPerRow', group: 'wheel', label: 'Turn per Row', value: 4, min: 1, max: 12, step: 1, show: (v) => `${v * 3.75}°` },

@@ -2,7 +2,7 @@
 import { createGame, movePaddle, serve, step } from './brick.js';
 import { NAME, SERIAL } from './brands.js';
 import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js';
-import { tuning } from './tuning.js';
+import { CONTROLS, applyTuning, tuning } from './tuning.js';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -102,6 +102,26 @@ export function changeLibrary(ipod, library) {
 // Rows of the main menu that act at once instead of opening a screen.
 const ACTIONS = { light: { label: 'Backlight', light: true }, shuffleSongs: { label: 'Shuffle Songs', shuffleSongs: true } };
 
+// This simulator's own settings, on a page apart from the real ones. What only the browser page can do goes into
+// "simulator.request", which the page carries out.
+export const SIZES = ['Fit Window', 'Large', 'Actual Size', 'Fill Screen'];
+export const VIEWS = ['Front', 'Angle', 'Side', 'Top', 'Back'];
+const OPTIONS = {
+  software: { title: 'Software', values: Object.keys(RELEASES), now: (ipod) => ipod.version },
+  size: { title: 'Size', values: SIZES, now: ({ simulator }) => simulator.size },
+  view: { title: 'View', values: VIEWS, now: ({ simulator }) => simulator.view },
+};
+const optionRow = (option) => ({ label: OPTIONS[option].title, open: { id: 'option', title: OPTIONS[option].title, option } });
+const CARD_MM = 85.6;
+const DENSITY = { key: 'density', label: 'Actual Size', min: 2, max: 10, step: 0.02, show: (v) => `${Math.round(v * CARD_MM)} px` };
+const holderOf = (ipod, control) => (control === DENSITY ? ipod.simulator : tuning);
+// The control a "tune" screen changes: its value in words, and how far along its range it is.
+export function tuned(ipod, { control } = current(ipod)) {
+  const value = holderOf(ipod, control)[control.key];
+  return { text: control.show(value), part: (value - control.min) / (control.max - control.min) };
+}
+const KEYS = [['Turn', 'Up, Down'], ['Select', 'Enter'], ['Menu', 'Escape'], ['Play', 'Space'], ['Skip', 'Left, Right']].map(([label, value]) => ({ label, value }));
+
 // Contact cards and help: bold lines stand out, "space" leaves a gap above, a value stands at the right.
 const CONTACTS = {
   Instructions: ['Your player can hold up', 'to 1,000 contacts.', 'Turn on disk use, then', 'drag contacts from your', 'address book into its', 'Contacts folder.', 'Eject it, and find them', 'on this screen.'].map((label) => ({ label })),
@@ -151,7 +171,37 @@ const SCREENS = {
         return { label: valueInLabel ? `${label} - ${value}` : label, open: { id: 'choice', title: label, setting: key } };
       }),
       link('reset'),
+      link('simulator'),
     ],
+  },
+  simulator: {
+    title: 'Simulator',
+    rows: (ipod, { said }) => [
+      optionRow('software'),
+      optionRow('size'),
+      ...(ipod.simulator.size === 'Fill Screen' ? [] : [optionRow('view')]),
+      { label: 'Wheel', open: { id: 'tunings', title: 'Wheel', group: 'wheel' } },
+      { label: 'Hold Times', open: { id: 'tunings', title: 'Hold Times', group: 'hold' } },
+      ...(ipod.simulator.spotify ? [link('spotify')] : []),
+      { label: 'Keys', open: { id: 'contact', title: 'Keys', lines: KEYS } },
+      { label: 'Computer Cable', value: ipod.cable === null ? 'Out' : 'In', cable: true },
+      { label: 'Copy Values', value: said?.copy, request: 'copy' },
+      { label: 'Reset Values', value: said?.reset, resetValues: true },
+    ],
+  },
+  option: { rows: (ipod, { option }) => OPTIONS[option].values.map((value) => ({ label: value, pick: value })) },
+  tunings: { rows: (ipod, { group }) => CONTROLS.filter((control) => control.group === group).map((control) => ({ label: control.label, value: control.show(tuning[control.key]), tune: control })) },
+  tune: {
+    rows: () => [],
+    note: (ipod, { control }) => {
+      if (control === DENSITY) return 'Turn the wheel until the gray bar on the page is as wide as a bank card.';
+      return control.group === 'wheel' && ipod.simulator.speed ? `Your last turn: ${Math.round(ipod.simulator.speed)}°/s` : '';
+    },
+  },
+  spotify: {
+    title: 'Spotify',
+    rows: ({ simulator }) => [{ label: simulator.spotify.connected ? 'Disconnect' : 'Connect', request: 'spotify' }],
+    note: ({ simulator }) => simulator.spotify.note,
   },
   choice: { rows: (ipod, screen) => valuesOf(ipod, screen.setting).map((value) => ({ label: value, choose: value })) },
   reset: { title: 'Reset All Settings', rows: () => [{ label: 'Cancel', back: true }, { label: 'Reset', reset: true }] },
@@ -180,6 +230,8 @@ export function createIpod(version = '1.0', random = Math.random) {
     held: {}, // button -> { seconds, used }: "used" means a hold already acted, so release does nothing
     carry: 0, // wheel counts not yet worth a full row
     buffer: [], // songs already read from the disk
+    // spotify is { connected, note } once the page offers it; view is null when turned by hand.
+    simulator: { size: SIZES[0], view: VIEWS[0], density: 96 / 25.4, speed: 0, spotify: null, request: null },
     idle: 0, sleepLeft: 0, clicks: 0, random, now: () => new Date(),
   };
 }
@@ -190,6 +242,7 @@ export const titleOf = (screen) => screen.title ?? SCREENS[screen.id].title;
 export const rowsOf = (ipod, screen = current(ipod)) => SCREENS[screen.id].rows(ipod, screen);
 // Plain screens show text without a selected row.
 export const isPlain = (screen) => Boolean(SCREENS[screen.id].plain);
+export const noteOf = (ipod, screen = current(ipod)) => SCREENS[screen.id].note?.(ipod, screen);
 export const nowPlaying = ({ queue }) => queue.list[queue.index];
 
 function select(screen, index) {
@@ -203,6 +256,7 @@ function open(ipod, screen) {
   if (screen.id === 'brick') current(ipod).game = createGame();
   if (screen.id === 'calendar') showDay(current(ipod), ipod.now());
   if (screen.setting) select(current(ipod), valuesOf(ipod, screen.setting).indexOf(ipod.settings[screen.setting]));
+  if (screen.option) select(current(ipod), Math.max(OPTIONS[screen.option].values.indexOf(OPTIONS[screen.option].now(ipod)), 0));
 }
 
 function showDay(screen, day) {
@@ -283,8 +337,8 @@ export function switchVersion(ipod, version) {
 }
 
 function restart(ipod, version, settings) {
-  const { volume, locked, lit, litSeconds, held, clicks, random, now, battery, cable } = ipod;
-  Object.assign(ipod, createIpod(version, random), { settings, booting: BOOT_SECONDS, volume, locked, lit, litSeconds, held, clicks, now, battery, cable });
+  const { volume, locked, lit, litSeconds, held, clicks, random, now, battery, cable, simulator } = ipod;
+  Object.assign(ipod, createIpod(version, random), { settings, booting: BOOT_SECONDS, volume, locked, lit, litSeconds, held, clicks, now, battery, cable, simulator });
   settings.sleep = 'Off';
   setStartupVolume(ipod);
 }
@@ -340,7 +394,9 @@ export function setLocked(ipod, locked) {
 }
 
 export function buttonDown(ipod, button) {
-  if (ipod.locked || ipod.held[button] || cableMessage(ipod)) return;
+  // A connected iPod ignores its buttons. Here Menu pulls the cable out, because its switch is in a menu out of reach.
+  if (cableMessage(ipod)) return button === 'menu' ? setCable(ipod, false) : undefined;
+  if (ipod.locked || ipod.held[button]) return;
   ipod.held[button] = { seconds: 0, used: !ipod.on };
   ipod.idle = 0;
   click(ipod);
@@ -466,6 +522,19 @@ export function press(ipod, button) {
   } else if (screen.id === 'nowPlaying') {
     const field = RELEASES[ipod.version].selectOnNowPlaying === 'scrub' ? 'scrubbing' : 'showRemaining';
     ipod.queue[field] = !ipod.queue[field];
+  } else if (screen.id === 'tune') {
+    ipod.stack.pop();
+  } else if (row?.pick) {
+    pick(ipod, screen.option, row.pick);
+  } else if (row?.tune) {
+    open(ipod, { id: 'tune', title: row.label, control: row.tune });
+  } else if (row?.request) {
+    ipod.simulator.request = { [row.request]: true };
+  } else if (row?.cable) {
+    setCable(ipod, ipod.cable === null);
+  } else if (row?.resetValues) {
+    applyTuning();
+    screen.said = { reset: 'Done' };
   } else if (row?.light) {
     switchLight(ipod);
   } else if (row?.shuffleSongs) {
@@ -494,6 +563,13 @@ export function press(ipod, button) {
   }
 }
 
+function pick(ipod, option, value) {
+  ipod.stack.pop();
+  if (option !== 'software') ipod.simulator.request = { [option]: value };
+  else if (value !== ipod.version) switchVersion(ipod, value);
+  if (value === 'Actual Size') open(ipod, { id: 'tune', title: DENSITY.label, control: DENSITY });
+}
+
 // Moves the selection by rows. On Now Playing, one step is a wheel count of volume or 1 second of seeking.
 export function turn(ipod, steps) {
   if (ipod.booting) return;
@@ -506,6 +582,12 @@ export function turn(ipod, steps) {
       ipod.volume = clamp(ipod.volume + (steps * tuning.volumePerTurn) / COUNTS_PER_TURN, 100);
       ipod.volumeBar = VOLUME_BAR_SECONDS;
     }
+    return;
+  }
+  if (screen.id === 'tune') {
+    const { key, min, max, step } = screen.control;
+    const holder = holderOf(ipod, screen.control);
+    holder[key] = Number(Math.min(Math.max(holder[key] + steps * step, min), max).toFixed(2));
     return;
   }
   if (screen.day) {
@@ -530,13 +612,16 @@ export function rotate(ipod, counts, speed = 0) {
   if (ipod.locked || !ipod.on || !counts || cableMessage(ipod)) return;
   touchBacklight(ipod);
   ipod.idle = 0;
+  if (speed) ipod.simulator.speed = speed;
   if (['nowPlaying', 'brick'].includes(current(ipod).id)) return turn(ipod, counts);
   if (Math.sign(counts) !== Math.sign(ipod.carry)) ipod.carry = 0;
   ipod.carry += counts;
   const rows = Math.trunc(ipod.carry / tuning.countsPerRow);
   ipod.carry -= rows * tuning.countsPerRow;
   if (!rows) return;
-  turn(ipod, rows * rowsPerStep(speed));
+  // These ranges are short, so a fast turn would overshoot. The bank card's is long.
+  const evenly = current(ipod).control && current(ipod).control !== DENSITY;
+  turn(ipod, rows * (evenly ? 1 : rowsPerStep(speed)));
   click(ipod);
 }
 

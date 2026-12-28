@@ -3,7 +3,7 @@ import { START_LOGO } from './brands.js';
 import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js';
 import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js';
 import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js';
-import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, nowPlaying, rowsOf, titleOf } from './ipod.js';
+import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js';
 
 export const WIDTH = 160;
 export const HEIGHT = 128;
@@ -99,7 +99,9 @@ export function draw(ipod) {
   else if (screen.id === 'clock') drawClock(ipod.now());
   else if (screen.id === 'calendar') drawCalendar(screen.day);
   else if (screen.id === 'contact') drawText(rowsOf(ipod), screen.top);
+  else if (screen.id === 'tune') drawTune(tuned(ipod));
   else drawList(rowsOf(ipod), screen);
+  if (!message && noteOf(ipod)) drawNote(noteOf(ipod), screen.id === 'tune' ? 80 : 44);
   return pixels;
 
   function drawList(rows, { selected, top }) {
@@ -123,6 +125,21 @@ export function draw(ipod) {
       text(fit(row.label, right(row) - MARGIN - (extra && extra + 4)), MARGIN, y + TEXT_IN_ROW, ink);
     });
     if (scrolls) drawScrollbar(top, VISIBLE_ROWS, rows.length);
+  }
+
+  function drawTune({ text: value, part }) {
+    centered(value, 32);
+    drawBar(8, 56, 144, part, GRAY);
+  }
+
+  function drawNote(note, y) {
+    const lines = [''];
+    for (const word of note.split(' ')) {
+      const longer = `${lines.at(-1)} ${word}`.trim();
+      if (measure(longer, LIGHT) <= WIDTH - 2 * MARGIN) lines[lines.length - 1] = longer;
+      else lines.push(word);
+    }
+    lines.forEach((line, i) => text(line, MARGIN, y + i * LINE_HEIGHT, DARK, LIGHT));
   }
 
   function drawScrollbar(top, visible, all) {
@@ -257,7 +274,7 @@ export function draw(ipod) {
         else if (dx < edge) plot(x + dx, y + dy, shade);
       }
     });
-    if (ipod.queue.scrubbing) {
+    if (ipod.queue?.scrubbing) {
       const center = Math.min(Math.max(edge, 4), width - 5);
       for (let dy = -4; dy <= 4; dy++) fill(x + center - 4 + Math.abs(dy), y + 4 + dy, 9 - 2 * Math.abs(dy), 1);
     }

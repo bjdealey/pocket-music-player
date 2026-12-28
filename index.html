@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="icon" href="data:,">
 <title>Music player</title>
 <style>
@@ -18,7 +20,9 @@
   /* A finger on the player turns it, whichever way it faces. Beside it, the page scrolls. */
   .grab { position: absolute; left: calc(50% - 30.9 * var(--mm)); top: calc(50% - 51 * var(--mm)); width: calc(61.8 * var(--mm)); height: calc(102 * var(--mm)); }
   .grab, .ipod, .ipod * { touch-action: none; }
+  .stage { scroll-padding-top: max(env(safe-area-inset-top), env(safe-area-inset-left)); } /* only read by the script */
   .stage:active { cursor: grabbing; }
+  .full .stage:active { cursor: auto; }
   .body { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
   .ipod { position: absolute; left: calc(50% - 30.9 * var(--mm)); top: calc(50% - 51 * var(--mm)); width: calc(61.8 * var(--mm)); height: calc(102 * var(--mm)); transform-style: preserve-3d; transform: translateZ(calc(-9.95 * var(--mm))) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
     pointer-events: none; } /* its own plane runs through the middle of the body and would cover Hold */
@@ -95,51 +99,12 @@
   .caption a { display: grid; justify-items: center; gap: 14px; color: inherit; } /* Spotify wants half its symbol's height clear around the logo */
   #card { width: calc(85.6 * var(--mm)); height: 20px; border-radius: 3px; background: var(--print); }
 
-  /* The page's own controls are a second player front: a screen in the same letters, and five buttons for the five views. */
-  .panel { display: grid; justify-items: center; gap: 28px; min-width: 0; }
-  .screen { --ink: #1f1e21; --ground: #a3a68c; --bar: #6a6b58; box-sizing: border-box; width: 100%; max-width: 344px; padding: 12px; border-radius: 12px; background: linear-gradient(#45453f, #66665e 50%, #4d4d48); box-shadow: inset 0 0 6px #000a, 0 0 0 1px #0003, 0 2px 0 light-dark(#fff9, #fff1); }
-  .screen.lit { --ground: #cfd9ec; --bar: #77809a; background: linear-gradient(#2e2f2f, #4a4b4b 50%, #333434); }
-  .glass { position: relative; height: 440px; overflow: hidden; background: var(--ground); color: var(--ink); font: 24px/44px "LCD", Geneva, Verdana, sans-serif; font-synthesis: none; box-shadow: 0 0 0 2px #85857c; transition: background-color .2s; }
-  .screen.lit .glass { box-shadow: 0 0 0 2px #9b9c98, 0 0 14px 2px #cfdcff66; }
-  .glass section { height: 100%; }
-  .glass h2 { display: flex; justify-content: center; height: 42px; margin: 0; border-bottom: 2px solid; font: inherit; line-height: 42px; }
-  .glass h2 button { position: relative; width: 100%; padding: 0 12px; text-align: center; }
-  .glass h2 button::before { content: "<" / ""; position: absolute; left: 12px; }
-  .glass button { border: 0; border-radius: 0; background: none; color: inherit; font: inherit; line-height: inherit; cursor: pointer; }
-  @media (max-width: 367px) { .glass { font-size: 20px; } } /* the longest setting still fits its line */
-  .cell { position: absolute; top: 11px; right: 12px; fill: currentColor; }
-  .line b { font: inherit; }
-  .row, .line { box-sizing: border-box; display: flex; justify-content: space-between; width: 100%; height: 44px; margin: 0; padding: 0 12px; text-align: left; white-space: nowrap; }
-  .row { position: relative; cursor: pointer; }
-  .row.at, .glass h2 button:focus-visible { background: var(--ink); color: var(--ground); }
-  @media (hover: hover) { .glass h2 button:hover { background: var(--ink); color: var(--ground); } .views button:hover { background: var(--moulded); } } /* touch would leave these behind */
-  .opens::after { content: ">" / ""; margin-left: 10px; }
-  .row b { margin-left: auto; font: inherit; }
-  .row input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-  .row:has(:checked)::after { content: "\2713" / ""; }
-  .glass :focus-visible { outline: none; } /* the dark row is the focus mark, as on the player */
-  .glass :is(.row, h2 button):focus-visible, .row:has(:focus-visible) { box-shadow: inset 0 0 0 2px var(--ink), inset 0 0 0 4px var(--ground); }
-  .glass p:not(.line) { margin: 0; padding: 4px 12px; line-height: 30px; }
-  .slider { position: relative; box-sizing: border-box; display: flex; justify-content: space-between; height: 54px; padding: 7px 12px 0; line-height: 22px; }
-  .slider input { appearance: none; position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 26px 12px 0; background: none; cursor: pointer; touch-action: pan-y; } /* the whole row can be touched */
-  .slider input::-webkit-slider-runnable-track { box-sizing: border-box; height: 14px; border: 2px solid var(--ink); border-radius: 6px; background: linear-gradient(var(--bar) 0 0) 0 / var(--done) no-repeat; }
-  .slider input::-moz-range-track { box-sizing: border-box; height: 14px; border: 2px solid var(--ink); border-radius: 6px; background: linear-gradient(var(--bar) 0 0) 0 / var(--done) no-repeat; }
-  .slider input::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: 16px; height: 16px; margin-top: -3px; border-radius: 0; background: var(--ink); rotate: 45deg; }
-  .slider input::-moz-range-thumb { box-sizing: border-box; width: 16px; height: 16px; border: 0; border-radius: 0; background: var(--ink); rotate: 45deg; }
-  .slider:has(:focus-visible) { box-shadow: inset 0 0 0 2px var(--ink); }
-
-  .views { position: relative; width: 192px; height: 192px; border-radius: 50%; background: var(--seam); box-shadow: 0 0 0 1px var(--seam), -2px 5px 12px #0003; }
-  @media (max-width: 859px) { .views { order: -1; } } /* near the player it turns */
-  .views button { position: absolute; display: flex; box-sizing: border-box; padding: 0; border: 0; border-radius: 50%; background: linear-gradient(200deg, var(--moulded), var(--moulded-low)); box-shadow: inset -1px 2px 3px light-dark(#fff, #fff2), inset 2px -3px 6px #0002; color: var(--print); font: bold 16px/1 Arial, Helvetica, sans-serif; cursor: pointer; }
-  .views [data-view=top] { inset: 0 0 50%; border-radius: 96px 96px 0 0; clip-path: polygon(50% 99%, 1px 0, calc(100% - 1px) 0); justify-content: center; padding-top: 20px; }
-  .views [data-view=angle] { inset: 0 0 0 50%; border-radius: 0 96px 96px 0; clip-path: polygon(1% 50%, 100% 1px, 100% calc(100% - 1px)); justify-content: end; align-items: center; padding-right: 9px; }
-  .views [data-view=back] { inset: 50% 0 0; border-radius: 0 0 96px 96px; clip-path: polygon(50% 1%, calc(100% - 1px) 100%, 1px 100%); justify-content: center; align-items: end; padding-bottom: 20px; }
-  .views [data-view=side] { inset: 0 50% 0 0; border-radius: 96px 0 0 96px; clip-path: polygon(99% 50%, 0 calc(100% - 1px), 0 1px); align-items: center; padding-left: 13px; }
-  .views [data-view=front] { z-index: 1; inset: 60px; justify-content: center; align-items: center; background: linear-gradient(100deg, var(--moulded-low), var(--moulded)); box-shadow: 0 0 0 2px var(--seam); }
-  .views button:active { background: var(--sunk); }
-  .views button[aria-pressed=true] { background: light-dark(#1f1e21, #cfd9ec); color: light-dark(#f8f8f8, #1f1e21); box-shadow: none; } /* dark on light turns over, as in the menu */
-  .views button:focus-visible { outline: none; background: #1c62c4; color: #fff; }
-  @media (min-width: 860px) { body { grid-template-columns: minmax(0, 1fr) 344px; padding-right: 40px; } .panel { position: sticky; top: max(16px, 50vh - 342px); align-self: start; } }
+  /* The front fills the whole screen. */
+  .full { overflow: hidden; }
+  .full .stage { position: fixed; inset: 0; height: auto; cursor: auto; touch-action: none; }
+  .full .stage:not(.modelled) { background: #dedede; }
+  .full .body { filter: none; }
+  .full :is(.top, .caption) { visibility: hidden; }
   .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>
 </head>
@@ -168,97 +133,23 @@
   </div>
 </div>
 </div>
-<p class="caption">Drag the wheel to scroll. Drag the body to turn it over.</p>
+<p class="caption">Drag the wheel to scroll. Drag the body to turn it, and tap it twice to face the front.</p>
 <p class="caption" id="credit" hidden><a target="_blank" rel="noopener"><picture><source srcset="spotify-white.svg" media="(prefers-color-scheme: dark)"><img src="spotify-black.svg" alt="Spotify" width="102" height="28"></picture><span></span></a></p>
 <div id="card" hidden></div>
 <div class="spoken" role="status"></div>
 </main>
-<div class="panel">
-<form class="screen" aria-label="This page">
-  <div class="glass">
-    <section data-screen="home">
-      <h2>This Page</h2>
-      <svg class="cell" width="40" height="20" viewBox="0 0 20 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h19v3h1v4h-1v3h-19zM1 1v8h17v-8z" fill-rule="evenodd"/><path d="M2 2h3v6h-3z"/><path d="M6 2h3v6h-3z"/><path d="M10 2h3v6h-3z"/><path d="M14 2h3v6h-3z"/></svg>
-      <button type="button" class="row opens" data-open="software">Software<b id="version"></b></button>
-      <button type="button" class="row opens" data-open="size">Size<b id="size-now"></b></button>
-      <button type="button" class="row opens" data-open="wheel">Wheel</button>
-      <button type="button" class="row opens" data-open="hold">Hold Times</button>
-      <button type="button" class="row opens" data-open="keys">Keys</button>
-      <button type="button" class="row opens" data-open="battery">Battery<b id="level">Full</b></button>
-      <button type="button" class="row opens" data-open="spotify">Spotify<b id="spotify-now">Off</b></button>
-      <button type="button" class="row" id="defaults">Reset Settings<b></b></button>
-      <button type="button" class="row" id="copy">Copy Values<b></b></button>
-    </section>
-    <section data-screen="software" hidden>
-      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Software</button></h2>
-      <div id="versions"></div>
-      <p>The player restarts when you pick a version.</p>
-    </section>
-    <section data-screen="size" hidden>
-      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Size</button></h2>
-      <label class="row">Fit Window<input type="radio" name="size" value="fit" checked></label>
-      <label class="row">Large<input type="radio" name="size" value="large"></label>
-      <label class="row">Actual Size<input type="radio" name="size" value="actual"></label>
-      <div id="calibrate" hidden>
-        <p id="card-help">Slide until the gray bar is as wide as a bank card.</p>
-        <div class="slider"><label for="density">Bar</label><output for="density"></output>
-          <input id="density" type="range" min="2" max="10" step="0.01" aria-describedby="card-help"></div>
-      </div>
-    </section>
-    <section data-screen="wheel" hidden>
-      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Wheel</button></h2>
-      <div data-group="wheel"></div>
-      <p id="readout">Now 0°/s, 1 row</p>
-    </section>
-    <section data-screen="hold" hidden>
-      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Hold Times</button></h2>
-      <div data-group="hold"></div>
-      <p>How long to hold each button.</p>
-    </section>
-    <section data-screen="keys" hidden>
-      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Keys</button></h2>
-      <p class="line">Turn<b>Up, Down</b></p>
-      <p class="line">Select<b>Enter</b></p>
-      <p class="line">Menu<b>Escape</b></p>
-      <p class="line">Play<b>Space</b></p>
-      <p class="line">Skip<b>Left, Right</b></p>
-      <p>Hold a key for its second use.</p>
-    </section>
-    <section data-screen="battery" hidden>
-      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Battery</button></h2>
-      <p id="battery">This browser hides its battery level, so the player shows a full one.</p>
-      <button type="button" class="row" id="cable" role="switch" aria-checked="false">Computer Cable<b>Out</b></button>
-    </section>
-    <section data-screen="spotify" hidden>
-      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Spotify</button></h2>
-      <p id="spotify-note">Fill the player with your playlists and liked songs. Needs Spotify Premium.</p>
-      <button type="button" class="row" id="spotify">Connect<b></b></button>
-    </section>
-  </div>
-</form>
-<div class="views" role="group" aria-label="View">
-  <button type="button" data-view="top">Top</button>
-  <button type="button" data-view="side">Side</button>
-  <button type="button" data-view="front">Front</button>
-  <button type="button" data-view="angle">Angle</button>
-  <button type="button" data-view="back">Back</button>
-</div>
-<div class="spoken" role="status" id="done"></div>
-</div>
 <script type="module">
-  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, isPlain, nowPlaying, releaseAll, rotate, rowsOf, rowsPerStep, setCable, setLocked, switchVersion, tick, titleOf } from './ipod.js';
+  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setLocked, tick, titleOf, tuned } from './ipod.js';
   import { WIDTH, HEIGHT, draw } from './screen.js';
   import { createBody } from './body.js';
   import { createPress } from './press.js';
   import { createSound } from './sound.js';
-  import { CONTROLS, applyTuning, tuning } from './tuning.js';
+  import { applyTuning, tuning } from './tuning.js';
   import { DEGREES_PER_COUNT, createWheel } from './wheel.js';
-  import { CHICAGO } from './font.js';
-  import { LAYOUT } from './model.js';
+  import { CORNER, LAYOUT } from './model.js';
   import { NAME } from './brands.js';
   import { CLIENT_ID, createPlayer, loadLibrary, resume, signIn, signOut } from './spotify.js';
-  import { axes, pointOnFront, shortestTurn } from './view.js';
-  import { webfont } from './webfont.js';
+  import { BODY, axes, pointOnFront, shortestTurn } from './view.js';
 
   const LCD_MM = 38.4;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -286,35 +177,41 @@
   const image = context.createImageData(WIDTH, HEIGHT);
   const words = new Uint32Array(image.data.buffer);
 
-  const CSS_PIXELS_PER_MM = 96 / 25.4; // nominal; real screens differ, so "actual size" can be calibrated
-  const form = document.querySelector('form');
-  const density = document.querySelector('#density');
+  const { simulator } = ipod;
+  if (SIZES.includes(saved.size)) simulator.size = saved.size;
+  if (saved.density >= 2 && saved.density <= 10) simulator.density = saved.density;
+  const isFull = () => simulator.size === 'Fill Screen';
   const card = document.querySelector('#card');
-  const sizeOf = () => form.elements.size.value;
-  const fill = (input) => input.style.setProperty('--done', `${((input.value - input.min) / (input.max - input.min)) * 100}%`);
+  let fit = {}; // how the body is drawn at this size
 
   function resize() {
-    const wide = (document.querySelector('main').clientWidth - 2) / 61.8;
-    const room = { fit: Math.min(wide, (innerHeight - 72) / 125), large: wide }[sizeOf()];
-    let mm = Number(density.value);
+    const main = document.querySelector('main');
+    document.body.classList.toggle('full', isFull());
+    const wide = (main.clientWidth - 2) / BODY.width;
+    const room = { 'Fit Window': Math.min(wide, (innerHeight - 72) / 125), Large: wide }[simulator.size];
+    let mm = simulator.density;
     if (room) {
       const wanted = (Math.min(room, 17) * LCD_MM / WIDTH) * devicePixelRatio;
       // Whole screen pixels are sharpest. Below 2, halves fill the window better, and are whole in the finer drawing.
       const lcdPixel = (wanted < 2 ? Math.floor(wanted * 2) / 2 : Math.floor(wanted)) / devicePixelRatio;
       mm = (Math.max(lcdPixel, 1) * WIDTH) / LCD_MM;
     }
+    fit = { fitted: Boolean(room) };
+    if (isFull()) {
+      const { width, height } = stage.getBoundingClientRect();
+      mm = Math.min(width / BODY.width, height / BODY.height);
+      // shortcut: browsers do not tell how round the screen's corners are. On iPhones that have them, it is close to the height of the notch.
+      const notch = parseFloat(getComputedStyle(stage).scrollPaddingTop);
+      fit.outline = [(width / mm - BODY.width) / 2, (height / mm - BODY.height) / 2, notch >= 40 ? notch / mm : CORNER];
+    }
     document.body.style.setProperty('--mm', `${mm}px`);
-    // At actual size an LCD pixel is not a whole number of screen pixels, so hard edges would look uneven.
+    // Where an LCD pixel is not a whole number of screen pixels, hard edges would look uneven.
     canvas.style.imageRendering = room ? '' : 'auto';
     drawBody();
-    document.querySelector('#calibrate').hidden = card.hidden = Boolean(room);
-    document.querySelector('#size-now').textContent = { fit: 'Fit', large: 'Large', actual: 'Actual' }[sizeOf()];
-    density.previousElementSibling.value = `${(85.6 * density.value).toFixed(0)} px`;
-    fill(density);
   }
 
   // Side, angle and front are the three poses of Apple's own product picture.
-  const VIEWS = { side: { yaw: 90, pitch: 0 }, angle: { yaw: 60, pitch: 2 }, front: { yaw: 0, pitch: 0 }, top: { yaw: 0, pitch: -55 }, back: { yaw: 180, pitch: 0 } };
+  const VIEWS = { Side: { yaw: 90, pitch: 0 }, Angle: { yaw: 60, pitch: 2 }, Front: { yaw: 0, pitch: 0 }, Top: { yaw: 0, pitch: -55 }, Back: { yaw: 180, pitch: 0 } };
   const DEGREES_PER_PIXEL = 0.45;
   const SNAP_DEGREES = 4;
   const stage = document.querySelector('.stage');
@@ -335,7 +232,7 @@
     const finer = Math.max(1, Math.min(2, Math.sqrt(MOST_PIXELS / (width * height)) / devicePixelRatio));
     const [w, h] = [width, height].map((size) => Math.round(size * devicePixelRatio * finer));
     if (bodyCanvas.width !== w || bodyCanvas.height !== h) Object.assign(bodyCanvas, { width: w, height: h });
-    body?.draw(view, width / millimetre(), height / millimetre(), pose);
+    body?.draw(view, width / millimetre(), height / millimetre(), pose, fit);
   }
 
   // Until the model has loaded, if it cannot, or while the browser takes the graphics away, the flat drawing shows instead.
@@ -348,7 +245,6 @@
     bodyCanvas.addEventListener('webglcontextrestored', () => stage.classList.add('modelled'));
   }).catch((error) => console.warn('3D model not shown:', error.message));
 
-  const viewButtons = document.querySelectorAll('[data-view]');
   const same = (a, b) => Math.abs(a.pitch - b.pitch) < 0.01 && Math.abs(shortestTurn(a.yaw, b.yaw)) < 0.01;
   function turnTo(yaw, pitch) {
     view.yaw = shortestTurn(0, yaw);
@@ -356,7 +252,7 @@
     stage.classList.toggle('square', !view.yaw && !view.pitch);
     device.style.setProperty('--yaw', `${view.yaw}deg`);
     device.style.setProperty('--pitch', `${view.pitch}deg`);
-    for (const button of viewButtons) button.setAttribute('aria-pressed', same(VIEWS[button.dataset.view], view));
+    simulator.view = Object.keys(VIEWS).find((name) => same(VIEWS[name], view)) ?? null;
     drawBody();
   }
 
@@ -406,8 +302,6 @@
     frame(start);
   }
 
-  document.querySelector('.views').addEventListener('click', ({ target }) => target.dataset.view && show(target.dataset.view));
-
   const ON_IPOD = '.grab, .ipod';
   // Safari can scroll, select or magnify in spite of the styles, so touches on the player are kept from it. Hold needs its click.
   for (const name of ['touchstart', 'touchmove']) {
@@ -419,11 +313,12 @@
   const isTaken = (holder, event) => holder !== null && !event.isPrimary;
   const ENDINGS = ['pointerup', 'pointercancel', 'lostpointercapture'];
   let grip = null;
+  let tapped = -Infinity; // when the last tap on the body ended
   stage.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || isTaken(grip, event) || event.target.closest('button, .wheel')) return;
+    if (event.button !== 0 || isFull() || isTaken(grip, event) || event.target.closest('button, .wheel')) return;
     if (event.pointerType !== 'mouse' && !event.target.closest(ON_IPOD)) return;
     cancelAnimationFrame(turning);
-    grip = { id: event.pointerId, x: event.clientX, y: event.clientY, ...view };
+    grip = { id: event.pointerId, x: event.clientX, y: event.clientY, since: event.timeStamp, ...view };
     stage.setPointerCapture(event.pointerId);
   });
   stage.addEventListener('pointermove', (event) => {
@@ -432,7 +327,10 @@
   });
   for (const ending of ENDINGS) stage.addEventListener(ending, (event) => {
     if (event.pointerId !== grip?.id) return;
+    const isTap = event.timeStamp - grip.since < 300 && Math.hypot(event.clientX - grip.x, event.clientY - grip.y) < 8;
     grip = null;
+    if (isTap && event.timeStamp - tapped < 400) return show('Front');
+    tapped = isTap ? event.timeStamp : -Infinity;
     if (Math.abs(view.yaw) < SNAP_DEGREES && Math.abs(view.pitch) < SNAP_DEGREES) turnTo(0, 0); // keeps the screen sharp
   });
 
@@ -440,7 +338,7 @@
   device.addEventListener('focusin', ({ target }) => {
     if (!target.matches(':focus-visible')) return;
     const [, down, out] = axes(view);
-    if (target.id === 'hold') { if (down[2] > -0.3) show('top'); } else if (out[2] < 0.3) show('front');
+    if (target.id === 'hold') { if (down[2] > -0.3) show('Top'); } else if (out[2] < 0.3) show('Front');
   });
 
   function describe() {
@@ -454,19 +352,56 @@
       const volume = ipod.volumeBar ? `, volume ${Math.round(ipod.volume)}` : '';
       return `Now Playing, ${song.title}, ${song.artist}, ${ipod.queue.playing ? 'playing' : 'paused'}${volume}`;
     }
+    if (screen.id === 'tune') return [titleOf(screen), tuned(ipod).text, noteOf(ipod)].filter(Boolean).join(', ');
     if (isPlain(screen)) return [titleOf(screen), ...rowsOf(ipod).flatMap(({ label, value }) => [label, value])].filter(Boolean).join(', ');
     const row = rowsOf(ipod)[screen.selected];
-    return [titleOf(screen), row?.label, row?.value].filter(Boolean).join(', ');
+    return [titleOf(screen), row?.label, row?.value, noteOf(ipod)].filter(Boolean).join(', ');
+  }
+
+  // What the player's Simulator page asks of this one.
+  const HELP = document.querySelector('.caption').textContent;
+  function carryOut() {
+    const { request } = simulator;
+    simulator.request = null;
+    if (request?.view) show(request.view);
+    if (request?.spotify) spotifyPressed();
+    if (request?.copy) copyValues(current(ipod));
+    if (request?.size) {
+      simulator.size = request.size;
+      if (isFull()) {
+        show('Front');
+        document.documentElement.requestFullscreen?.().catch(() => {}); // iPhones do not offer it
+      } else if (document.fullscreenElement) document.exitFullscreen();
+      resize();
+    }
+    if (simulator.density !== saved.density) {
+      save({ density: simulator.density });
+      if (simulator.size === 'Actual Size') resize();
+    }
+    const kept = { version: ipod.version, size: simulator.size, tuning: { ...tuning } };
+    if (Object.keys(kept).some((name) => JSON.stringify(kept[name]) !== JSON.stringify(saved[name]))) save(kept);
+    card.hidden = current(ipod).control?.key !== 'density';
+    const help = cableMessage(ipod) ? 'Press Menu to take the cable out.' : HELP;
+    const caption = document.querySelector('.caption');
+    if (caption.textContent !== help) caption.textContent = help;
+  }
+  async function copyValues(screen) {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(tuning, null, 2));
+      screen.said = { copy: 'Copied' };
+    } catch {
+      screen.said = { copy: 'Blocked' };
+    }
   }
 
   let shown = '';
   function render() {
+    carryOut();
     const shades = draw(ipod);
     const picture = `${ipod.settings.contrast} ${shades.join('')}`;
     if (picture !== shown) paintScreen(shades);
     shown = picture;
     windowGlass.classList.toggle('lit', ipod.lit);
-    form.classList.toggle('lit', ipod.lit); // the page's screen shares the player's light
     if (goal.light !== Number(ipod.lit) || goal.awake !== Number(ipod.on)) move({ light: Number(ipod.lit), awake: Number(ipod.on) });
     const spoken = describe();
     if (status.textContent !== spoken) status.textContent = spoken;
@@ -496,23 +431,21 @@
     credit.lastChild.textContent = text;
     credit.href = song?.link ?? 'https://open.spotify.com';
   }
+  let spotifyPressed;
   async function connectSpotify() {
-    const [note, button, state] = ['#spotify-note', '#spotify', '#spotify-now'].map((id) => document.querySelector(id));
-    const tell = (text) => { note.textContent = document.querySelector('#done').textContent = text; };
-    let connected = false;
-    button.addEventListener('click', () => {
-      if (!connected) return signIn().catch(() => tell('This browser cannot connect.'));
+    const state = simulator.spotify = { connected: false, note: 'Fill the player with your playlists and liked songs. Needs Spotify Premium.' };
+    const tell = (text) => { state.note = text; };
+    spotifyPressed = () => {
+      if (!state.connected) return signIn().catch(() => tell('This browser cannot connect.'));
       signOut();
       location.reload();
-    });
+    };
     if (location.hostname === 'localhost') { // Spotify accepts only the number
-      button.disabled = true;
+      spotifyPressed = () => {};
       return tell('Open this page at 127.0.0.1 to use Spotify.');
     }
     try {
-      if (!(connected = await resume())) return;
-      button.firstChild.data = 'Disconnect';
-      state.textContent = '...';
+      if (!(state.connected = await resume())) return;
       tell('Getting your songs...');
       const onChange = (playing) => { if (ipod.queue) ipod.queue.playing = playing; };
       const [library, player] = await Promise.all([loadLibrary(tell), createPlayer({ name: NAME, onChange, onProblem: tell })]);
@@ -520,10 +453,8 @@
       spotify = player;
       document.querySelector('.caption').hidden = true;
       document.querySelector('#credit').hidden = false;
-      state.textContent = 'On';
       tell(`Liked songs: ${library.songs.length}. Playlists: ${library.playlists.length}.`);
     } catch (error) {
-      state.textContent = 'Off';
       tell(error.message);
     }
   }
@@ -580,7 +511,6 @@
     if (event.pointerId !== finger) return;
     const { change, counts, speed } = wheel.move(...fromCenter(event), event.timeStamp);
     turnWheel(change);
-    readout.textContent = `Now ${Math.round(speed)}°/s, ${rowsPerStep(speed)} row${rowsPerStep(speed) === 1 ? '' : 's'}`;
     if (counts) act(() => rotate(ipod, counts, speed));
   });
   for (const ending of ENDINGS) wheelElement.addEventListener(ending, (event) => { if (event.pointerId === finger) finger = null; });
@@ -599,8 +529,8 @@
   const BUTTON_KEYS = { Enter: 'select', Escape: 'menu', ' ': 'play', ArrowLeft: 'previous', ArrowRight: 'next' };
   const keysDown = new Map();
   addEventListener('keydown', (event) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || form.contains(event.target)) return;
-    if (event.target.closest('#hold, .views, a') && (event.key === 'Enter' || event.key === ' ')) return;
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target.closest('#hold, a') && (event.key === 'Enter' || event.key === ' ')) return;
     const focused = event.target.dataset?.button;
     const button = focused && (event.key === 'Enter' || event.key === ' ') ? focused : BUTTON_KEYS[event.key];
     if (!button && !TURN_KEYS[event.key]) return;
@@ -631,99 +561,10 @@
   stage.addEventListener('contextmenu', (event) => event.preventDefault());
   addEventListener('blur', letGo);
 
-  const readout = document.querySelector('#readout');
-  // The page's menu works like the player's: one dark row, which follows the pointer or the keys, and Escape goes back.
-  document.fonts.add(new FontFace('LCD', webfont(CHICAGO)));
-  const screens = [...form.querySelectorAll('[data-screen]')];
-  const point = (row) => {
-    form.querySelector('.at')?.classList.remove('at');
-    row?.classList.add('at');
-  };
-  const say = (button, text) => { button.querySelector('b').textContent = document.querySelector('#done').textContent = text; };
-  function open(name) {
-    const from = screens.find((screen) => !screen.hidden);
-    screens.forEach((screen) => { screen.hidden = screen.dataset.screen !== name; });
-    const to = screens.find((screen) => !screen.hidden);
-    const target = name === 'home' ? to.querySelector(`[data-open=${from.dataset.screen}]`) : to.querySelector('[data-open]');
-    target.focus();
-    point(name === 'home' ? target : to.querySelector('.row:has(:checked)') ?? to.querySelector('.row'));
-    document.querySelectorAll('#defaults b, #copy b').forEach((note) => { note.textContent = ''; });
-  }
-  form.addEventListener('click', ({ target }) => { const button = target.closest('[data-open]'); if (button) open(button.dataset.open); });
-  for (const event of ['pointerover', 'focusin']) form.addEventListener(event, ({ target }) => { const row = target.closest('.row'); if (row) point(row); });
-  form.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && screens[0].hidden) return open('home');
-    const step = TURN_KEYS[event.key];
-    if (!step || event.target.type !== 'button') return;
-    event.preventDefault();
-    const stops = [...screens.find((screen) => !screen.hidden).querySelectorAll('button, input')];
-    const next = stops[stops.indexOf(event.target) + step];
-    (next?.type === 'radio' ? form.querySelector('section:not([hidden]) :checked') : next)?.focus();
-  });
-  point(form.querySelector('.row'));
-  const sliders = CONTROLS.map(({ key, group, label, min, max, step, show }) => {
-    const row = document.createElement('div');
-    row.className = 'slider';
-    row.innerHTML = `<label for="${key}">${label}</label><output for="${key}"></output><input id="${key}" type="range" min="${min}" max="${max}" step="${step}">`;
-    const [, output, input] = row.children;
-    const refresh = () => {
-      input.value = tuning[key];
-      output.value = show(tuning[key]);
-      input.setAttribute('aria-valuetext', show(tuning[key]));
-      fill(input);
-    };
-    input.addEventListener('input', () => {
-      tuning[key] = input.valueAsNumber;
-      refresh();
-      save({ tuning });
-    });
-    refresh();
-    form.querySelector(`[data-group=${group}]`).append(row);
-    return refresh;
-  });
-  const versions = document.querySelector('#versions');
-  versions.innerHTML = Object.keys(RELEASES).map((name) => `<label class="row">${name}<input type="radio" name="version" value="${name}"></label>`).join('');
-  form.elements.version.value = document.querySelector('#version').textContent = ipod.version;
-  versions.addEventListener('change', ({ target }) => {
-    act(() => switchVersion(ipod, target.value));
-    document.querySelector('#version').textContent = ipod.version;
-    save({ version: ipod.version });
-  });
-  document.querySelector('#cable').addEventListener('click', ({ currentTarget }) => {
-    const plugged = ipod.cable === null;
-    act(() => setCable(ipod, plugged));
-    currentTarget.setAttribute('aria-checked', plugged);
-    currentTarget.querySelector('b').textContent = plugged ? 'In' : 'Out';
-  });
-  document.querySelector('#defaults').addEventListener('click', ({ currentTarget }) => {
-    applyTuning();
-    sliders.forEach((refresh) => refresh());
-    save({ tuning });
-    say(currentTarget, 'Done');
-  });
-  document.querySelector('#copy').addEventListener('click', async ({ currentTarget }) => {
-    try {
-      await navigator.clipboard.writeText(JSON.stringify(tuning, null, 2));
-      say(currentTarget, 'Copied');
-    } catch {
-      say(currentTarget, 'Blocked');
-    }
-  });
-
-  form.addEventListener('submit', (event) => event.preventDefault());
-  form.elements.size.value = ['fit', 'large', 'actual'].includes(saved.size) ? saved.size : 'fit';
-  density.value = Number.isFinite(saved.density) ? saved.density : CSS_PIXELS_PER_MM;
-  form.elements.size.forEach((choice) => choice.addEventListener('change', () => { save({ size: sizeOf() }); resize(); }));
-  density.addEventListener('input', () => { save({ density: density.valueAsNumber }); resize(); });
-
   // Safari and Firefox do not offer this.
   navigator.getBattery?.().then((battery) => {
     const update = () => act(() => {
       ipod.battery = { level: battery.level, charging: battery.charging };
-      const level = `${Math.round(battery.level * 100)}%`;
-      document.querySelector('#level').textContent = level;
-      document.querySelector('#battery').textContent = `${level}${battery.charging ? ', plugged in' : ''}. The player shows this computer's battery.`;
-      document.querySelectorAll('.cell path').forEach((bar, i) => { if (i) bar.style.display = i <= Math.ceil(battery.level * 4) ? '' : 'none'; });
     });
     battery.addEventListener('levelchange', update);
     battery.addEventListener('chargingchange', update);
@@ -737,7 +578,7 @@
     last = now;
   }, 30);
 
-  if (CLIENT_ID) connectSpotify(); else document.querySelector('[data-open=spotify]').hidden = true;
+  if (CLIENT_ID) connectSpotify();
   addEventListener('resize', resize);
   resize();
   turnTo(0, 0);

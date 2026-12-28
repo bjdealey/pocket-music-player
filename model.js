@@ -5,6 +5,7 @@ import { BODY } from './view.js';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
+export const CORNER = 6;
 export const LAYOUT = {
   window: { width: 41.6, height: 34.3, y: -28.75, corner: 1.5 },
   wheel: { y: 18.8, ring: 25.8, inner: 20.15, select: 7.05 },
@@ -63,7 +64,7 @@ const turned = (profile) => spin(profile, { y: LAYOUT.wheel.y });
 export function buildParts() {
   const { wheel, window: glass } = LAYOUT;
   const { ring, dish, dome: top } = HEIGHTS;
-  const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: 6 };
+  const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };
   const inner = { halfWidth: 29.4, halfHeight: 49.5, corner: 4.5 };
   const hole = { halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner };
   const rim = { ...hole, halfWidth: hole.halfWidth + 1, halfHeight: hole.halfHeight + 1 };

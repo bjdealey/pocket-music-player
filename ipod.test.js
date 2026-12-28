@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { tuning } from './tuning.js';
 import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js';
 import { HEIGHT, WIDTH, draw } from './screen.js';
 import { LIGHT, measure } from './font.js';
@@ -509,12 +510,13 @@ test('since 1.2 the cable blocks the controls until it is out; before, it only c
   setCable(ipod, true);
   assert.equal(cableMessage(ipod).text, 'Do not disconnect');
   assert.equal(isAudible(ipod), false);
-  hold(ipod, 0.1, 'menu');
+  hold(ipod, 0.1, 'select');
   assert.equal(current(ipod).id, 'nowPlaying');
   tick(ipod, 300);
   assert.equal(cableMessage(ipod).text, 'OK to disconnect');
   assert.equal(draw(ipod).length, WIDTH * HEIGHT);
-  setCable(ipod, false);
+  hold(ipod, 0.1, 'menu'); // takes the cable out
+  assert.equal(ipod.cable, null);
   assert.ok(ipod.booting > 0);
   tick(ipod, 2);
   assert.equal(current(ipod).id, 'main');
@@ -615,4 +617,54 @@ test('another library replaces the songs, and a playlist that is still to be fet
   press(ipod, 'menu');
   choose(ipod, 'Songs');
   assert.deepEqual(labels(ipod), ['New']);
+});
+
+test('Simulator is the last row of Settings in every version, and asks the page for what only it can do', () => {
+  for (const version of Object.keys(RELEASES)) {
+    const ipod = createIpod(version);
+    choose(ipod, 'Settings');
+    assert.equal(labels(ipod).at(-1), 'Simulator');
+  }
+  const ipod = createIpod();
+  const ask = (...path) => {
+    path.forEach((label) => choose(ipod, label));
+    const { request } = ipod.simulator;
+    ipod.simulator.request = null;
+    return request;
+  };
+  choose(ipod, 'Settings');
+  assert.deepEqual(ask('Simulator', 'Size', 'Fill Screen'), { size: 'Fill Screen' });
+  assert.deepEqual(ask('View', 'Back'), { view: 'Back' });
+  assert.deepEqual(ask('Copy Values'), { copy: true });
+  assert.ok(!labels(ipod).includes('Spotify'));
+  ipod.simulator.spotify = { connected: false, note: 'A note that is long enough to need two lines.' };
+  assert.deepEqual(ask('Spotify', 'Connect'), { spotify: true });
+  assert.equal(draw(ipod).length, WIDTH * HEIGHT);
+  press(ipod, 'menu');
+  ipod.simulator.size = 'Fill Screen'; // the page has done it, and the view is now locked
+  assert.ok(!labels(ipod).includes('View'));
+});
+
+test('the wheel changes a value on the Simulator page within its range, and Reset Values restores it', () => {
+  const ipod = createIpod();
+  ['Settings', 'Simulator', 'Wheel', 'Turn per Row'].forEach((label) => choose(ipod, label));
+  const usual = tuning.countsPerRow;
+  turn(ipod, 2);
+  assert.equal(tuning.countsPerRow, usual + 2);
+  turn(ipod, -100);
+  assert.equal(tuning.countsPerRow, 1);
+  assert.equal(draw(ipod).length, WIDTH * HEIGHT);
+  press(ipod, 'select');
+  press(ipod, 'menu');
+  choose(ipod, 'Reset Values');
+  assert.equal(tuning.countsPerRow, usual);
+});
+
+test('picking a software version on the Simulator page restarts the iPod with it and keeps the page\'s own settings', () => {
+  const ipod = createIpod();
+  ipod.simulator.size = 'Large';
+  ['Settings', 'Simulator', 'Software', '1.5'].forEach((label) => choose(ipod, label));
+  assert.ok(ipod.booting > 0);
+  assert.equal(ipod.version, '1.5');
+  assert.equal(ipod.simulator.size, 'Large');
 });
