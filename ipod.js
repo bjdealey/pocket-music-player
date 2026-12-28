@@ -1,8 +1,8 @@
 // Menu model for the first-generation iPod. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=c10a734cfa';
-import { NAME, SERIAL } from './brands.js?v=c10a734cfa';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js?v=c10a734cfa';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=c10a734cfa';
+import { createGame, movePaddle, serve, step } from './brick.js?v=501b1e5999';
+import { NAME, SERIAL } from './brands.js?v=501b1e5999';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js?v=501b1e5999';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=501b1e5999';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -232,7 +232,7 @@ export function createIpod(version = '1.0', random = Math.random) {
     carry: 0, // wheel counts not yet worth a full row
     buffer: [], // songs already read from the disk
     // spotify is { connected, note } once the page offers it; view is null when turned by hand.
-    simulator: { size: SIZES[0], view: VIEWS[0], density: 96 / 25.4, speed: 0, tilt: null, spotify: null, request: null },
+    simulator: { size: SIZES[0], view: VIEWS[0], density: 96 / 25.4, speed: 0, tilt: null, spotify: null, underlined: false, request: null },
     idle: 0, sleepLeft: 0, clicks: 0, random, now: () => new Date(),
   };
 }

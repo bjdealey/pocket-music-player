@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAYOUT, buildParts } from './model.js?v=c10a734cfa';
-import { HOLD_TRAVEL_MM, PLUG_MM, SOCKET } from './ports.js?v=c10a734cfa';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=c10a734cfa';
+import { LAYOUT, buildParts } from './model.js?v=501b1e5999';
+import { HOLD_TRAVEL_MM, PLUG_MM, SOCKET } from './ports.js?v=501b1e5999';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=501b1e5999';
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 

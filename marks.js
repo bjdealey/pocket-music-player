@@ -1,7 +1,7 @@
 // Everything printed or etched on the body, drawn from photos of real units. One picture holds all of it; only its
 // opacity is used. Places are in millimetres from the body's center. See section 1 of docs/ipod-1g-spec.md.
-import { etching, fireWireSymbol } from './brands.js?v=c10a734cfa';
-import { LAYOUT } from './model.js?v=c10a734cfa';
+import { etching, fireWireSymbol } from './brands.js?v=501b1e5999';
+import { LAYOUT } from './model.js?v=501b1e5999';
 
 export const MARKS_SIZE = [4096, 2048];
 export const MARKS_SCALE = 32; // pixels per millimetre

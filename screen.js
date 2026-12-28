@@ -1,9 +1,9 @@
 // Draws the iPod's state into a 160 x 128 buffer of LCD shades: 0 clear, 2 gray, 3 dark.
-import { START_LOGO } from './brands.js?v=c10a734cfa';
-import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=c10a734cfa';
-import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=c10a734cfa';
-import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=c10a734cfa';
-import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=c10a734cfa';
+import { START_LOGO } from './brands.js?v=501b1e5999';
+import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=501b1e5999';
+import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=501b1e5999';
+import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=501b1e5999';
+import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=501b1e5999';
 
 export const WIDTH = 160;
 export const HEIGHT = 128;
@@ -215,6 +215,7 @@ export function draw(ipod) {
   function scrolling(string, y) {
     const width = measure(string);
     const most = WIDTH - 2 * MARGIN;
+    if (ipod.simulator.underlined) fill(width <= most ? Math.floor((WIDTH - width) / 2) : MARGIN, y + 10, Math.min(width, most), 1);
     if (width <= most) return centered(string, y);
     const round = width + SCROLL_GAP;
     const moved = Math.floor(Math.max((ipod.queue.shownFor % (SCROLL_WAIT + round / SCROLL_SPEED)) - SCROLL_WAIT, 0) * SCROLL_SPEED);

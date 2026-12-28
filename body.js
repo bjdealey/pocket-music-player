@@ -1,10 +1,10 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { BODY, EYE, axes } from './view.js?v=c10a734cfa';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=c10a734cfa';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=c10a734cfa';
-import { ASIDE, HOLD_TRAVEL_MM, KNOB, LINE, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js?v=c10a734cfa';
-import { paintRoom } from './room.js?v=c10a734cfa';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=c10a734cfa';
+import { BODY, EYE, axes } from './view.js?v=501b1e5999';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=501b1e5999';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=501b1e5999';
+import { ASIDE, HOLD_TRAVEL_MM, KNOB, LINE, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js?v=501b1e5999';
+import { paintRoom } from './room.js?v=501b1e5999';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=501b1e5999';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;

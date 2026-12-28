@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=c10a734cfa">
-<link rel="apple-touch-icon" href="icon.png?v=c10a734cfa">
+<link rel="icon" href="icon.png?v=501b1e5999">
+<link rel="apple-touch-icon" href="icon.png?v=501b1e5999">
 <title>Music player</title>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
@@ -31,13 +31,14 @@
   .front { transform: translateZ(calc(9.95 * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=c10a734cfa) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=501b1e5999) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
   #lcd { position: absolute; top: calc(6.89 * var(--mm)); left: calc(11.7 * var(--mm)); width: calc(38.4 * var(--mm)); image-rendering: pixelated; }
   #lcd.lit { background: #c9d4ea; }
   .modelled #lcd { display: none; }
+  #song { position: absolute; top: calc(15.8 * var(--mm)); left: calc(12.9 * var(--mm)); width: calc(36 * var(--mm)); height: calc(12 * var(--mm)); outline-offset: 2px; }
 
   .ring, .ring button, .wheel { position: absolute; border-radius: 50%; }
   .ring { top: calc(44 * var(--mm)); left: calc(5.1 * var(--mm)); width: calc(51.6 * var(--mm)); height: calc(51.6 * var(--mm)); touch-action: none;
@@ -62,7 +63,6 @@
   #hold:focus-visible { outline: 3px solid #1c62c4; outline-offset: -3px; border-radius: 6px; }
 
   .caption { margin: 0; max-width: 34em; text-align: center; text-wrap: balance; color: var(--print); }
-  .caption a { display: grid; justify-items: center; gap: 14px; color: inherit; } /* Spotify wants half its symbol's height clear around the logo */
   #card { width: calc(85.6 * var(--mm)); height: 20px; border-radius: 3px; background: var(--print); }
 
   /* The front fills the whole screen, and goes on past its edges. The background is its color, for the browser's own bars. */
@@ -85,6 +85,7 @@
   </div>
   <div class="front">
   <canvas id="lcd" width="160" height="128" aria-hidden="true"></canvas>
+  <a id="song" target="_blank" rel="noopener" draggable="false" aria-label="Open this song in Spotify" hidden></a>
   <div class="ring">
     <button data-button="menu" aria-label="Menu"></button>
     <button data-button="next" aria-label="Next"></button>
@@ -97,23 +98,22 @@
 </div>
 </div>
 <p class="caption">Drag the wheel to scroll. Drag the body to turn it, and tap it twice to face the front.</p>
-<p class="caption" id="credit" hidden><a target="_blank" rel="noopener"><picture><source srcset="spotify-white.svg" media="(prefers-color-scheme: dark)"><img src="spotify-black.svg" alt="Spotify" width="102" height="28"></picture><span></span></a></p>
 <div id="card" hidden></div>
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setLocked, tick, titleOf, tuned } from './ipod.js?v=c10a734cfa';
-  import { WIDTH, HEIGHT, draw } from './screen.js?v=c10a734cfa';
-  import { createBody } from './body.js?v=c10a734cfa';
-  import { createPress } from './press.js?v=c10a734cfa';
-  import { createSound } from './sound.js?v=c10a734cfa';
-  import { applyTuning, tuning } from './tuning.js?v=c10a734cfa';
-  import { createTilt } from './tilt.js?v=c10a734cfa';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=c10a734cfa';
-  import { LAYOUT } from './model.js?v=c10a734cfa';
-  import { NAME } from './brands.js?v=c10a734cfa';
-  import { CLIENT_ID, createPlayer, loadLibrary, resume, signIn, signOut } from './spotify.js?v=c10a734cfa';
-  import { BODY, axes, pointOnFront, shortestTurn } from './view.js?v=c10a734cfa';
+  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setLocked, tick, titleOf, tuned } from './ipod.js?v=501b1e5999';
+  import { WIDTH, HEIGHT, draw } from './screen.js?v=501b1e5999';
+  import { createBody } from './body.js?v=501b1e5999';
+  import { createPress } from './press.js?v=501b1e5999';
+  import { createSound } from './sound.js?v=501b1e5999';
+  import { applyTuning, tuning } from './tuning.js?v=501b1e5999';
+  import { createTilt } from './tilt.js?v=501b1e5999';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=501b1e5999';
+  import { LAYOUT } from './model.js?v=501b1e5999';
+  import { NAME } from './brands.js?v=501b1e5999';
+  import { CLIENT_ID, createPlayer, loadLibrary, resume, signIn, signOut } from './spotify.js?v=501b1e5999';
+  import { BODY, axes, pointOnFront, shortestTurn } from './view.js?v=501b1e5999';
 
   const LCD_MM = 38.4;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -299,10 +299,10 @@
   }
 
   const ON_IPOD = '.grab, .ipod';
-  // Safari can scroll, select or magnify in spite of the styles, so touches on the player are kept from it. Hold needs its click.
+  // Safari can scroll, select or magnify in spite of the styles, so touches on the player are kept from it. Hold and the song need their click.
   for (const name of ['touchstart', 'touchmove']) {
     stage.addEventListener(name, (event) => {
-      if (event.cancelable && event.target.closest(ON_IPOD) && !event.target.closest('#hold')) event.preventDefault();
+      if (event.cancelable && event.target.closest(ON_IPOD) && !event.target.closest('#hold, #song')) event.preventDefault();
     }, { passive: false });
   }
   // Browsers sometimes never say that a finger has left. A new first finger means that all earlier ones have.
@@ -315,7 +315,7 @@
     if (event.pointerType !== 'mouse' && !event.target.closest(ON_IPOD)) return;
     cancelAnimationFrame(turning);
     grip = { id: event.pointerId, x: event.clientX, y: event.clientY, since: event.timeStamp, ...view };
-    stage.setPointerCapture(event.pointerId);
+    if (!event.target.closest('#song')) stage.setPointerCapture(event.pointerId); // it would take the link's click
   });
   stage.addEventListener('pointermove', (event) => {
     if (event.pointerId !== grip?.id) return;
@@ -404,7 +404,7 @@
     const song = ipod.queue && nowPlaying(ipod);
     const playing = { song, seconds: ipod.queue?.seconds, audible: isAudible(ipod), volume: ipod.volume, clicks: ipod.clicks };
     const loading = [sound.update(playing), spotify?.update(playing)].some(Boolean) && ipod.queue;
-    if (spotify) creditSpotify(song);
+    if (spotify) linkSong(song);
     if (loading) ipod.queue.wait = Math.max(ipod.queue.wait, 0.1);
   }
 
@@ -419,14 +419,22 @@
   for (const event of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(event, () => { sound.unlock(); spotify?.unlock(); }, { capture: true });
 
   let spotify = null;
-  const credit = document.querySelector('#credit a');
-  // Spotify asks that its songs link back to it.
-  function creditSpotify(song) {
-    const text = song ? `Listen on Spotify: ${song.title}, ${song.artist}` : 'Music from Spotify';
-    if (credit.lastChild.textContent === text) return;
-    credit.lastChild.textContent = text;
-    credit.href = song?.link ?? 'https://open.spotify.com';
+  // The song on the screen is a link to Spotify, underlined under a mouse. Nothing else says so.
+  const songLink = document.querySelector('#song');
+  const canHover = matchMedia('(hover: hover)');
+  function linkSong(song) {
+    const isShown = current(ipod).id === 'nowPlaying' && ipod.on && !ipod.booting && !cableMessage(ipod);
+    const address = (isShown && song?.link) || '';
+    songLink.hidden = !address;
+    if (address && songLink.href !== address) songLink.href = address;
+    simulator.underlined = Boolean(address) && songLink.matches(canHover.matches ? ':hover, :focus-visible' : ':focus-visible');
   }
+  let pressedAt = [0, 0];
+  songLink.addEventListener('pointerdown', (event) => { pressedAt = [event.clientX, event.clientY]; });
+  songLink.addEventListener('mousedown', (event) => event.preventDefault()); // a click must not leave the keys on the link
+  songLink.addEventListener('click', (event) => {
+    if (event.detail && Math.hypot(event.clientX - pressedAt[0], event.clientY - pressedAt[1]) > 8) event.preventDefault(); // it turned the player
+  });
   let spotifyPressed;
   async function connectSpotify() {
     const state = simulator.spotify = { connected: false, note: 'Fill the player with your playlists and liked songs. Needs Spotify Premium.' };
@@ -447,8 +455,6 @@
       const [library, player] = await Promise.all([loadLibrary(tell), createPlayer({ name: NAME, onChange, onProblem: tell })]);
       act(() => changeLibrary(ipod, library));
       spotify = player;
-      document.querySelector('.caption').hidden = true;
-      document.querySelector('#credit').hidden = false;
       tell(`Liked songs: ${library.songs.length}. Playlists: ${library.playlists.length}.`);
     } catch (error) {
       tell(error.message);
@@ -526,7 +532,7 @@
   const keysDown = new Map();
   addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.target.closest('#hold, a') && (event.key === 'Enter' || event.key === ' ')) return;
+    if (event.target.closest('#hold') && event.key === ' ' || event.target.closest('#hold, #song') && event.key === 'Enter') return;
     const focused = event.target.dataset?.button;
     const button = focused && (event.key === 'Enter' || event.key === ' ') ? focused : BUTTON_KEYS[event.key];
     if (!button && !TURN_KEYS[event.key]) return;
