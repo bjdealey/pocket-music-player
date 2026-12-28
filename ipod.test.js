@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RELEASES, buttonDown, buttonUp, cableMessage, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js';
+import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js';
 import { HEIGHT, WIDTH, draw } from './screen.js';
 import { LIGHT, measure } from './font.js';
 
@@ -591,4 +591,28 @@ test('1.1: the main menu shows its first row again when the last song ends', () 
     assert.equal(current(ipod).id, 'main');
     assert.equal(current(ipod).top, 0);
   }
+});
+
+// Last, because it replaces the songs for the whole file.
+test('another library replaces the songs, and a playlist that is still to be fetched plays once it is here', async () => {
+  const song = { title: 'New', artist: 'Someone', album: 'Album', seconds: 100 };
+  const late = [];
+  late.load = async () => { late.push(song); };
+  const ipod = playing('1.0');
+  changeLibrary(ipod, { albumOrder: [song], songs: [song], artists: [['Someone', [song]]], playlists: [['Late', late], ['Empty', []]], available: '1 GB' });
+  assert.equal(ipod.queue, null);
+  assert.equal(current(ipod).id, 'main');
+  choose(ipod, 'Playlists');
+  assert.deepEqual(labels(ipod), ['Late', 'Empty']);
+  turn(ipod, 1);
+  press(ipod, 'play');
+  assert.equal(ipod.queue, null);
+  turn(ipod, -1);
+  press(ipod, 'play');
+  await new Promise((done) => setImmediate(done));
+  assert.equal(nowPlaying(ipod), song);
+  press(ipod, 'menu');
+  press(ipod, 'menu');
+  choose(ipod, 'Songs');
+  assert.deepEqual(labels(ipod), ['New']);
 });

@@ -1,4 +1,4 @@
-"""Serves this folder at http://localhost:8012, to this computer only."""
+"""Serves this folder at http://127.0.0.1:8012, to this computer only."""
 import functools
 import http.server
 import pathlib

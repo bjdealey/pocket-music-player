@@ -86,13 +86,14 @@
   @media (prefers-reduced-motion: reduce) { #hold .knob { transition: none; } }
 
   .caption { margin: 0; max-width: 34em; text-align: center; text-wrap: balance; color: var(--print); }
+  .caption a { display: grid; justify-items: center; gap: 14px; color: inherit; } /* Spotify wants half its symbol's height clear around the logo */
   #card { width: calc(85.6 * var(--mm)); height: 20px; border-radius: 3px; background: var(--print); }
 
   /* The page's own controls are a second player front: a screen in the same letters, and five buttons for the five views. */
   .panel { display: grid; justify-items: center; gap: 28px; min-width: 0; }
   .screen { --ink: #1f1e21; --ground: #a3a68c; --bar: #6a6b58; box-sizing: border-box; width: 100%; max-width: 344px; padding: 12px; border-radius: 12px; background: linear-gradient(#45453f, #66665e 50%, #4d4d48); box-shadow: inset 0 0 6px #000a, 0 0 0 1px #0003, 0 2px 0 light-dark(#fff9, #fff1); }
   .screen.lit { --ground: #cfd9ec; --bar: #77809a; background: linear-gradient(#2e2f2f, #4a4b4b 50%, #333434); }
-  .glass { position: relative; height: 396px; overflow: hidden; background: var(--ground); color: var(--ink); font: 24px/44px "LCD", Geneva, Verdana, sans-serif; font-synthesis: none; box-shadow: 0 0 0 2px #85857c; transition: background-color .2s; }
+  .glass { position: relative; height: 440px; overflow: hidden; background: var(--ground); color: var(--ink); font: 24px/44px "LCD", Geneva, Verdana, sans-serif; font-synthesis: none; box-shadow: 0 0 0 2px #85857c; transition: background-color .2s; }
   .screen.lit .glass { box-shadow: 0 0 0 2px #9b9c98, 0 0 14px 2px #cfdcff66; }
   .glass section { height: 100%; }
   .glass h2 { display: flex; justify-content: center; height: 42px; margin: 0; border-bottom: 2px solid; font: inherit; line-height: 42px; }
@@ -132,7 +133,7 @@
   .views button:active { background: var(--sunk); }
   .views button[aria-pressed=true] { background: light-dark(#1f1e21, #cfd9ec); color: light-dark(#f8f8f8, #1f1e21); box-shadow: none; } /* dark on light turns over, as in the menu */
   .views button:focus-visible { outline: none; background: #1c62c4; color: #fff; }
-  @media (min-width: 860px) { body { grid-template-columns: minmax(0, 1fr) 344px; padding-right: 40px; } .panel { position: sticky; top: max(16px, 50vh - 320px); align-self: start; } }
+  @media (min-width: 860px) { body { grid-template-columns: minmax(0, 1fr) 344px; padding-right: 40px; } .panel { position: sticky; top: max(16px, 50vh - 342px); align-self: start; } }
   .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>
 </head>
@@ -161,6 +162,7 @@
 </div>
 </div>
 <p class="caption">Drag the wheel to scroll. Drag the body to turn it over.</p>
+<p class="caption" id="credit" hidden><a target="_blank" rel="noopener"><picture><source srcset="spotify-white.svg" media="(prefers-color-scheme: dark)"><img src="spotify-black.svg" alt="Spotify" width="102" height="28"></picture><span></span></a></p>
 <div id="card" hidden></div>
 <div class="spoken" role="status"></div>
 </main>
@@ -176,6 +178,7 @@
       <button type="button" class="row opens" data-open="hold">Hold Times</button>
       <button type="button" class="row opens" data-open="keys">Keys</button>
       <button type="button" class="row opens" data-open="battery">Battery<b id="level">Full</b></button>
+      <button type="button" class="row opens" data-open="spotify">Spotify<b id="spotify-now">Off</b></button>
       <button type="button" class="row" id="defaults">Reset Settings<b></b></button>
       <button type="button" class="row" id="copy">Copy Values<b></b></button>
     </section>
@@ -219,6 +222,11 @@
       <p id="battery">This browser hides its battery level, so the player shows a full one.</p>
       <button type="button" class="row" id="cable" role="switch" aria-checked="false">Computer Cable<b>Out</b></button>
     </section>
+    <section data-screen="spotify" hidden>
+      <h2><button type="button" data-open="home"><span class="spoken">Back from </span>Spotify</button></h2>
+      <p id="spotify-note">Fill the player with your playlists and liked songs. Needs Spotify Premium.</p>
+      <button type="button" class="row" id="spotify">Connect<b></b></button>
+    </section>
   </div>
 </form>
 <div class="views" role="group" aria-label="View">
@@ -231,7 +239,7 @@
 <div class="spoken" role="status" id="done"></div>
 </div>
 <script type="module">
-  import { RELEASES, buttonDown, buttonUp, cableMessage, createIpod, current, isAudible, isPlain, nowPlaying, releaseAll, rotate, rowsOf, rowsPerStep, setCable, setLocked, switchVersion, tick, titleOf } from './ipod.js';
+  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, isPlain, nowPlaying, releaseAll, rotate, rowsOf, rowsPerStep, setCable, setLocked, switchVersion, tick, titleOf } from './ipod.js';
   import { WIDTH, HEIGHT, draw } from './screen.js';
   import { createBody } from './body.js';
   import { createPress } from './press.js';
@@ -240,6 +248,8 @@
   import { DEGREES_PER_COUNT, createWheel } from './wheel.js';
   import { CHICAGO } from './font.js';
   import { LAYOUT } from './model.js';
+  import { NAME } from './brands.js';
+  import { CLIENT_ID, createPlayer, loadLibrary, resume, signIn, signOut } from './spotify.js';
   import { axes, pointOnFront, shortestTurn } from './view.js';
   import { webfont } from './webfont.js';
 
@@ -440,7 +450,10 @@
     if (goal.light !== Number(ipod.lit) || goal.awake !== Number(ipod.on)) move({ light: Number(ipod.lit), awake: Number(ipod.on) });
     const spoken = describe();
     if (status.textContent !== spoken) status.textContent = spoken;
-    const loading = sound.update({ song: ipod.queue && nowPlaying(ipod), seconds: ipod.queue?.seconds, audible: isAudible(ipod), volume: ipod.volume, clicks: ipod.clicks });
+    const song = ipod.queue && nowPlaying(ipod);
+    const playing = { song, seconds: ipod.queue?.seconds, audible: isAudible(ipod), volume: ipod.volume, clicks: ipod.clicks };
+    const loading = [sound.update(playing), spotify?.update(playing)].some(Boolean) && ipod.queue;
+    if (spotify) creditSpotify(song);
     if (loading) ipod.queue.wait = Math.max(ipod.queue.wait, 0.1);
   }
 
@@ -452,7 +465,48 @@
     move({});
   }
 
-  for (const event of ['pointerdown', 'pointerup', 'keydown']) addEventListener(event, sound.unlock, { capture: true });
+  for (const event of ['pointerdown', 'pointerup', 'keydown']) addEventListener(event, () => { sound.unlock(); spotify?.unlock(); }, { capture: true });
+
+  let spotify = null;
+  const credit = document.querySelector('#credit a');
+  // Spotify asks that its songs link back to it.
+  function creditSpotify(song) {
+    const text = song ? `Listen on Spotify: ${song.title}, ${song.artist}` : 'Music from Spotify';
+    if (credit.lastChild.textContent === text) return;
+    credit.lastChild.textContent = text;
+    credit.href = song?.link ?? 'https://open.spotify.com';
+  }
+  async function connectSpotify() {
+    const [note, button, state] = ['#spotify-note', '#spotify', '#spotify-now'].map((id) => document.querySelector(id));
+    const tell = (text) => { note.textContent = document.querySelector('#done').textContent = text; };
+    let connected = false;
+    button.addEventListener('click', () => {
+      if (!connected) return signIn().catch(() => tell('This browser cannot connect.'));
+      signOut();
+      location.reload();
+    });
+    if (location.hostname === 'localhost') { // Spotify accepts only the number
+      button.disabled = true;
+      return tell('Open this page at 127.0.0.1 to use Spotify.');
+    }
+    try {
+      if (!(connected = await resume())) return;
+      button.firstChild.data = 'Disconnect';
+      state.textContent = '...';
+      tell('Getting your songs...');
+      const onChange = (playing) => { if (ipod.queue) ipod.queue.playing = playing; };
+      const [library, player] = await Promise.all([loadLibrary(tell), createPlayer({ name: NAME, onChange, onProblem: tell })]);
+      act(() => changeLibrary(ipod, library));
+      spotify = player;
+      document.querySelector('.caption').hidden = true;
+      document.querySelector('#credit').hidden = false;
+      state.textContent = 'On';
+      tell(`Liked songs: ${library.songs.length}. Playlists: ${library.playlists.length}.`);
+    } catch (error) {
+      state.textContent = 'Off';
+      tell(error.message);
+    }
+  }
 
   let turned = 0;
   function turnWheel(degrees) {
@@ -526,7 +580,7 @@
   const keysDown = new Map();
   addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey || form.contains(event.target)) return;
-    if (event.target.closest('#hold, .views') && (event.key === 'Enter' || event.key === ' ')) return;
+    if (event.target.closest('#hold, .views, a') && (event.key === 'Enter' || event.key === ' ')) return;
     const focused = event.target.dataset?.button;
     const button = focused && (event.key === 'Enter' || event.key === ' ') ? focused : BUTTON_KEYS[event.key];
     if (!button && !TURN_KEYS[event.key]) return;
@@ -663,6 +717,7 @@
     last = now;
   }, 30);
 
+  if (CLIENT_ID) connectSpotify(); else document.querySelector('[data-open=spotify]').hidden = true;
   addEventListener('resize', resize);
   resize();
   turnTo(0, 0);

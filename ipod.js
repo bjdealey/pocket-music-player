@@ -1,7 +1,7 @@
 // Menu model for the first-generation iPod. No drawing and no browser code here.
 import { createGame, movePaddle, serve, step } from './brick.js';
 import { NAME, SERIAL } from './brands.js';
-import { albumOrder, artists, available, groupBy, playlists, songs } from './library.js';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js';
 import { tuning } from './tuning.js';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
@@ -84,13 +84,20 @@ const defaults = (version) =>
 
 const link = (id) => ({ label: SCREENS[id].title, open: { id } });
 // Built once: with a full iPod these lists are too long to rebuild for every frame.
-const groups = (lists) => {
-  const rows = lists.map(([name, list]) => ({ label: name, open: { id: 'list', title: name, songs: list }, play: list }));
-  return () => rows;
-};
+const groups = (lists) => lists.map(([name, list]) => ({ label: name, open: { id: 'list', title: name, songs: list }, play: list }));
 const songRows = (list) => list.map((song) => ({ label: song.title, start: { list, song } }));
-const allSongRows = songRows(songs);
-const playlistRows = groups(playlists);
+const buildLists = () => ({
+  songs: songRows(songs), playlists: groups(playlists), artists: groups(artists),
+  ...Object.fromEntries(['album', 'genre', 'composer'].map((field) => [`${field}s`, groups(groupBy(albumOrder, field))])),
+});
+let lists = buildLists();
+
+// Fills the iPod with other songs. It stops playing and goes back to the main menu, as after a real sync.
+export function changeLibrary(ipod, library) {
+  setLibrary(library);
+  lists = buildLists();
+  Object.assign(ipod, { queue: null, buffer: [], stack: [entry({ id: 'main' })] });
+}
 
 // Rows of the main menu that act at once instead of opening a screen.
 const ACTIONS = { light: { label: 'Backlight', light: true }, shuffleSongs: { label: 'Shuffle Songs', shuffleSongs: true } };
@@ -116,17 +123,17 @@ const SCREENS = {
       ...(ipod.queue ? [{ label: 'Now Playing', open: { id: 'nowPlaying' } }] : []),
     ],
   },
-  playlists: { title: 'Playlists', rows: playlistRows },
+  playlists: { title: 'Playlists', rows: () => lists.playlists },
   music: {
     title: 'Music',
     rows: () => [...['playlists', 'artists', 'albums', 'songs', 'genres', 'composers'].map(link), { label: 'Audiobooks', open: { id: 'list', title: 'Audiobooks', songs: [] } }],
   },
   browse: { title: 'Browse', rows: () => ['artists', 'albums', 'songs', 'genres', 'composers'].map(link) },
-  artists: { title: 'Artists', rows: groups(artists) },
-  albums: { title: 'Albums', rows: groups(groupBy(albumOrder, 'album')) },
-  genres: { title: 'Genres', rows: groups(groupBy(albumOrder, 'genre')) },
-  composers: { title: 'Composers', rows: groups(groupBy(albumOrder, 'composer')) },
-  songs: { title: 'Songs', rows: () => allSongRows },
+  artists: { title: 'Artists', rows: () => lists.artists },
+  albums: { title: 'Albums', rows: () => lists.albums },
+  genres: { title: 'Genres', rows: () => lists.genres },
+  composers: { title: 'Composers', rows: () => lists.composers },
+  songs: { title: 'Songs', rows: () => lists.songs },
   list: { rows: (ipod, screen) => songRows(screen.songs) },
   extras: { title: 'Extras', rows: (ipod) => [...(RELEASES[ipod.version].extras ?? ['contacts', 'calendar', 'clock']).map(link), { label: 'Game', open: { id: 'brick' } }] },
   contacts: { title: 'Contacts', rows: () => Object.keys(CONTACTS).map((label) => ({ label, open: { id: 'contact', title: 'Contacts', lines: CONTACTS[label] } })) },
@@ -192,6 +199,7 @@ function select(screen, index) {
 
 function open(ipod, screen) {
   ipod.stack.push(entry(screen));
+  screen.songs?.load?.();
   if (screen.id === 'brick') current(ipod).game = createGame();
   if (screen.id === 'calendar') showDay(current(ipod), ipod.now());
   if (screen.setting) select(current(ipod), valuesOf(ipod, screen.setting).indexOf(ipod.settings[screen.setting]));
@@ -239,6 +247,12 @@ function rearrange(ipod) {
 }
 
 function start(ipod, source, song) {
+  if (!source.length) {
+    // Songs that are still to be fetched. Starts them once they are here, unless something else plays by then.
+    const { stack, queue } = ipod;
+    source.load?.().then(() => { if (source.length && ipod.queue === queue && ipod.stack === stack) start(ipod, source); });
+    return;
+  }
   ipod.queue = { source, ...arrange(ipod, source, song), seconds: 0, shownFor: 0, wait: 0, playing: true, showRemaining: false, scrubbing: false };
   readDisk(ipod);
   open(ipod, { id: 'nowPlaying' });

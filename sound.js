@@ -145,9 +145,9 @@ export function createSound() {
     update({ song, seconds, audible, volume, clicks }) {
       const loudness = (volume / 100) ** 2;
       const loading = updatePreview(song, seconds, audible, loudness);
-      const tuneAudible = audible && !song.preview;
+      const tuneAudible = audible && !song.preview && !song.uri; // spotify.js plays songs with a uri
       if (context?.state === 'running') {
-        if (clicks > clicksHeard) click();
+        if (clicks > clicksHeard && !(audible && song.uri)) click();
         music.gain.setTargetAtTime(loudness, context.currentTime, 0.02);
         const drifted = playing && Math.abs(context.currentTime - playing.startedAt - seconds) > DRIFT_SECONDS;
         if (!tuneAudible || playing?.song !== song || drifted) stop();

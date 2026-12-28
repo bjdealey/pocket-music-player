@@ -28,7 +28,7 @@ function invented() {
   const pick = (...titles) => titles.map((title) => songs.find((song) => song.title === title));
   return {
     albumOrder: songs,
-    songs: [...songs].sort((a, b) => byText(a.title, b.title)),
+    songs: sortedByTitle(songs),
     artists: groupBy(songs, 'artist'),
     playlists: [
       ['Late Drive', pick('Departures', 'Fluorescent', 'Overpass', 'Last Bus Home')],
@@ -39,4 +39,8 @@ function invented() {
   };
 }
 
-export const { albumOrder, songs, artists, playlists, available } = (await loadSongs()) ?? invented();
+export const sortedByTitle = (songs) => [...songs].sort((a, b) => byText(a.title, b.title));
+
+export let albumOrder, songs, artists, playlists, available;
+export const setLibrary = (library) => { ({ albumOrder, songs, artists, playlists, available } = library); };
+setLibrary((await loadSongs()) ?? invented());
