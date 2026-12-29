@@ -1,14 +1,20 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_DOCK } from './generation.js?v=c0032012ac';
-import { plugParts, portParts } from './ports.js?v=c0032012ac';
-import { dockCable, dockPorts } from './ports3.js?v=c0032012ac';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=c0032012ac';
-import { BODY } from './view.js?v=c0032012ac';
+import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=00fcb26a23';
+import { plugParts, portParts } from './ports.js?v=00fcb26a23';
+import { dockCable, dockPorts } from './ports3.js?v=00fcb26a23';
+import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=00fcb26a23';
+import { BODY } from './view.js?v=00fcb26a23';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
 export const CORNER = 6;
-export const LAYOUT = HAS_CLICK_WHEEL ? {
+export const LAYOUT = HAS_COLOR ? {
+  window: { width: 52, height: 39.7, y: -27.2, corner: 1 },
+  wheel: { y: 21.3, ring: 19.05, select: 6.75 },
+  screenZ: 3.8,
+  screenBorder: 0.8,
+  front: BODY.front,
+} : HAS_CLICK_WHEEL ? {
   window: { width: 41.8, height: 34.4, y: -28.6, corner: 1.5 },
   wheel: { y: 20.3, ring: 21.65, select: 6.95 }, // as far from the window as from the bottom edge
   screenZ: 4.9,
@@ -29,8 +35,8 @@ export const LAYOUT = HAS_CLICK_WHEEL ? {
   front: 8.8, // how far in front of the body's middle the white front lies
 };
 // Heights of the wheel and buttons, from the body's middle. Estimates. The shader in body.js works out shadows from the same numbers.
-// The third generation has none of these: its front is one piece, and the shader draws the shallow hollows in it. On the fourth,
-// the wheel and Select are flat.
+// The third generation has none of these: its front is one piece, and the shader draws the shallow hollows in it. On the fourth
+// and fifth, the wheel and Select are flat.
 export const HEIGHTS = {
   ring: { edge: 9.3, bulge: 1.25 },
   dish: { from: LAYOUT.wheel.select + 0.16, to: LAYOUT.wheel.inner - 0.28, low: 8.9 }, // rises 1 mm on the way out
@@ -42,7 +48,7 @@ const SEAM = 4.2; // where the steel meets the white and clear front
 // A flat front with the window and wheel holes really cut out, so their edges stay smooth.
 function plate(shape, z, alsoAt = []) {
   const { window: glass, wheel } = LAYOUT;
-  const split = -9.5;
+  const split = HAS_COLOR ? -2.5 : -9.5;
   const outer = boxDistance(shape);
   const hole = boxDistance({ halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner });
   const reach = (inside, y, angle) => {
@@ -91,11 +97,11 @@ function clickWheel(front) {
   };
 }
 
-// The third and fourth generations: a white front, rounded all the way to its edges, on a steel back.
+// The models with a dock connector: a white front on a steel back. It is rounded all the way to its edges, or on the fifth flat.
 function dockParts() {
   const { window: glass, front, screenZ } = LAYOUT;
-  const [seam, lip, bend] = [HAS_CLICK_WHEEL ? 2.55 : 2.95, front - 0.18, HAS_CLICK_WHEEL ? 3 : 3.95];
-  const [inset, round] = [3.2, 4]; // how far in and how far back the front's edges curve
+  const [seam, lip, bend] = [HAS_COLOR ? 3.05 : HAS_CLICK_WHEEL ? 2.55 : 2.95, front - 0.18, HAS_CLICK_WHEEL ? 3 : 3.95];
+  const [inset, round] = HAS_COLOR ? [0.6, 0.6] : [3.2, 4]; // how far in and how far back the front's edges curve
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };
   const shell = { halfWidth: box.halfWidth - 0.08, halfHeight: box.halfHeight - 0.08, corner: CORNER - 0.08 };
   const flat = { halfWidth: shell.halfWidth - inset + 0.03, halfHeight: shell.halfHeight - inset + 0.03, corner: shell.corner - inset + 0.03 };
@@ -111,7 +117,7 @@ function dockParts() {
     ...dockPorts(),
     ...plugParts(),
     cable: dockCable(),
-    steel: { kind: 'steel', vertices: [...wall(box, straight(seam, bend - BODY.back)), ...dome(box, bend - BODY.back, bend), ...band(box, { halfWidth: 29.3, halfHeight: 50.85, corner: 4.8 }, seam - 0.02)] },
+    steel: { kind: 'steel', vertices: [...wall(box, straight(seam, bend - BODY.back)), ...dome(box, bend - BODY.back, bend), ...band(box, { halfWidth: 29.3, halfHeight: box.halfHeight - 1.2, corner: 4.8 }, seam - 0.02)] },
     clear: { kind: 'clear', vertices: pane(front) },
   };
 }

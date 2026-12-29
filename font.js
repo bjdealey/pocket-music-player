@@ -173,7 +173,7 @@ LIGHT[0] = LIGHT.O; // the light face has a plain zero
 export const SMALL_LIGHT = thin(SMALL_BOLD);
 
 const glyph = (font, char) => font[char] ?? font['?'] ?? font['0'];
-const plain = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'").replaceAll('ø', 'o').replaceAll('…', '...').replace(/[“”]/g, '"');
+export const plain = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'").replaceAll('ø', 'o').replaceAll('…', '...').replace(/[“”]/g, '"');
 
 export function measure(text, font = CHICAGO) {
   let x = 0, end = 0;

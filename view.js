@@ -1,9 +1,11 @@
 // The body's size and rotation. Units are millimetres and axes follow CSS: x right, y down, z to the viewer.
 // "front" and "back" are the distances from the axis it turns about. The second generation is thinner, all of it at the back.
 // The page's styles repeat these sizes.
-import { GENERATION, HAS_CLICK_WHEEL, HAS_DOCK } from './generation.js?v=c0032012ac';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=00fcb26a23';
 
-export const BODY = HAS_CLICK_WHEEL ? { width: 61, height: 104.1, front: 7.25, back: 7.25 } : HAS_DOCK ? { width: 61, height: 104.1, front: 7.85, back: 7.85 } : { width: 61.8, height: 102, front: 9.95, back: GENERATION === 2 ? 8.35 : 9.95 };
+export const BODY = HAS_COLOR ? { width: 61, height: 103.5, front: 5.45, back: 5.45 } : HAS_CLICK_WHEEL ? { width: 61, height: 104.1, front: 7.25, back: 7.25 } : HAS_DOCK ? { width: 61, height: 104.1, front: 7.85, back: 7.85 } : { width: 61.8, height: 102, front: 9.95, back: GENERATION === 2 ? 8.35 : 9.95 };
+// The screen: how wide it is in millimetres, and its pixels.
+export const LCD = HAS_COLOR ? { mm: 49.92, across: 320, down: 240 } : { mm: 38.4, across: 160, down: 128 };
 export const EYE = 400; // viewing distance; the CSS perspective uses the same number
 
 // The shortest way to turn from one direction to another, in degrees, from -180 up to 180.

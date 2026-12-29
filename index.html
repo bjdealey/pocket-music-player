@@ -6,16 +6,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=c0032012ac">
-<link rel="apple-touch-icon" href="icon.png?v=c0032012ac">
+<link rel="icon" href="icon.png?v=00fcb26a23">
+<link rel="apple-touch-icon" href="icon.png?v=00fcb26a23">
 <title>Music player</title>
-<script>try { document.documentElement.className = { 3: 'dock third', 4: 'dock fourth' }[JSON.parse(localStorage.getItem('ipod-1g')).model] ?? ''; } catch { /* the first */ }</script>
+<script>try { document.documentElement.className = { 3: 'dock third', 4: 'dock fourth', 5: 'dock fifth' }[JSON.parse(localStorage.getItem('ipod-1g')).model] ?? ''; } catch { /* the first */ }</script>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
   :root { color-scheme: light dark; -webkit-tap-highlight-color: transparent;
     --wide: 61.8; --high: 102; --half: 9.95; } /* the body's size, as in view.js */
   .dock { --wide: 61; --high: 104.1; --half: 7.85; }
   .fourth { --half: 7.25; }
+  .fifth { --high: 103.5; --half: 5.45; }
   body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } /* holding a button must not select text or bring up a magnifier */
   button, a { touch-action: manipulation; } /* two quick taps are two presses, not a zoom */
   body { --mm: 4px; margin: 0; min-height: 100vh; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px 12px; box-sizing: border-box; background: light-dark(#e4e5e7, #121212); color: light-dark(#222, #d2d2d4); font: 16px/1.4 Arial, Helvetica, sans-serif;
@@ -36,9 +37,10 @@
   .front { transform: translateZ(calc(var(--half) * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=c0032012ac) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
-  .third .front { background-image: url(front3.webp?v=c0032012ac); }
-  .fourth .front { background-image: url(front4.webp?v=c0032012ac); }
+  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=00fcb26a23) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .third .front { background-image: url(front3.webp?v=00fcb26a23); }
+  .fourth .front { background-image: url(front4.webp?v=00fcb26a23); }
+  .fifth .front { background-image: url(front5.webp?v=00fcb26a23); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -70,13 +72,17 @@
   .third [data-button=play] { --along: .5; }
   .third [data-button=next] { --along: 1.5; }
   .third .ring [data-button=select] { inset: calc(12.65 * var(--mm)); width: auto; height: auto; }
-  /* The fourth has them under the one wheel. A finger that stays presses, one that moves scrolls. */
+  /* The fourth and fifth have them under the one wheel. A finger that stays presses, one that moves scrolls. */
   .fourth #lcd { top: calc(8.09 * var(--mm)); left: calc(11.3 * var(--mm)); }
   .fourth #song { top: calc(17 * var(--mm)); left: calc(12.5 * var(--mm)); }
   .fourth .ring { top: calc(50.7 * var(--mm)); left: calc(8.85 * var(--mm)); width: calc(43.3 * var(--mm)); height: calc(43.3 * var(--mm)); }
-  .fourth .wheel { pointer-events: none; }
-  .fourth .ring button { cursor: grab; }
-  .fourth .ring [data-button=select] { inset: calc(14.7 * var(--mm)); cursor: auto; }
+  .fourth .ring [data-button=select] { inset: calc(14.7 * var(--mm)); }
+  .fifth #lcd { top: calc(5.83 * var(--mm)); left: calc(5.54 * var(--mm)); width: calc(49.92 * var(--mm)); }
+  .fifth #song { top: calc(16.8 * var(--mm)); left: calc(23.8 * var(--mm)); width: calc(31 * var(--mm)); height: calc(12.6 * var(--mm)); }
+  .fifth .ring { top: calc(54 * var(--mm)); left: calc(11.45 * var(--mm)); width: calc(38.1 * var(--mm)); height: calc(38.1 * var(--mm)); }
+  .fifth .ring [data-button=select] { inset: calc(12.3 * var(--mm)); }
+  :is(.fourth, .fifth) .wheel { pointer-events: none; }
+  :is(.fourth, .fifth) .ring button:not([data-button=select]) { cursor: grab; }
   .ring button:focus { outline: none; }
   .ring button:focus-visible { background: #1c62c455; }
 
@@ -87,9 +93,9 @@
   .square, .square .ipod, .square .front { perspective: none; transform: none; transform-style: flat; }
   .square :is(.top, .bottom) { opacity: 0; pointer-events: none; } /* hidden, but Hold stays reachable by keyboard */
   #hold { position: absolute; top: 50%; translate: -50% -50%; left: calc(50% + var(--aside) * var(--mm)); width: calc(14 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
-  .port { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: calc(10 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .port { position: absolute; left: calc(50% + var(--jack, 0) * var(--mm)); top: 50%; translate: -50% -50%; width: calc(10 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
   .top .port[data-plug=cable] { left: calc(50% - var(--aside) * var(--mm)); width: calc(14.4 * var(--mm)); }
-  .bottom .port { width: calc(27 * var(--mm)); }
+  .bottom .port { left: 50%; width: calc(27 * var(--mm)); }
   .plug { position: absolute; left: 50%; top: 50%; min-height: 44px; margin-top: -22px; transform-origin: 0 50%; touch-action: none; cursor: grab; }
   .plug:active { cursor: grabbing; }
   /* Safari only notices a touch within the box, so that goes up to the top of the page. */
@@ -155,23 +161,24 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=c0032012ac';
-  import { WIDTH, HEIGHT, draw } from './screen.js?v=c0032012ac';
-  import { createBody, outOf, pluggedAt } from './body.js?v=c0032012ac';
-  import { createPress } from './press.js?v=c0032012ac';
-  import { createSound } from './sound.js?v=c0032012ac';
-  import { applyTuning, tuning } from './tuning.js?v=c0032012ac';
-  import { createTilt } from './tilt.js?v=c0032012ac';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=c0032012ac';
-  import { LAYOUT } from './model.js?v=c0032012ac';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=c0032012ac';
-  import { NAME } from './brands.js?v=c0032012ac';
-  import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_DOCK } from './generation.js?v=c0032012ac';
-  import { ASIDE } from './ports.js?v=c0032012ac';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=c0032012ac';
-  import { BODY, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=c0032012ac';
+  import { VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=00fcb26a23';
+  import * as grayScreen from './screen.js?v=00fcb26a23';
+  import * as colorScreen from './screen5.js?v=00fcb26a23';
+  import { createBody, outOf, pluggedAt } from './body.js?v=00fcb26a23';
+  import { createPress } from './press.js?v=00fcb26a23';
+  import { createSound } from './sound.js?v=00fcb26a23';
+  import { applyTuning, tuning } from './tuning.js?v=00fcb26a23';
+  import { createTilt } from './tilt.js?v=00fcb26a23';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=00fcb26a23';
+  import { LAYOUT } from './model.js?v=00fcb26a23';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=00fcb26a23';
+  import { NAME } from './brands.js?v=00fcb26a23';
+  import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=00fcb26a23';
+  import { ASIDE, JACK_X } from './ports.js?v=00fcb26a23';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=00fcb26a23';
+  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=00fcb26a23';
 
-  const LCD_MM = 38.4;
+  const { WIDTH, HEIGHT, draw } = HAS_COLOR ? colorScreen : grayScreen;
   const PIXELS_PER_SCROLL_COUNT = 12;
   const INK = [62, 60, 64];
   // How opaque each LCD shade is. The glass and its glow show through from the page behind.
@@ -184,8 +191,8 @@
     try { localStorage.setItem('ipod-1g', JSON.stringify(saved)); } catch { /* not saved */ }
   };
   applyTuning(saved.tuning);
-  const VERSION_KEY = ['version', 'version2', 'version3', 'version4'][GENERATION - 1]; // each model keeps its own
-  document.title = document.title.replace('first', ['first', 'second', 'third', 'fourth'][GENERATION - 1]);
+  const VERSION_KEY = ['version', 'version2', 'version3', 'version4', 'version5'][GENERATION - 1]; // each model keeps its own
+  document.title = document.title.replace('first', ['first', 'second', 'third', 'fourth', 'fifth'][GENERATION - 1]);
   if (HAS_DOCK) { // its cable goes in at the bottom
     const port = document.querySelector('.port[data-plug=cable]');
     port.title = 'Dock connector';
@@ -196,12 +203,14 @@
     if (HAS_CLICK_WHEEL) caption.textContent = caption.textContent.replace('Drag the wheel to scroll.', 'Drag around the wheel to scroll, and press it at its signs.');
   }
   document.body.style.setProperty('--aside', ASIDE);
+  document.body.style.setProperty('--jack', JACK_X);
 
   const ipod = createIpod(VERSIONS.includes(saved[VERSION_KEY]) ? saved[VERSION_KEY] : undefined);
   const sound = createSound();
   // Like Apple's web version, start with the light on when the computer is in dark mode.
   if (matchMedia('(prefers-color-scheme: dark)').matches) Object.assign(ipod, { lit: true, litSeconds: Infinity }).settings.backlight = 'Always On';
   const canvas = document.querySelector('#lcd');
+  Object.assign(canvas, { width: WIDTH, height: HEIGHT });
   const status = document.querySelector('.spoken');
   const wheelElement = document.querySelector('.wheel');
   const context = canvas.getContext('2d');
@@ -222,13 +231,16 @@
     const wide = (main.clientWidth - 26) / BODY.width;
     const room = { 'Fit Window': Math.min(wide, (innerHeight - 72) / (BODY.height + 23)), Large: wide }[simulator.size];
     let mm = simulator.density;
+    let isWhole = Boolean(room);
     if (room) {
-      const wanted = (Math.min(room, 17) * LCD_MM / WIDTH) * devicePixelRatio;
+      const wanted = (Math.min(room, 17) * LCD.mm / WIDTH) * devicePixelRatio;
       // Whole screen pixels are sharpest. Below 2, halves fill the window better, and are whole in the finer drawing.
       const lcdPixel = (wanted < 2 ? Math.floor(wanted * 2) / 2 : Math.floor(wanted)) / devicePixelRatio;
-      mm = (Math.max(lcdPixel, 1) * WIDTH) / LCD_MM;
+      mm = (Math.max(lcdPixel, 1) * WIDTH) / LCD.mm;
+      // The color screen's pixels are small and its letters soft, so it may fill the room where whole pixels would waste much of it.
+      if (HAS_COLOR && (wanted < 2 || Math.floor(wanted) / wanted < 0.9)) [mm, isWhole] = [Math.min(room, 17), false];
     }
-    fit = { fitted: Boolean(room) };
+    fit = { fitted: isWhole };
     if (isFull()) {
       const { width, height } = stage.getBoundingClientRect();
       mm = Math.min(width / BODY.width, height / BODY.height);
@@ -236,7 +248,7 @@
     }
     document.body.style.setProperty('--mm', `${mm}px`);
     // Where an LCD pixel is not a whole number of screen pixels, hard edges would look uneven.
-    canvas.style.imageRendering = room ? '' : 'auto';
+    canvas.style.imageRendering = isWhole ? '' : 'auto';
     aim();
   }
 
@@ -594,13 +606,10 @@
     }
   }
 
-  let shown = '';
   function render() {
     carryOut();
-    const shades = draw(ipod);
-    const picture = `${ipod.settings.contrast} ${shades.join('')}`;
-    if (picture !== shown) paintScreen(shades);
-    shown = picture;
+    const picture = HAS_COLOR ? draw(ipod) : colored(draw(ipod));
+    if (picture.some((word, i) => word !== words[i])) paintScreen(picture);
     canvas.classList.toggle('lit', ipod.lit);
     if (goal.light !== Number(ipod.lit) || goal.awake !== Number(ipod.on)) move({ light: Number(ipod.lit), awake: Number(ipod.on) });
     for (const { name, port } of plugs) {
@@ -616,9 +625,12 @@
     if (loading) ipod.queue.wait = Math.max(ipod.queue.wait, 0.1);
   }
 
-  function paintScreen(shades) {
+  function colored(shades) {
     const packed = new Uint32Array(new Uint8ClampedArray(LEVELS[ipod.settings.contrast].flatMap((level) => [...INK, level * 255])).buffer);
-    shades.forEach((shade, i) => { words[i] = packed[shade]; });
+    return Uint32Array.from(shades, (shade) => packed[shade]);
+  }
+  function paintScreen(picture) {
+    words.set(picture);
     context.putImageData(image, 0, 0);
     body?.setScreen(image);
     move({});

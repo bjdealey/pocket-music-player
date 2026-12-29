@@ -1,18 +1,20 @@
 // The top edge: FireWire socket, headphone jack and Hold switch, in a white plate, or on the second generation each in a white frame
 // of its own, with a cover over the socket. Sizes were measured from photos of real units' top edges; how deep things go is
 // estimated. See section 1 of docs/ipod-1g-spec.md and of docs/ipod-2g-spec.md. The parts of the models with a dock connector are in ports3.js.
-import { GENERATION, HAS_CLICK_WHEEL, HAS_DOCK } from './generation.js?v=c0032012ac';
-import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=c0032012ac';
-import { BODY } from './view.js?v=c0032012ac';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=00fcb26a23';
+import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=00fcb26a23';
+import { BODY } from './view.js?v=00fcb26a23';
 
 const IS_SECOND = GENERATION === 2;
 export const TOP = BODY.height / 2 - 0.05; // from the body's center to the plate
-export const HOLD_TRAVEL_MM = HAS_DOCK ? 1.8 : IS_SECOND ? 1.5 : 1.7;
+export const HOLD_TRAVEL_MM = HAS_COLOR ? -1.8 : HAS_DOCK ? 1.8 : IS_SECOND ? 1.5 : 1.7;
 export const PLATE = { half: 24, back: -7.05, front: 4.15, corner: 2 };
 
-// The jack is in the middle, with the FireWire socket and the Hold slot equally far to each side, all on one line.
-export const ASIDE = HAS_DOCK ? 17.7 : IS_SECOND ? 16.2 : 15.9;
-export const LINE = HAS_CLICK_WHEEL ? -1.5 : HAS_DOCK ? -1.15 : IS_SECOND ? -1.3 : -1.75;
+// The jack is in the middle, with the FireWire socket and the Hold slot equally far to each side, all on one line. The fifth generation
+// has the Hold slot on the left and the jack on the right.
+export const JACK_X = HAS_COLOR ? 22.9 : 0;
+export const ASIDE = HAS_COLOR ? -16.5 : HAS_DOCK ? 17.7 : IS_SECOND ? 16.2 : 15.9;
+export const LINE = HAS_COLOR ? 0.3 : HAS_CLICK_WHEEL ? -1.5 : HAS_DOCK ? -1.15 : IS_SECOND ? -1.3 : -1.75;
 // The second generation's openings in the steel: two boxes and a circle, all as high, each with a frame this wide.
 export const OPENING = { wide: 16.2, high: 8.7, corner: 1.4, frame: 0.5 };
 const SINK = IS_SECOND ? 1.9 : 0; // how deep the socket lies, under its cover
@@ -29,8 +31,8 @@ const BORE = 1.8;
 export const PLUG_MM = 14;
 export const WELL = IS_SECOND ? OPENING.high / 2 - OPENING.frame : 3.75;
 // The Hold slot, and its switch and ridge where they sit when Hold is on: left, right, back, front, corner.
-export const SLOT = HAS_DOCK ? [ASIDE - 6.5, ASIDE + 6.5, LINE - 1.9, LINE + 1.9, 1.9] : IS_SECOND ? [ASIDE - 7.6, ASIDE + 7.6, LINE - 3.85, LINE + 3.85, 0.9] : [ASIDE - 6.275, ASIDE + 6.275, LINE - 3.7, LINE + 3.7, 1];
-export const KNOB = HAS_DOCK ? [SLOT[0] + 0.1, SLOT[1] - 1.82, LINE - 1.8, LINE + 1.8, 1.8] : IS_SECOND ? [8.75, 22.15, LINE - 3.75, LINE + 3.75, 0.8] : [9.75, 20.35, -5.36, 1.86, 0.85];
+export const SLOT = HAS_COLOR ? [ASIDE - 6.15, ASIDE + 6.15, LINE - 1.65, LINE + 1.65, 1.65] : HAS_DOCK ? [ASIDE - 6.5, ASIDE + 6.5, LINE - 1.9, LINE + 1.9, 1.9] : IS_SECOND ? [ASIDE - 7.6, ASIDE + 7.6, LINE - 3.85, LINE + 3.85, 0.9] : [ASIDE - 6.275, ASIDE + 6.275, LINE - 3.7, LINE + 3.7, 1];
+export const KNOB = HAS_COLOR ? [SLOT[0] + 1.9, SLOT[1] - 0.1, LINE - 1.55, LINE + 1.55, 1.55] : HAS_DOCK ? [SLOT[0] + 0.1, SLOT[1] - 1.82, LINE - 1.8, LINE + 1.8, 1.8] : IS_SECOND ? [8.75, 22.15, LINE - 3.75, LINE + 3.75, 0.8] : [9.75, 20.35, -5.36, 1.86, 0.85];
 export const RIDGE = IS_SECOND ? [15.03, 15.87, LINE - 3.25, LINE + 3.25, 0.4] : [10.2, 10.85, -4.75, 1.25, 0.25];
 
 // What plugs in, as measured in photos of Apple's own cables: how far each part reaches above the plate, and half its width.
@@ -89,10 +91,10 @@ export function plugParts() {
   const metal = [[0.02, 0], [0.45, 0.12], [1.5, 1.6], [1.5, 1.85], [1.15, 3], [1.2, 3.3], [1.75, 3.9], [1.75, 4.6], [1.75, 5.4], [1.75, 7.7], [1.75, 8.5], [1.75, PLUG_MM]];
   const rings = [[1.76, 4.6], [1.76, 5.4]];
   const earphones = [
-    ...dye(spin(metal.map(([radius, z]) => [radius, tip + z]).reverse(), { x: 0, y: LINE }), STEEL),
-    ...[0, 3.1].flatMap((up) => dye(spin(rings.map(([radius, z]) => [radius, tip + z + up]).reverse(), { x: 0, y: LINE }), CORD)),
-    ...dye(spin([[1.7, seat], [thick - 0.15, seat], [thick, seat + 0.15], [thick, EARPHONES.body - 0.7], [thick - 0.2, EARPHONES.body - 0.2], [thick - 0.7, EARPHONES.body], [1.6, EARPHONES.body]].reverse(), { x: 0, y: LINE }), CORD),
-    ...dye(spin([[EARPHONES.sleeveWidth, EARPHONES.body - 0.2], [EARPHONES.sleeveWidth - 0.05, EARPHONES.sleeve - 0.2], [EARPHONES.sleeveWidth - 0.25, EARPHONES.sleeve], [EARPHONES.cord - 0.05, EARPHONES.sleeve]].reverse(), { x: 0, y: LINE }), CORD),
+    ...dye(spin(metal.map(([radius, z]) => [radius, tip + z]).reverse(), { x: JACK_X, y: LINE }), STEEL),
+    ...[0, 3.1].flatMap((up) => dye(spin(rings.map(([radius, z]) => [radius, tip + z + up]).reverse(), { x: JACK_X, y: LINE }), CORD)),
+    ...dye(spin([[1.7, seat], [thick - 0.15, seat], [thick, seat + 0.15], [thick, EARPHONES.body - 0.7], [thick - 0.2, EARPHONES.body - 0.2], [thick - 0.7, EARPHONES.body], [1.6, EARPHONES.body]].reverse(), { x: JACK_X, y: LINE }), CORD),
+    ...dye(spin([[EARPHONES.sleeveWidth, EARPHONES.body - 0.2], [EARPHONES.sleeveWidth - 0.05, EARPHONES.sleeve - 0.2], [EARPHONES.sleeveWidth - 0.25, EARPHONES.sleeve], [EARPHONES.cord - 0.05, EARPHONES.sleeve]].reverse(), { x: JACK_X, y: LINE }), CORD),
   ];
   return { cable: { kind: 'plug', vertices: stand(cable) }, earphones: { kind: 'plug', vertices: stand(earphones) } };
 }

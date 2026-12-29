@@ -1,9 +1,9 @@
 // Draws the iPod's state into a 160 x 128 buffer of LCD shades: 0 clear, 2 gray, 3 dark.
-import { START_LOGO } from './brands.js?v=c0032012ac';
-import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=c0032012ac';
-import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=c0032012ac';
-import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=c0032012ac';
-import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=c0032012ac';
+import { START_LOGO } from './brands.js?v=00fcb26a23';
+import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=00fcb26a23';
+import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=00fcb26a23';
+import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=00fcb26a23';
+import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=00fcb26a23';
 
 export const WIDTH = 160;
 export const HEIGHT = 128;
@@ -51,7 +51,7 @@ const BATTERY = [
   '###################.',
 ];
 // Spotify's own logo file, brought down to this screen's pixels.
-const SPOTIFY_LOGO = [
+export const SPOTIFY_LOGO = [
   '..........####..................................................................',
   '.......##########...............................................................',
   '......#############.............................................................',
@@ -79,9 +79,9 @@ const SPOTIFY_LOGO = [
 const SHUFFLE = ['........#..', '##....####.', '..#..#..#..', '...##......', '..#..#..#..', '##....####.', '........#..'];
 const REPEAT = ['.......##..', '.#########.', '#......##..', '#.........#', '..##......#', '.#########.', '..##.......'];
 const BATTERY_BARS = 4;
-const LOCK = ['..####..', '.#....#.', '.#....#.', '.#....#.', '########', '########', '########', '########', '########', '########'];
-const STAR = ['.....#.....', '.....#.....', '....###....', '....###....', '###########', '.#########.', '..#######..', '..#######..', '.####.####.', '.##.....##.', '#.........#'];
-const BOLT = ['...####.', '...###..', '..###...', '.###....', '.#######', '#######.', '....##..', '...##...', '..##....', '..#.....'];
+export const LOCK = ['..####..', '.#....#.', '.#....#.', '.#....#.', '########', '########', '########', '########', '########', '########'];
+export const STAR = ['.....#.....', '.....#.....', '....###....', '....###....', '###########', '.#########.', '..#######..', '..#######..', '.####.####.', '.##.....##.', '#.........#'];
+export const BOLT = ['...####.', '...###..', '..###...', '.###....', '.#######', '#######.', '....##..', '...##...', '..##....', '..#.....'];
 export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
 
 export function draw(ipod) {

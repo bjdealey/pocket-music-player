@@ -1,13 +1,13 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=c0032012ac';
-import { BODY, EYE, axes } from './view.js?v=c0032012ac';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=c0032012ac';
-import { GENERATION, HAS_CLICK_WHEEL, HAS_DOCK } from './generation.js?v=c0032012ac';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=c0032012ac';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=c0032012ac';
-import { DOCK, JACK, REMOTE } from './ports3.js?v=c0032012ac';
-import { paintRoom } from './room.js?v=c0032012ac';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=c0032012ac';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=00fcb26a23';
+import { BODY, EYE, LCD, axes } from './view.js?v=00fcb26a23';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=00fcb26a23';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=00fcb26a23';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=00fcb26a23';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=00fcb26a23';
+import { DOCK, JACK, REMOTE } from './ports3.js?v=00fcb26a23';
+import { paintRoom } from './room.js?v=00fcb26a23';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=00fcb26a23';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
@@ -46,7 +46,8 @@ function swingOf(name, pose) {
   const angle = (part * part * (3 - 2 * part) * COVER.opens * Math.PI) / 180;
   return [Math.cos(angle), Math.sin(angle)];
 }
-const LCD_MM = [38.4, 30.72];
+const LCD_MM = [LCD.mm, (LCD.mm * LCD.down) / LCD.across];
+const LCD_PIXELS = `vec2(${LCD.across}., ${LCD.down}.)`;
 // The LCD lies behind the front, so it is drawn this much larger to keep its pixels whole when seen squarely.
 const LCD_SCALE = 1 + (BODY.front - LAYOUT.screenZ) / EYE;
 
@@ -60,7 +61,7 @@ const boxed = ({ middle: [x, y], wide, high, corner = high / 2 }) => [x - wide /
 const TOP_EDGE = HAS_DOCK ? `
 const float TOP_STEEL = .68;
 float besideCable(vec2 p) { return 1.; } // the cable is at the other end
-float fromPorts(vec2 p) { return min(min(${within(boxed(REMOTE), 'p')}, length(p - ${pair([0, LINE])}) - ${float(JACK.radius)}), ${within(SLOT, 'p')}); }
+float fromPorts(vec2 p) { return min(${HAS_COLOR ? '' : `min(${within(boxed(REMOTE), 'p')}, `}length(p - ${pair([JACK_X, LINE])}) - ${float(JACK.radius)}${HAS_COLOR ? '' : ')'}, ${within(SLOT, 'p')}); }
 float rimHeight(float away) { return 0.; }
 bool isRim(float away) { return away > 0.; }
 float besideJack(vec2 p) { return fromPorts(p) > ${float(-REMOTE.rim)} ? .05 : -3.; }
@@ -188,7 +189,7 @@ const PANEL = HAS_CLICK_WHEEL ? `// The sides of the well that the wheel lies in
     if (ownNormal.y < -.9) color *= (1. - .4 * printShadow()) * besidePlugs(own.xz);`;
 const WHEEL = HAS_CLICK_WHEEL ? `  } else if (kind == 5) {
     // Flat gray plastic with a dull surface, and white print.
-    color = mix(vec3(.765, .777, .795), vec3(.95), ${inked('ring', 'own.xy')});
+    color = mix(${HAS_COLOR ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)'}, vec3(.95), ${inked('ring', 'own.xy')});
     rough = .55;
 ` : HAS_DOCK ? '' : `  } else if (kind == 4) {
     color = mix(color, vec3(.56, .56, .565), ${inked('ring', 'own.xy')});
@@ -234,6 +235,21 @@ const SHADES = HAS_CLICK_WHEEL ? `  if (kind == 4 || kind == 5) {
 // The backlit glass from left to right, beside its lamps, and how much of that light dark pixels let through. With a dock connector it is bluer.
 const LIT = HAS_DOCK ? ['vec3(.60, .66, .93)', 'vec3(.67, .74, .99)', 'vec3(.82, .87, 1.)', 'vec3(.44, .42, .60)']
   : ['vec3(.72, .77, .90)', 'vec3(.82, .87, .99)', 'vec3(.97, .98, 1.)', 'vec3(.66, .575, .60)'];
+// What a pixel shows. "picture" is its color, "idle" that of the bare rim and of the whole screen without power.
+const PIXEL = HAS_COLOR ? `
+  // By daylight the mirror behind the crystal gives back less than half, and little of the color. Lit, white is slightly blue.
+  vec3 shown = texture2D(lcd, soft / ${LCD_PIXELS}).rgb;
+  vec3 dull = mix(vec3(dot(shown, vec3(.3, .59, .11))), shown, .75);
+  shown = mix(shown, vec3(dot(shown, vec3(.3, .59, .11))), min(.6 * dot(slant, slant), .4)); // colors fade from the side
+  vec3 picture = mix((.035 + .5 * dull) * vec3(1., .985, .93) * daylight, (.03 + .97 * shown) * mix(vec3(.87, .915, 1.), vec3(.93, .96, 1.), across01) * mix(vec3(1.), hue, .5), light);
+  idle = vec3(.075, .075, .085) * (.6 + .4 * daylight);
+  glare *= .35;` : `
+  // Without the backlight, dark pixels cast a faint shadow on the mirror behind them.
+  float shadow = texture2D(lcd, (pixel - vec2(.35, .55)) / ${LCD_PIXELS}).a;
+  float ink = texture2D(lcd, soft / ${LCD_PIXELS}).a;
+  vec3 picture = mix(clear * (1. - .13 * shadow * (1. - light)), dark, ink);
+  // Dark pixels lose contrast from the side.
+  picture = mix(picture, clear, ink * min(.6 * dot(slant, slant), .4));`;
 const VERTEX = `
 precision highp float;
 attribute vec3 corner, normal;
@@ -382,7 +398,7 @@ vec3 screen(vec2 p, vec3 toEye, vec3 r) {
   vec3 clear = mix(vec3(.57, .59, .475) * daylight, lit, light);
   vec3 dark = mix(vec3(.335, .29, .185) * daylight, lit * ${LIT[3]}, light);
 
-  vec2 pixel = at01 * vec2(160., 128.);
+  vec2 pixel = at01 * ${LCD_PIXELS};
   vec2 soft = floor(pixel) + .5;
   vec2 width = max(fwidth(pixel), 1e-4);
   if (square < .5) {
@@ -390,20 +406,14 @@ vec3 screen(vec2 p, vec3 toEye, vec3 r) {
     vec2 edge = floor(pixel + .5);
     soft = edge + clamp((pixel - edge) / width, -.5, .5);
   }
-  float inside = step(0., at01.x) * step(at01.x, 1.) * step(0., at01.y) * step(at01.y, 1.);
-  // Without the backlight, dark pixels cast a faint shadow on the mirror behind them.
-  float shadow = texture2D(lcd, (pixel - vec2(.35, .55)) / vec2(160., 128.)).a;
-  float ink = texture2D(lcd, soft / vec2(160., 128.)).a;
-  vec3 picture = mix(clear * (1. - .13 * shadow * (1. - light)), dark, ink);
-  // Dark pixels lose contrast from the side.
-  picture = mix(picture, clear, ink * min(.6 * dot(slant, slant), .4));
+  float inside = step(0., at01.x) * step(at01.x, 1.) * step(0., at01.y) * step(at01.y, 1.);${PIXEL}
   // How much of this spot the gaps between pixels cover: measured, not sampled, so that small sizes show an even grid.
   // It fades out where screen pixels are too few to draw it.
   vec2 low = pixel - width / 2., high = pixel + width / 2.;
   vec2 gaps = (floor(high) - floor(low)) * GAP + max(fract(high) - 1. + GAP, 0.) - max(fract(low) - 1. + GAP, 0.);
   gaps = clamp(gaps / width, 0., 1.);
   float gap = (1. - (1. - gaps.x) * (1. - gaps.y)) * near(max(width.x, width.y), .4, .6);
-  vec3 color = mix(idle, picture, inside * awake * (1. - .4 * gap));${HAS_CLICK_WHEEL ? `
+  vec3 color = mix(idle, picture, inside * awake * (1. - ${HAS_COLOR ? '.15' : '.4'} * gap));${HAS_CLICK_WHEEL && !HAS_COLOR ? `
   color = mix(color, lit * .95, light * (1. - inside)); // in photos of lit units the bare rim glows too` : ''}
 
   float edge = -box(p, vec2(${float(LAYOUT.window.width / 2)}, ${float(LAYOUT.window.height / 2)}), ${float(LAYOUT.window.corner)});
@@ -423,14 +433,14 @@ ${FRONT}
 ${TOP_EDGE}${BESIDE_CABLE}
 // Little light reaches the place where a plug meets the top edge.
 float besidePlugs(vec2 p) {
-  float earphones = max(length(p - ${pair([0, LINE])}) - ${float(EARPHONES.wide)}, 0.) + plugsOut.y;
+  float earphones = max(length(p - ${pair([JACK_X, LINE])}) - ${float(EARPHONES.wide)}, 0.) + plugsOut.y;
   return besideCable(p) * (1. - .4 * exp(-earphones / 1.2));
 }
 // How high the top edge stands there, as in ports.js: a rounded rim beside each opening, and the Hold switch in its slot.
 float portHeight(vec2 p) {
   float away = fromPorts(p);
   if (isRim(away)) return rimHeight(away);
-  if (p.x < ${float(ASIDE / 2)}) return besideJack(p);
+  if (p.x ${ASIDE < 0 ? '>' : '<'} ${float(ASIDE / 2)}) return besideJack(p);
   vec2 knob = p - vec2(holdAt, 0.);
   return ${HAS_DOCK ? '' : `${within(RIDGE, 'knob')} < 0. ? .4 : `}${within(KNOB, 'knob')} < 0. ? .12 : -1.2;
 }
