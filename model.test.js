@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LAYOUT, buildParts } from './model.js?v=8e1a3de781';
-import { HOLD_TRAVEL_MM, PLUG_MM, SOCKET } from './ports.js?v=8e1a3de781';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=8e1a3de781';
+import { LAYOUT, buildParts } from './model.js?v=2a12c70ed0';
+import { CABLE, EARPHONES, HOLD_TRAVEL_MM, PLUG_MM, SOCKET } from './ports.js?v=2a12c70ed0';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=2a12c70ed0';
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 
@@ -68,6 +68,13 @@ test('a standard FireWire plug fits: the hole in the shell is 11.3 x 6.2 mm', ()
 test('a standard headphone plug fits: the jack is at least 14 mm deep', () => {
   const [, y] = bounds('jack');
   assert.ok(PLUG_MM === 14 && y[1] - y[0] >= PLUG_MM - 1, `${y}`); // its sleeve starts 0.95 mm below the plate
+});
+
+test('both plugs sit in their ports, side by side', () => {
+  const [cable, earphones] = [bounds('cable'), bounds('earphones')];
+  near([cable[1][1] + 50.95, earphones[1][1] + 50.95], [CABLE.shell, PLUG_MM + 0.95], 0.05);
+  near([[-51 - cable[1][0], -51 - earphones[1][0]]], [[CABLE.sleeve, EARPHONES.sleeve]], 0.1);
+  assert.ok(cable[0][1] < -4 && earphones[0][0] > -3.1, 'they do not touch');
 });
 
 test('the Hold switch has the size measured from photos', () => {

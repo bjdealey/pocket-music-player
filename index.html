@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=8e1a3de781">
-<link rel="apple-touch-icon" href="icon.png?v=8e1a3de781">
+<link rel="icon" href="icon.png?v=2a12c70ed0">
+<link rel="apple-touch-icon" href="icon.png?v=2a12c70ed0">
 <title>Music player</title>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
@@ -16,7 +16,7 @@
   button, a { touch-action: manipulation; } /* two quick taps are two presses, not a zoom */
   body { --mm: 4px; margin: 0; min-height: 100vh; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px 12px; box-sizing: border-box; background: light-dark(#e4e5e7, #121212); color: light-dark(#222, #d2d2d4); font: 16px/1.4 Arial, Helvetica, sans-serif;
     --print: light-dark(#55585c, #b4b6b9); }
-  main { display: grid; align-content: center; justify-items: center; gap: 14px; overflow-x: clip; }
+  main { display: grid; align-content: center; justify-items: center; gap: 14px; margin: 0 -12px; padding: 0 12px; overflow-x: clip; }
   /* The canvas draws the solid body. The faces lie on it as page elements, so every control still works when turned. */
   .stage { position: relative; width: 100%; height: calc(122 * var(--mm)); perspective: calc(400 * var(--mm)); cursor: grab; }
   /* A finger on the player turns it, whichever way it faces. Beside it, the page scrolls. */
@@ -24,14 +24,15 @@
   .grab, .ipod, .ipod * { touch-action: none; }
   .stage:active { cursor: grabbing; }
   .full .stage:active { cursor: auto; }
-  .body { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  /* Wider than the stage, and higher while something is plugged in, so that a cord leaves at the window's edge. */
+  .body { position: absolute; left: -12px; bottom: 0; width: calc(100% + 24px); height: calc(100% + var(--above, 0px)); pointer-events: none; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
   .ipod { position: absolute; left: calc(50% - 30.9 * var(--mm)); top: calc(50% - 51 * var(--mm)); width: calc(61.8 * var(--mm)); height: calc(102 * var(--mm)); transform-style: preserve-3d; transform: translateZ(calc(-9.95 * var(--mm))) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
     pointer-events: none; } /* its own plane runs through the middle of the body and would cover Hold */
   .front, .top { pointer-events: auto; position: absolute; left: 0; width: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
   .front { transform: translateZ(calc(9.95 * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=8e1a3de781) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=2a12c70ed0) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -60,13 +61,28 @@
   .square, .square .ipod, .square .front { perspective: none; transform: none; transform-style: flat; }
   .square .top { opacity: 0; pointer-events: none; } /* hidden, but Hold stays reachable by keyboard */
   #hold { position: absolute; top: 50%; translate: -50% -50%; left: 75.7%; width: calc(14 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
-  #hold:focus-visible { outline: 3px solid #1c62c4; outline-offset: -3px; border-radius: 6px; }
+  .port { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: calc(10 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .port[data-plug=cable] { left: 24.27%; width: calc(14.4 * var(--mm)); }
+  .plug { position: absolute; left: 50%; top: 50%; min-height: 44px; margin-top: -22px; transform-origin: 0 50%; touch-action: none; cursor: grab; }
+  .plug:active { cursor: grabbing; }
+  /* Safari only notices a touch within the box, so that goes up to the top of the page. */
+  .cords { position: absolute; left: 0; top: -100vh; width: 100%; height: calc(100% + 100vh); overflow: visible; fill: none; stroke: #0000; pointer-events: none; touch-action: none; }
+  .cords path { transform-box: view-box; transform: translate(50%, calc(50% + 50vh)); pointer-events: stroke; touch-action: none; cursor: grab; }
+  .cords path:active { cursor: grabbing; }
+  /* In Safari on iPhones the page ends below the clock, on a bar of the same color. A cord fades out there instead of being cut. */
+  @supports (-webkit-touch-callout: none) { @media (display-mode: browser) { .plugged .body { mask: linear-gradient(#0000, #000 calc(9 * var(--mm))); } } }
+  .full :is(.plug, .cords) { display: none; }
+  .top button:focus-visible { outline: 3px solid #1c62c4; outline-offset: -3px; border-radius: 6px; }
 
   .caption { margin: 0; max-width: 34em; text-align: center; text-wrap: balance; color: var(--print); }
+  .captions { display: grid; justify-items: center; } /* one over the other, so that the player does not move when they change */
+  .captions > * { grid-area: 1 / 1; }
+  .caption.off { visibility: hidden; }
   #card { width: calc(85.6 * var(--mm)); height: 20px; border-radius: 3px; background: var(--print); }
 
   /* The front fills the whole screen, and goes on past its edges. The background is its color, for the browser's own bars. */
   .full { overflow: hidden; background: #ededed; }
+  .full .body { left: 0; width: 100%; height: 100%; }
   .full .stage { position: fixed; inset: 0; height: auto; cursor: auto; touch-action: none; }
   .full .body, .full .front { filter: none; }
   .full .stage:not(.modelled) .front { mask: linear-gradient(90deg, #0000 3%, #000 10% 90%, #0000 97%), linear-gradient(#0000 2%, #000 6% 94%, #0000 98%); mask-composite: intersect; } /* hides the picture's own edges */
@@ -81,6 +97,8 @@
 <div class="grab"></div>
 <div class="ipod" role="group" aria-label="player">
   <div class="top">
+    <button class="port" data-plug="cable" role="switch" aria-checked="false" aria-label="FireWire cable" title="FireWire port"></button>
+    <button class="port" data-plug="earphones" role="switch" aria-checked="false" aria-label="Earphones" title="Headphone jack"></button>
     <button id="hold" role="switch" aria-checked="false" aria-label="Hold" title="Hold switch"></button>
   </div>
   <div class="front">
@@ -96,24 +114,31 @@
   </div>
   </div>
 </div>
+<svg class="cords" aria-hidden="true"><path data-plug="cable" /><path data-plug="earphones" /></svg>
+<div class="plug" data-plug="cable" hidden></div>
+<div class="plug" data-plug="earphones" hidden></div>
 </div>
-<p class="caption">Drag the wheel to scroll. Drag the body to turn it, and tap it twice to face the front.</p>
+<div class="captions">
+<p class="caption">Drag the wheel to scroll. Drag the body to turn it, and tap it twice to face the front. Tap a port on its top edge to plug in a cable.</p>
+<p class="caption off" id="unplug">Press Menu, or tap the cable or pull it, to take it out.</p>
+</div>
 <div id="card" hidden></div>
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setLocked, tick, titleOf, tuned } from './ipod.js?v=8e1a3de781';
-  import { WIDTH, HEIGHT, draw } from './screen.js?v=8e1a3de781';
-  import { createBody } from './body.js?v=8e1a3de781';
-  import { createPress } from './press.js?v=8e1a3de781';
-  import { createSound } from './sound.js?v=8e1a3de781';
-  import { applyTuning, tuning } from './tuning.js?v=8e1a3de781';
-  import { createTilt } from './tilt.js?v=8e1a3de781';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=8e1a3de781';
-  import { LAYOUT } from './model.js?v=8e1a3de781';
-  import { NAME } from './brands.js?v=8e1a3de781';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=8e1a3de781';
-  import { BODY, axes, pointOnFront, shortestTurn } from './view.js?v=8e1a3de781';
+  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=2a12c70ed0';
+  import { WIDTH, HEIGHT, draw } from './screen.js?v=2a12c70ed0';
+  import { createBody, outOf, pluggedAt } from './body.js?v=2a12c70ed0';
+  import { createPress } from './press.js?v=2a12c70ed0';
+  import { createSound } from './sound.js?v=2a12c70ed0';
+  import { applyTuning, tuning } from './tuning.js?v=2a12c70ed0';
+  import { createTilt } from './tilt.js?v=2a12c70ed0';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=2a12c70ed0';
+  import { LAYOUT } from './model.js?v=2a12c70ed0';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=2a12c70ed0';
+  import { NAME } from './brands.js?v=2a12c70ed0';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=2a12c70ed0';
+  import { BODY, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=2a12c70ed0';
 
   const LCD_MM = 38.4;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -151,7 +176,7 @@
   function resize() {
     const main = document.querySelector('main');
     document.body.classList.toggle('full', isFull());
-    const wide = (main.clientWidth - 2) / BODY.width;
+    const wide = (main.clientWidth - 26) / BODY.width;
     const room = { 'Fit Window': Math.min(wide, (innerHeight - 72) / 125), Large: wide }[simulator.size];
     let mm = simulator.density;
     if (room) {
@@ -191,13 +216,19 @@
   const drawBody = () => { waiting ||= requestAnimationFrame(paintBody); };
   function paintBody() {
     waiting = 0;
-    const { width, height } = stage.getBoundingClientRect();
+    const box = stage.getBoundingClientRect();
+    const isPlugged = !isFull() && plugs.some(({ name }) => pose[name]);
+    const above = isPlugged ? Math.max(box.top + scrollY, 0) : 0; // up to the top of the page
+    stage.classList.toggle('plugged', isPlugged);
+    stage.style.setProperty('--above', `${above}px`);
+    const cords = placePlugs((box.height / 2 + above) / millimetre());
+    const [width, height] = [box.width + (isFull() ? 0 : 24), box.height + above];
     // Drawn larger than shown, then shrunk: that smooths reflections and etching, which the browser's own smoothing skips.
     // The pixels of a phone are too small to need it, and its graphics chip has enough to do.
     const finer = devicePixelRatio >= 3 ? 1 : Math.max(1, Math.min(2, Math.sqrt(MOST_PIXELS / (width * height)) / devicePixelRatio));
     const [w, h] = [width, height].map((size) => Math.round(size * devicePixelRatio * finer));
     if (bodyCanvas.width !== w || bodyCanvas.height !== h) Object.assign(bodyCanvas, { width: w, height: h });
-    body?.draw(seen, width / millimetre(), height / millimetre(), pose, isFull() ? { ...fit, lit: tilt } : fit);
+    body?.draw(seen, width / millimetre(), box.height / millimetre(), pose, isFull() ? { ...fit, lit: tilt } : { ...fit, above: above / millimetre(), cords });
   }
 
   // Until the model has loaded, if it cannot, or while the browser takes the graphics away, its picture shows instead.
@@ -253,10 +284,10 @@
   }, { capture: true });
 
   // Where the moving parts are, and how many milliseconds each takes from one end to the other.
-  const TRAVEL_MS = { hold: 110, light: 180, awake: 250 };
+  const TRAVEL_MS = { hold: 110, light: 180, awake: 250, cable: 550, earphones: 550 };
   const presses = Object.fromEntries(['menu', 'next', 'play', 'previous', 'select'].map((name) => [name, createPress()]));
   const goal = { turned: 0, ...Object.fromEntries([...Object.keys(TRAVEL_MS), ...Object.keys(presses)].map((part) => [part, 0])) };
-  const pose = { ...goal, lean: [0, 0] };
+  const pose = { ...goal, lean: [0, 0], loose: {} };
   const WHEEL_LAG_MS = 25; // the wheel has weight: it follows the finger a moment late
   let moving = 0;
   function move(change) {
@@ -281,6 +312,135 @@
     moving = requestAnimationFrame(frame);
   }
 
+  // Browsers sometimes never say that a finger has left. A new first finger means that all earlier ones have.
+  const isTaken = (holder, event) => holder !== null && !event.isPrimary;
+  const ENDINGS = ['pointerup', 'pointercancel', 'lostpointercapture'];
+
+  // Safari on iPhones loses some of the clicks it makes from taps. So a finger counts by itself, and clicks are left to mouse and keyboard.
+  function onPress(button, run) {
+    let finger = null;
+    let done = -Infinity;
+    button.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
+    button.addEventListener('pointerdown', (event) => { if (event.pointerType !== 'mouse') finger = { id: event.pointerId, x: event.clientX, y: event.clientY }; });
+    button.addEventListener('pointerup', (event) => {
+      if (event.pointerId !== finger?.id) return;
+      const isTap = Math.hypot(event.clientX - finger.x, event.clientY - finger.y) < 12;
+      finger = null;
+      if (!isTap) return;
+      done = event.timeStamp;
+      run();
+    });
+    button.addEventListener('click', (event) => { if (event.timeStamp - done > 500) run(); });
+  }
+
+  // The plugs on the top edge. Each has a port to press, which plugs it in, and a place to take hold of it, laid over its picture.
+  const plugs = Object.entries(PLUGS).map(([name, { wide, sleeve, radius }]) => ({
+    name, wide: 2 * wide, long: sleeve + 2, thick: 2 * radius, cord: createCord(name),
+    ...Object.fromEntries([['port', '.port'], ['handle', '.plug'], ['path', '.cords path']].map(([part, kind]) => [part, document.querySelector(`${kind}[data-plug=${name}]`)])),
+  }));
+  const along = ({ name }, out, up) => seenAt(seen, placeOn(seen, name, out, up, pose.loose[name])).map((part) => part * millimetre());
+  const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cordsMoved = 0; // when they last did, or 0 when they hang still
+  // Moves the cords on, and lays the places to take hold of over the picture. "top" is how far the picture goes up from its middle.
+  function placePlugs(top) {
+    const skins = {};
+    const now = performance.now();
+    const passed = cordsMoved ? Math.min((now - cordsMoved) / 1000, 0.05) : 1 / 60;
+    cordsMoved = 0;
+    for (const plug of plugs) {
+      plug.handle.hidden = !isModelled() || !pose[plug.name];
+      if (pose[plug.name] === 0 || pose[plug.name] === 1) delete pose.loose[plug.name];
+      if (!pose[plug.name] || isFull()) {
+        plug.cord.reset();
+        plug.path.removeAttribute('d');
+        continue;
+      }
+      const out = outOf(pose[plug.name]);
+      const { nodes, moves } = plug.cord.follow(seen, out, top, passed, { loose: pose.loose[plug.name], calm: isStill() });
+      if (moves) cordsMoved = now;
+      skins[plug.name] = skinOf(plug.name, nodes, seen);
+      if (plug.handle.hidden) continue;
+      plug.path.setAttribute('d', `M${nodes.map((node) => seenNode(node).map((part) => (part * millimetre()).toFixed(1))).join('L')}`);
+      plug.path.style.strokeWidth = Math.max(plug.thick * millimetre(), 28);
+      const [[x, y], [endX, endY]] = [along(plug, out, 0), along(plug, out, plug.long)];
+      const thick = Math.max(plug.wide * millimetre(), 44);
+      const length = Math.hypot(endX - x, endY - y);
+      const wide = Math.max(length, thick); // seen from its end, a plug is as long as it is thick, about its middle
+      Object.assign(plug.handle.style, { width: `${wide}px`, height: `${thick}px`, marginTop: `${-thick / 2}px`, transform: `translate(${x}px, ${y}px) rotate(${Math.atan2(endY - y, endX - x)}rad) translateX(${(length - wide) / 2}px)` });
+    }
+    if (cordsMoved) drawBody();
+    return skins;
+  }
+  let earphones = false;
+  const isIn = (name) => (name === 'cable' ? ipod.cable !== null : earphones);
+  const plugIn = (name, isPlugged) => act(() => { if (name === 'cable') setCable(ipod, isPlugged); else earphones = isPlugged; });
+  const PULLED_MM = 6; // let go nearer than this, and it goes back in
+  let pull = null;
+  for (const plug of plugs) {
+    const { name, port, handle } = plug;
+    port.addEventListener('mousedown', (event) => event.preventDefault()); // a click must not leave the keys on the port
+    onPress(port, () => plugIn(name, !isIn(name)));
+    handle.addEventListener('pointerdown', (event) => {
+      event.stopPropagation(); // it does not turn the player
+      if (event.button !== 0 || !isIn(name) || isTaken(pull, event)) return;
+      pull = { name, id: event.pointerId, x: event.clientX, y: event.clientY, out: 0, isDragged: false, isFree: false, wasFree: false };
+      handle.setPointerCapture(event.pointerId);
+    });
+    handle.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== pull?.id || pull.name !== name) return;
+      const [dx, dy] = [event.clientX - pull.x, event.clientY - pull.y];
+      pull.isDragged ||= Math.hypot(dx, dy) > 8;
+      if (!pull.isDragged) return;
+      // How far a millimetre of the plug's way out goes on the screen. When it points at the viewer, any direction will do.
+      const [[x, y], [toX, toY]] = [along(plug, 0, 0), along(plug, 1, 0)];
+      const step = Math.hypot(toX - x, toY - y);
+      const isSideways = step > 0.35 * millimetre();
+      const far = Math.hypot(dx, dy) || 1;
+      const way = isSideways ? [(toX - x) / step, (toY - y) / step] : [dx / far, dy / far];
+      const pulled = dx * way[0] + dy * way[1];
+      const clear = CLEAR * (isSideways ? step : millimetre());
+      // Once clear of its port the plug goes wherever the finger goes. Brought back over the port, it slides in again.
+      pull.isFree = pull.isFree ? pulled > 0.7 * clear || Math.abs(dx * way[1] - dy * way[0]) > 8 * millimetre() : pulled > clear;
+      pull.wasFree ||= pull.isFree;
+      delete pose.loose[name];
+      if (pull.isFree) ({ out: pull.out, loose: pose.loose[name] } = carried(seen, name, ...way.map((part, i) => ([dx, dy][i] - part * clear) / millimetre())));
+      else pull.out = Math.max((pulled / clear) * CLEAR, 0);
+      goal[name] = pose[name] = pluggedAt(pull.out);
+      drawBody();
+    });
+    for (const ending of ENDINGS) handle.addEventListener(ending, (event) => {
+      if (event.pointerId !== pull?.id || pull.name !== name) return;
+      const { isDragged, isFree, wasFree, out } = pull;
+      pull = null;
+      const isLeaving = ending === 'pointerup' && (!isDragged || isFree || (!wasFree && out > PULLED_MM));
+      if (isLeaving) plugIn(name, false);
+      else render(); // back in
+    });
+
+    // The cord itself follows a finger too.
+    let grabbed = null;
+    const place = (event) => { const box = stage.getBoundingClientRect(); return [(event.clientX - box.left - box.width / 2) / millimetre(), (event.clientY - box.top - box.height / 2) / millimetre()]; };
+    plug.path.addEventListener('pointerdown', (event) => {
+      event.stopPropagation();
+      if (event.button !== 0 || isTaken(grabbed, event)) return;
+      grabbed = event.pointerId;
+      plug.path.setPointerCapture(event.pointerId);
+      plug.cord.hold(...place(event));
+      drawBody();
+    });
+    plug.path.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== grabbed) return;
+      plug.cord.pull(seen, ...place(event));
+      drawBody();
+    });
+    for (const ending of ENDINGS) plug.path.addEventListener(ending, (event) => {
+      if (event.pointerId !== grabbed) return;
+      grabbed = null;
+      plug.cord.letGo();
+      drawBody();
+    });
+  }
+
   let turning = 0;
   function show(name) {
     cancelAnimationFrame(turning);
@@ -299,15 +459,12 @@
   }
 
   const ON_IPOD = '.grab, .ipod';
-  // Safari can scroll, select or magnify in spite of the styles, so touches on the player are kept from it. Hold and the song need their click.
+  // Safari can scroll, select or magnify in spite of the styles, so touches on the player are kept from it. The song needs its click, and the top edge sees to itself.
   for (const name of ['touchstart', 'touchmove']) {
     stage.addEventListener(name, (event) => {
-      if (event.cancelable && event.target.closest(ON_IPOD) && !event.target.closest('#hold, #song')) event.preventDefault();
+      if (event.cancelable && event.target.closest(`${ON_IPOD}, .plug, .cords`) && !event.target.closest('.top button, #song')) event.preventDefault();
     }, { passive: false });
   }
-  // Browsers sometimes never say that a finger has left. A new first finger means that all earlier ones have.
-  const isTaken = (holder, event) => holder !== null && !event.isPrimary;
-  const ENDINGS = ['pointerup', 'pointercancel', 'lostpointercapture'];
   let grip = null;
   let tapped = -Infinity; // when the last tap on the body ended
   stage.addEventListener('pointerdown', (event) => {
@@ -334,7 +491,7 @@
   device.addEventListener('focusin', ({ target }) => {
     if (!target.matches(':focus-visible')) return;
     const [, down, out] = axes(seen);
-    if (target.id === 'hold') { if (down[2] > -0.3) show('Top'); } else if (out[2] < 0.3) show('Front');
+    if (target.closest('.top')) { if (down[2] > -0.3) show('Top'); } else if (out[2] < 0.3) show('Front');
   });
 
   function describe() {
@@ -355,7 +512,6 @@
   }
 
   // What the player's Simulator page asks of this one.
-  const HELP = document.querySelector('.caption').textContent;
   function carryOut() {
     const { request } = simulator;
     simulator.request = null;
@@ -378,9 +534,7 @@
     const kept = { version: ipod.version, size: simulator.size, tilt: simulator.tilt, tuning: { ...tuning } };
     if (Object.keys(kept).some((name) => JSON.stringify(kept[name]) !== JSON.stringify(saved[name]))) save(kept);
     card.hidden = current(ipod).control?.key !== 'density';
-    const help = cableMessage(ipod) ? 'Press Menu to take the cable out.' : HELP;
-    const caption = document.querySelector('.caption');
-    if (caption.textContent !== help) caption.textContent = help;
+    for (const caption of document.querySelectorAll('.caption')) caption.classList.toggle('off', (caption.id === 'unplug') !== Boolean(cableMessage(ipod)));
   }
   async function copyValues(screen) {
     try {
@@ -400,6 +554,10 @@
     shown = picture;
     canvas.classList.toggle('lit', ipod.lit);
     if (goal.light !== Number(ipod.lit) || goal.awake !== Number(ipod.on)) move({ light: Number(ipod.lit), awake: Number(ipod.on) });
+    for (const { name, port } of plugs) {
+      if (port.ariaChecked !== String(isIn(name))) port.ariaChecked = isIn(name);
+      if (pull?.name !== name && goal[name] !== Number(isIn(name))) move({ [name]: Number(isIn(name)) });
+    }
     const spoken = describe();
     if (status.textContent !== spoken) status.textContent = spoken;
     const song = ipod.queue && nowPlaying(ipod);
@@ -533,7 +691,7 @@
   const keysDown = new Map();
   addEventListener('keydown', (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    if (event.target.closest('#hold') && event.key === ' ' || event.target.closest('#hold, #song') && event.key === 'Enter') return;
+    if (event.target.closest('.top button') && event.key === ' ' || event.target.closest('.top button, #song') && event.key === 'Enter') return;
     const focused = event.target.dataset?.button;
     const button = focused && (event.key === 'Enter' || event.key === ' ') ? focused : BUTTON_KEYS[event.key];
     if (!button && !TURN_KEYS[event.key]) return;
@@ -556,9 +714,10 @@
     up(button);
   });
 
-  document.querySelector('#hold').addEventListener('click', ({ currentTarget }) => act(() => {
+  const hold = document.querySelector('#hold');
+  onPress(hold, () => act(() => {
     setLocked(ipod, !ipod.locked);
-    currentTarget.setAttribute('aria-checked', ipod.locked);
+    hold.setAttribute('aria-checked', ipod.locked);
     move({ hold: Number(ipod.locked) });
   }));
   stage.addEventListener('contextmenu', (event) => event.preventDefault());

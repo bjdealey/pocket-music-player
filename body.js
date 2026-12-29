@@ -1,10 +1,11 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { BODY, EYE, axes } from './view.js?v=8e1a3de781';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=8e1a3de781';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=8e1a3de781';
-import { ASIDE, HOLD_TRAVEL_MM, KNOB, LINE, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js?v=8e1a3de781';
-import { paintRoom } from './room.js?v=8e1a3de781';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=8e1a3de781';
+import { SKIN_INDICES, shiftOf } from './cords.js?v=2a12c70ed0';
+import { BODY, EYE, axes } from './view.js?v=2a12c70ed0';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=2a12c70ed0';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=2a12c70ed0';
+import { ASIDE, CABLE, CORD, EARPHONES, HOLD_TRAVEL_MM, KNOB, LINE, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js?v=2a12c70ed0';
+import { paintRoom } from './room.js?v=2a12c70ed0';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=2a12c70ed0';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
@@ -21,7 +22,12 @@ function sunkPlane(name, pose) {
   return way ? [-pressed * TIP * HINGE, ...way.map((part) => pressed * TIP * part)] : [0, 0, 0];
 }
 const ROOM_MM = 260; // from the iPod to each side of the room it reflects
-const KINDS = ['fitting', 'clear', 'steel', 'panel', 'button', 'wheel', 'gap', 'screen'];
+const KINDS = ['fitting', 'clear', 'steel', 'panel', 'button', 'wheel', 'gap', 'screen', 'plug'];
+const PLUGS = ['cable', 'earphones'];
+const OUT_MM = 130; // how far a plug goes before it is gone
+// How far out a plug is, in millimetres, when it is this far in, from 0 to 1. It lands gently. pluggedAt is the other way round.
+export const outOf = (plugged) => OUT_MM * (1 - plugged) ** 2;
+export const pluggedAt = (out) => 1 - Math.sqrt(Math.min(Math.max(out / OUT_MM, 0), 1));
 // Looking in through the front, the clear layer makes the white behind it look nearer than it is. From the side it shows where
 // it really lies, this much deeper.
 const DEEPER_MM = 0.45;
@@ -42,7 +48,9 @@ attribute vec3 corner, normal;
 attribute vec4 tint;
 uniform mat3 turn, stands; // how the light meets the body, and how the body is shown: the same but for Fill Screen
 uniform vec2 stage;
+uniform float above; // how much further up than the stage the picture goes
 uniform vec3 shift, sunk;
+uniform float movesFrom; // only what lies further forward than this moves forward or back
 uniform vec2 wider; // how much wider and taller the body is, to each side
 varying vec3 at, facing, own, ownNormal;
 varying vec4 dyed;
@@ -61,13 +69,13 @@ void main() {
   own = place;
   ownNormal = normal;
   low = dot(sunk, vec3(1., place.xy - vec2(0., ${float(LAYOUT.wheel.y)})));
-  place += vec3(shift.xy, shift.z * step(8., place.z) - low);
+  place += vec3(shift.xy, shift.z * step(movesFrom, place.z) - low);
   at = turn * place - vec3(0., 0., ${float(BODY.depth / 2)});
   vec3 shown = stands * place - vec3(0., 0., ${float(BODY.depth / 2)});
   facing = turn * (normal + vec3(sunk.yz * normal.z, 0.));
   dyed = tint;
   float w = 1. - shown.z / ${float(EYE)};
-  gl_Position = vec4(shown.x * 2. / stage.x, -shown.y * 2. / stage.y, -shown.z / 200. * w, w);
+  gl_Position = vec4(shown.x * 2. / stage.x, -(shown.y * 2. + above * w) / (stage.y + above), -shown.z / 200. * w, w);
 }`;
 
 const FRAGMENT = `
@@ -80,6 +88,7 @@ uniform float light, awake, turned, square;
 uniform vec3 selectSunk, shift;
 uniform vec2 wider;
 uniform float holdAt; // how far the Hold switch has slid to the right
+uniform vec2 plugsOut; // how far out the FireWire cable and the earphones are, in millimetres
 uniform vec4 held; // Menu, Next, Play and Previous
 varying float low;
 varying vec3 at, facing, own, ownNormal;
@@ -269,6 +278,12 @@ float fromPorts(vec2 p) {
   float cut = (socket.x + abs(socket.y) - ${float((SOCKET.wide + SOCKET.high) / 2 - SOCKET.cut)}) * ${float(Math.SQRT1_2)};
   return min(min(max(box(socket, ${pair([SOCKET.wide / 2, SOCKET.high / 2])}, ${float(SOCKET.corner)}), cut) - ${float(SHELL)}, length(p - ${pair([0, LINE])}) - ${float(WELL)}), ${within(SLOT, 'p')});
 }
+// Little light reaches the place where a plug meets the top edge.
+float besidePlugs(vec2 p) {
+  float cable = max(box(p - ${pair(SOCKET.middle)}, ${pair([CABLE.wide, CABLE.high])}, ${float(CABLE.corner)}), 0.) + plugsOut.x;
+  float earphones = max(length(p - ${pair([0, LINE])}) - ${float(EARPHONES.wide)}, 0.) + plugsOut.y;
+  return (1. - .4 * exp(-cable / 1.4)) * (1. - .4 * exp(-earphones / 1.2));
+}
 // How high the top edge stands there, as in ports.js: a rounded rim beside each opening, and the Hold switch in its slot.
 float portHeight(vec2 p) {
   float away = fromPorts(p);
@@ -327,7 +342,7 @@ void main() {
     // Less light reaches the bottom of the ports.
     float z = -own.y - 50.95;
     open = mix(.8, 1., smoothstep(-7., 0., z));
-    if (own.y < -40.) open *= mix(1., portLight(own.xz + vec2(shift.x, 0.), z), smoothstep(-3., -1.5, z)); // deeper down, the colors already hold the shade
+    if (own.y < -40.) open *= mix(1., portLight(own.xz + vec2(shift.x, 0.), z), smoothstep(-3., -1.5, z)) * besidePlugs(own.xz); // deeper down, the colors already hold the shade
   } else if (kind == 2) {
     // The ports plate covers the edge of this opening.
     if (own.y < -49.7 && box(vec2(own.x, own.z - ${float((PLATE.back + 8) / 2)}), ${pair([PLATE.half - 0.05, (8 - PLATE.back) / 2 - 0.05])}, ${float(PLATE.corner)}) < 0.) discard;
@@ -345,7 +360,7 @@ void main() {
       open = 1. - .07 * smoothstep(0., .5, .5 - ringSunk(fromWheel) * smoothstep(0., 1., fromCuts(fromWheel))) * near(beside, 0., .9);
       open *= sunlight(fromWheel, own.z, 0.);
     } else if (beside < .2) open = mix(OUTER_GAP, 1., smoothstep(-.2, 0., own.z - ${float(LAYOUT.front)}));
-    if (ownNormal.y < -.9) color *= 1. - .4 * printShadow();
+    if (ownNormal.y < -.9) color *= (1. - .4 * printShadow()) * besidePlugs(own.xz);
   } else if (kind == 4) {
     color = mix(color, vec3(.56, .56, .565), ${inked('ring', 'own.xy')});
   } else if (kind == 5) {
@@ -355,6 +370,10 @@ void main() {
     color = vec3(.945, .945, .938) * (1. + .012 * speck);
     n = normalize(n + turn * vec3(speck, grain(p * 5. + 9.) - .5, 0.) * .03);
     rough = .5;
+  } else if (kind == 8) {
+    color = dyed.rgb;
+    metal = dyed.a;
+    rough = mix(.35, .12, metal);
   }
 
   if (kind == 4 || kind == 5) {
@@ -392,18 +411,19 @@ void main() {
 }`;
 
 const ATTRIBUTES = [['corner', 3], ['normal', 3], ['tint', 4]];
-const UNIFORMS = ['turn', 'stands', 'stage', 'shift', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider'];
+const UNIFORMS = ['turn', 'stands', 'stage', 'above', 'plugsOut', 'shift', 'movesFrom', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider'];
 // Resolves to { draw, setScreen }. Rejects when WebGL is unavailable.
 // draw takes the view, the stage size in millimetres and the pose: hold, light, awake (the LCD has power) and each button from 0 to 1, turned in degrees,
-// and lean: where on Select the finger is, from -1 to 1 across and down. "fitted" says that LCD pixels are whole on the page.
+// how far in the plugs are, from 0 to 1, loose: where a hand has carried them, as in cords.js, and lean: where on Select the finger is, from -1 to 1 across and down. "fitted" says that LCD pixels are whole on the page.
 // "wider" moves the edges of the body outwards, in millimetres to each side. "lit" is a view of its own for the light, for a body that keeps still.
+// "above" says how many millimetres the canvas goes on above the stage. "cords" holds the skin of each cord that shows.
 export async function createBody(canvas) {
   const gl = canvas.getContext('webgl', { antialias: true });
   if (!gl) throw new Error('WebGL is not available');
   const model = buildParts();
   const marks = paintMarks();
   const sides = paintRoom();
-  let uniforms, slots, parts, latest, pixels;
+  let uniforms, slots, parts, latest, pixels, skin, corners;
 
   function setUp() {
     gl.getExtension('OES_standard_derivatives');
@@ -454,6 +474,9 @@ export async function createBody(canvas) {
       gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
       return { name, kind, buffer, count: vertices.length / FLOATS_PER_VERTEX };
     });
+    [skin, corners] = [gl.createBuffer(), gl.createBuffer()];
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, corners);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, SKIN_INDICES, gl.STATIC_DRAW);
     gl.enable(gl.DEPTH_TEST);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
@@ -463,15 +486,30 @@ export async function createBody(canvas) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
   }
 
+  function drawCord(vertices) {
+    gl.uniform3f(uniforms.shift, 0, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, skin);
+    gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW);
+    const [corner, normal, tint] = slots.map(({ slot }) => slot);
+    gl.vertexAttribPointer(corner, 3, gl.FLOAT, false, 24, 0);
+    gl.vertexAttribPointer(normal, 3, gl.FLOAT, false, 24, 12);
+    gl.disableVertexAttribArray(tint);
+    gl.vertexAttrib4fv(tint, CORD);
+    gl.drawElements(gl.TRIANGLES, SKIN_INDICES.length, gl.UNSIGNED_SHORT, 0);
+    gl.enableVertexAttribArray(tint);
+  }
+
   function draw(...request) {
     latest = request;
-    const [view, width, height, pose, { fitted = true, wider = [0, 0], lit = view } = {}] = request;
+    const [view, width, height, pose, { fitted = true, wider = [0, 0], lit = view, above = 0, cords = {} } = {}] = request;
     gl.uniform2fv(uniforms.wider, wider);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix3fv(uniforms.turn, false, axes(lit).flat());
     gl.uniformMatrix3fv(uniforms.stands, false, axes(view).flat());
     gl.uniform2f(uniforms.stage, width, height);
+    gl.uniform1f(uniforms.above, above);
+    gl.uniform2fv(uniforms.plugsOut, PLUGS.map((name) => outOf(pose[name])));
     gl.uniform1f(uniforms.light, pose.light);
     gl.uniform1f(uniforms.awake, pose.awake);
     gl.uniform1f(uniforms.turned, (pose.turned * Math.PI) / 180);
@@ -480,7 +518,11 @@ export async function createBody(canvas) {
     gl.uniform1f(uniforms.holdAt, (1 - pose.hold) * HOLD_TRAVEL_MM);
     gl.uniform1f(uniforms.square, fitted && !view.yaw && !view.pitch ? 1 : 0);
     for (const { name, kind, buffer, count } of parts) {
-      gl.uniform3f(uniforms.shift, name === 'hold' ? (1 - pose.hold) * HOLD_TRAVEL_MM : 0, 0, name === 'panel' || name === 'surround' ? -DEEPER_MM * (1 - Math.abs(axes(view)[2][2])) : 0);
+      const isPlug = PLUGS.includes(name);
+      if (isPlug && (!pose[name] || wider[0])) continue; // gone, or beyond the edges of the screen
+      const moved = isPlug ? shiftOf(view, outOf(pose[name]), pose.loose[name]) : [name === 'hold' ? (1 - pose.hold) * HOLD_TRAVEL_MM : 0, 0, name === 'panel' || name === 'surround' ? -DEEPER_MM * (1 - Math.abs(axes(view)[2][2])) : 0];
+      gl.uniform3fv(uniforms.shift, moved);
+      gl.uniform1f(uniforms.movesFrom, isPlug ? -1000 : 8); // the edges of the window stay where they meet the body
       gl.uniform3fv(uniforms.sunk, sunkPlane(name, pose));
       gl.uniform1i(uniforms.kind, KINDS.indexOf(kind));
       gl[kind === 'clear' ? 'enable' : 'disable'](gl.BLEND);
@@ -491,6 +533,7 @@ export async function createBody(canvas) {
         offset += size;
       }
       gl.drawArrays(gl.TRIANGLES, 0, count);
+      if (cords[name]) drawCord(cords[name]);
     }
   }
 

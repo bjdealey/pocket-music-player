@@ -1,6 +1,6 @@
 // The top edge: the white plate, FireWire socket, headphone jack and Hold switch. Sizes were measured from photos of six
 // real units' top edges; how deep things go is estimated. See section 1 of docs/ipod-1g-spec.md.
-import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=8e1a3de781';
+import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=2a12c70ed0';
 
 const TOP = 50.95; // from the body's center to the plate
 export const HOLD_TRAVEL_MM = 1.7;
@@ -14,7 +14,7 @@ export const LINE = -1.75;
 // a plug fits only one way, and the tongue in it with contacts `pitch` apart. From a connector maker's drawing.
 export const SOCKET = { middle: [-ASIDE, LINE], wide: 11.3, high: 6.2, corner: 0.4, cut: 1.6, tongue: 6.9, core: 1.48, pitch: 2 };
 export const SHELL = 0.6; // the rolled front edge of the shell
-const DEEP = 8.5; // from the shell's front to the bottom of the socket, a guess
+const DEEP = 11; // from the shell's front to the bottom of the socket: a little more than the plug's shell
 // The headphone jack takes a 3.5 mm plug, 14 mm long.
 const BORE = 1.8;
 export const PLUG_MM = 14;
@@ -24,7 +24,12 @@ export const SLOT = [ASIDE - 6.275, ASIDE + 6.275, LINE - 3.7, LINE + 3.7, 1];
 export const KNOB = [9.75, 20.35, -5.36, 1.86, 0.85];
 export const RIDGE = [10.2, 10.85, -4.75, 1.25, 0.25];
 
+// What plugs in, as measured in photos of Apple's own cables: how far each part reaches above the plate, and half its width.
+export const CABLE = { shell: 10.8, wide: 7.2, high: 4.5, corner: 2.4, body: 15.3, sleeve: 24.3, sleeveWidth: 4.3, cord: 2.7 };
+export const EARPHONES = { seat: -0.95, wide: 3.05, body: 7.75, sleeve: 16.15, sleeveWidth: 1.6, cord: 1 };
+
 const WHITE = [0.93, 0.932, 0.925, 0];
+export const CORD = [0.945, 0.945, 0.938, 0];
 const CREAM = [0.88, 0.865, 0.82, 0];
 const BLUSH = [0.94, 0.85, 0.79, 0];
 const ORANGE = [0.93, 0.29, 0.05, 0];
@@ -49,6 +54,38 @@ function slab(across, along, [from, to], tint, corner = 0.08, round = 0.06) {
 
 // The soft raised rim around each opening, from its edge outwards.
 const lip = (width) => [[0, -0.12], [0.03, 0], [0.12, 0.14], [0.28, 0.2], [width - 0.32, 0.2], [width - 0.16, 0.14], [width - 0.05, 0.025], [width, 0]];
+
+// Apple's 6-pin FireWire cable and the plug of its earphones, both all the way in. cords.js adds the cords.
+export function plugParts() {
+  const { middle, wide, high, corner, cut } = SOCKET;
+  const box = distanceTo({ middle, halfWidth: wide / 2, halfHeight: high / 2, corner });
+  const shell = (x, y) => Math.max(box(x, y), (x - middle[0] - wide / 2 + Math.abs(y - middle[1]) - high / 2 + cut) * Math.SQRT1_2);
+  const grip = { halfWidth: CABLE.wide, halfHeight: CABLE.high, corner: CABLE.corner };
+  const base = 0.3;
+  const round = CABLE.corner - 0.2;
+  const atSocket = (vertices) => vertices.map((v) => v.with(0, v[0] + middle[0]).with(1, v[1] + middle[1]));
+  const { shell: deep, body, sleeve, sleeveWidth, cord } = CABLE;
+  const cable = [
+    ...dye(collar(middle, shell, [[-0.15, -deep], [-0.15, base]]), (v) => (v[2] < -DEEP / 2 ? CORD : STEEL)),
+    ...dye(collar(middle, shell, [[-0.13, 1.6 - deep], [-0.13, base]]), STEEL),
+    ...dye(face(middle, null, (x, y) => shell(x, y) + 0.15, -deep), CORD),
+    ...slab([middle[0] - 3.8, middle[0] + 3.8], [middle[1] - 1.3, middle[1] + 1.3], [-deep - 0.03, -deep], DARK, 0.2, 0.01), // the slot for the tongue
+    ...dye(atSocket([...cap(grip, 0.3, base, -1), ...wall(grip, [...curve(0.3, base + 0.3, -0.3, -1).reverse(), ...straight(base + 0.3, body - round), ...curve(round, body - round, round, 1)]), ...cap(grip, round, body, 1)]), CORD),
+    ...dye(spin([[sleeveWidth, body - 0.5], [sleeveWidth - 0.4, sleeve - 0.6], [sleeveWidth - 0.6, sleeve - 0.15], [sleeveWidth - 1, sleeve], [cord - 0.1, sleeve]].reverse(), { x: middle[0], y: middle[1] }), CORD),
+  ];
+
+  const { seat, wide: thick } = EARPHONES;
+  const tip = seat - PLUG_MM;
+  const metal = [[0.02, 0], [0.45, 0.12], [1.5, 1.6], [1.5, 1.85], [1.15, 3], [1.2, 3.3], [1.75, 3.9], [1.75, 4.6], [1.75, 5.4], [1.75, 7.7], [1.75, 8.5], [1.75, PLUG_MM]];
+  const rings = [[1.76, 4.6], [1.76, 5.4]];
+  const earphones = [
+    ...dye(spin(metal.map(([radius, z]) => [radius, tip + z]).reverse(), { x: 0, y: LINE }), STEEL),
+    ...[0, 3.1].flatMap((up) => dye(spin(rings.map(([radius, z]) => [radius, tip + z + up]).reverse(), { x: 0, y: LINE }), CORD)),
+    ...dye(spin([[1.7, seat], [thick - 0.15, seat], [thick, seat + 0.15], [thick, EARPHONES.body - 0.7], [thick - 0.2, EARPHONES.body - 0.2], [thick - 0.7, EARPHONES.body], [1.6, EARPHONES.body]].reverse(), { x: 0, y: LINE }), CORD),
+    ...dye(spin([[EARPHONES.sleeveWidth, EARPHONES.body - 0.2], [EARPHONES.sleeveWidth - 0.05, EARPHONES.sleeve - 0.2], [EARPHONES.sleeveWidth - 0.25, EARPHONES.sleeve], [EARPHONES.cord - 0.05, EARPHONES.sleeve]].reverse(), { x: 0, y: LINE }), CORD),
+  ];
+  return { cable: { kind: 'plug', vertices: stand(cable) }, earphones: { kind: 'plug', vertices: stand(earphones) } };
+}
 
 export function portParts() {
   const jack = [0, LINE];

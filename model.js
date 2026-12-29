@@ -1,7 +1,7 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { portParts } from './ports.js?v=8e1a3de781';
-import { band, boxDistance, curve, dome, dye, cap, range, spin, straight, surface, wall } from './shapes.js?v=8e1a3de781';
-import { BODY } from './view.js?v=8e1a3de781';
+import { plugParts, portParts } from './ports.js?v=2a12c70ed0';
+import { band, boxDistance, curve, dome, dye, cap, range, spin, straight, surface, wall } from './shapes.js?v=2a12c70ed0';
+import { BODY } from './view.js?v=2a12c70ed0';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
@@ -95,6 +95,7 @@ export function buildParts() {
     ], [0.065, 0.06, 0.058, 0]) },
     screen: { kind: 'screen', vertices: cap({ ...hole, y: 0 }, 0, LAYOUT.screenZ, 1).map((v) => v.with(1, v[1] + glass.y)) },
     ...portParts(),
+    ...plugParts(),
     steel: { kind: 'steel', vertices: [...wall(box, straight(SEAM, -6)), ...dome(box, -6, front - 6), ...band(box, { halfWidth: 29.7, halfHeight: 49.8, corner: 4.8 }, SEAM - 0.02)] },
     // Last, because everything behind it shows through.
     clear: { kind: 'clear', vertices: [...wall(box, [...straight(SEAM, front - 0.45), ...curve(0.45, front - 0.45, 0.45, 1)]), ...clearFront(box, front)] },

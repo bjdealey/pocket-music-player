@@ -14,6 +14,14 @@ export function axes({ yaw, pitch }) {
   return [[cy, sy * sp, -sy * cp], [0, cp, sp], [sy, -cy * sp, cy * cp]];
 }
 
+// Where a point of the body is seen, in millimetres from the middle of the stage. Points go from the body's center.
+export function seenAt(view, point) {
+  const own = axes(view);
+  const [x, y, z] = [0, 1, 2].map((i) => point[0] * own[0][i] + point[1] * own[1][i] + point[2] * own[2][i]);
+  const smaller = 1 - (z - BODY.depth / 2) / EYE;
+  return [x / smaller, y / smaller];
+}
+
 // Where a line of sight through (x, y) meets the front face, from the face's center. The front lies at z = 0 when unturned.
 export function pointOnFront(view, x, y) {
   const [right, down, out] = axes(view);
