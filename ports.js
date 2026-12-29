@@ -1,17 +1,18 @@
 // The top edge: FireWire socket, headphone jack and Hold switch, in a white plate, or on the second generation each in a white frame
 // of its own, with a cover over the socket. Sizes were measured from photos of real units' top edges; how deep things go is
-// estimated. See section 1 of docs/ipod-1g-spec.md and of docs/ipod-2g-spec.md.
-import { GENERATION } from './generation.js?v=ff6a0ef3e7';
-import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=ff6a0ef3e7';
+// estimated. See section 1 of docs/ipod-1g-spec.md and of docs/ipod-2g-spec.md. The third generation's own parts are in ports3.js.
+import { GENERATION, IS_THIRD } from './generation.js?v=3794a73fef';
+import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=3794a73fef';
+import { BODY } from './view.js?v=3794a73fef';
 
 const IS_SECOND = GENERATION === 2;
-const TOP = 50.95; // from the body's center to the plate
-export const HOLD_TRAVEL_MM = IS_SECOND ? 1.5 : 1.7;
+export const TOP = BODY.height / 2 - 0.05; // from the body's center to the plate
+export const HOLD_TRAVEL_MM = IS_THIRD ? 1.8 : IS_SECOND ? 1.5 : 1.7;
 export const PLATE = { half: 24, back: -7.05, front: 4.15, corner: 2 };
 
 // The jack is in the middle, with the FireWire socket and the Hold slot equally far to each side, all on one line.
-export const ASIDE = IS_SECOND ? 16.2 : 15.9;
-export const LINE = IS_SECOND ? -1.3 : -1.75;
+export const ASIDE = IS_THIRD ? 17.7 : IS_SECOND ? 16.2 : 15.9;
+export const LINE = IS_THIRD ? -1.15 : IS_SECOND ? -1.3 : -1.75;
 // The second generation's openings in the steel: two boxes and a circle, all as high, each with a frame this wide.
 export const OPENING = { wide: 16.2, high: 8.7, corner: 1.4, frame: 0.5 };
 const SINK = IS_SECOND ? 1.9 : 0; // how deep the socket lies, under its cover
@@ -28,34 +29,34 @@ const BORE = 1.8;
 export const PLUG_MM = 14;
 export const WELL = IS_SECOND ? OPENING.high / 2 - OPENING.frame : 3.75;
 // The Hold slot, and its switch and ridge where they sit when Hold is on: left, right, back, front, corner.
-export const SLOT = IS_SECOND ? [ASIDE - 7.6, ASIDE + 7.6, LINE - 3.85, LINE + 3.85, 0.9] : [ASIDE - 6.275, ASIDE + 6.275, LINE - 3.7, LINE + 3.7, 1];
-export const KNOB = IS_SECOND ? [8.75, 22.15, LINE - 3.75, LINE + 3.75, 0.8] : [9.75, 20.35, -5.36, 1.86, 0.85];
+export const SLOT = IS_THIRD ? [ASIDE - 6.5, ASIDE + 6.5, LINE - 1.9, LINE + 1.9, 1.9] : IS_SECOND ? [ASIDE - 7.6, ASIDE + 7.6, LINE - 3.85, LINE + 3.85, 0.9] : [ASIDE - 6.275, ASIDE + 6.275, LINE - 3.7, LINE + 3.7, 1];
+export const KNOB = IS_THIRD ? [SLOT[0] + 0.1, SLOT[1] - 1.82, LINE - 1.8, LINE + 1.8, 1.8] : IS_SECOND ? [8.75, 22.15, LINE - 3.75, LINE + 3.75, 0.8] : [9.75, 20.35, -5.36, 1.86, 0.85];
 export const RIDGE = IS_SECOND ? [15.03, 15.87, LINE - 3.25, LINE + 3.25, 0.4] : [10.2, 10.85, -4.75, 1.25, 0.25];
 
 // What plugs in, as measured in photos of Apple's own cables: how far each part reaches above the plate, and half its width.
 export const CABLE = { shell: 10.8, wide: 7.2, high: 4.5, corner: 2.4, body: 15.3, sleeve: 24.3, ...(IS_SECOND ? { sleeveWidth: 3.4, cord: 2 } : { sleeveWidth: 4.3, cord: 2.7 }) };
-export const EARPHONES = { seat: -0.95, wide: 3.05, body: 7.75, sleeve: 16.15, sleeveWidth: 1.6, cord: 1 };
+export const EARPHONES = { seat: IS_THIRD ? 0.06 : -0.95, wide: 3.05, body: 7.75, sleeve: 16.15, sleeveWidth: 1.6, cord: 1 };
 
-const WHITE = [0.93, 0.932, 0.925, 0];
+export const WHITE = [0.93, 0.932, 0.925, 0];
 export const CORD = [0.945, 0.945, 0.938, 0];
 const CREAM = [0.88, 0.865, 0.82, 0];
 const BLUSH = [0.94, 0.85, 0.79, 0];
-const ORANGE = [0.93, 0.29, 0.05, 0];
-const SHADE = [0.5, 0.49, 0.47, 0];
-const DARK = [0.1, 0.095, 0.09, 0];
-const STEEL = [0.78, 0.77, 0.74, 1];
+export const ORANGE = [0.93, 0.29, 0.05, 0];
+export const SHADE = [0.5, 0.49, 0.47, 0];
+export const DARK = [0.1, 0.095, 0.09, 0];
+export const STEEL = [0.78, 0.77, 0.74, 1];
 const INSIDE = [0.68, 0.67, 0.64, 0.25]; // the shell's own metal, dull and out of the light
-const GOLD = [0.95, 0.72, 0.36, 1];
+export const GOLD = [0.95, 0.72, 0.36, 1];
 const RUBBER = [0.74, 0.73, 0.69, 0];
 
 // Parts are built lying flat, x to the right, y to the front of the iPod, z out of the plate; this stands them up.
-const stand = (vertices) => vertices.map(([x, y, z, nx, ny, nz, ...rest]) => [x, -TOP - z, y, nx, -nz, ny, ...rest]);
-const shapeOf = ([left, right], [back, front], corner) => ({
+export const stand = (vertices) => vertices.map(([x, y, z, nx, ny, nz, ...rest]) => [x, -TOP - z, y, nx, -nz, ny, ...rest]);
+export const shapeOf = ([left, right], [back, front], corner) => ({
   middle: [(left + right) / 2, (back + front) / 2], halfWidth: (right - left) / 2, halfHeight: (front - back) / 2, corner,
 });
-const distanceTo = ({ middle: [x, y], ...shape }) => { const box = boxDistance(shape); return (px, py) => box(px - x, py - y); };
+export const distanceTo = ({ middle: [x, y], ...shape }) => { const box = boxDistance(shape); return (px, py) => box(px - x, py - y); };
 
-function slab(across, along, [from, to], tint, corner = 0.08, round = 0.06) {
+export function slab(across, along, [from, to], tint, corner = 0.08, round = 0.06) {
   const { middle: [x, y], ...shape } = shapeOf(across, along, corner);
   const vertices = [...wall(shape, [...straight(from, to - round), ...curve(round, to - round, round, 1)]), ...cap(shape, round, to, 1)];
   return dye(vertices.map((v) => v.with(0, v[0] + x).with(1, v[1] + y)), tint);

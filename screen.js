@@ -1,9 +1,9 @@
 // Draws the iPod's state into a 160 x 128 buffer of LCD shades: 0 clear, 2 gray, 3 dark.
-import { START_LOGO } from './brands.js?v=ff6a0ef3e7';
-import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=ff6a0ef3e7';
-import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=ff6a0ef3e7';
-import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=ff6a0ef3e7';
-import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=ff6a0ef3e7';
+import { START_LOGO } from './brands.js?v=3794a73fef';
+import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=3794a73fef';
+import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=3794a73fef';
+import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=3794a73fef';
+import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=3794a73fef';
 
 export const WIDTH = 160;
 export const HEIGHT = 128;
@@ -79,6 +79,8 @@ const SPOTIFY_LOGO = [
 const SHUFFLE = ['........#..', '##....####.', '..#..#..#..', '...##......', '..#..#..#..', '##....####.', '........#..'];
 const REPEAT = ['.......##..', '.#########.', '#......##..', '#.........#', '..##......#', '.#########.', '..##.......'];
 const BATTERY_BARS = 4;
+const LOCK = ['..####..', '.#....#.', '.#....#.', '.#....#.', '########', '########', '########', '########', '########', '########'];
+const STAR = ['.....#.....', '.....#.....', '....###....', '....###....', '###########', '.#########.', '..#######..', '..#######..', '.####.####.', '.##.....##.', '#.........#'];
 const BOLT = ['...####.', '...###..', '..###...', '.###....', '.#######', '#######.', '....##..', '...##...', '..##....', '..#.....'];
 export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
 
@@ -92,7 +94,8 @@ export function draw(ipod) {
   };
   const bitmap = (rows, x, y, shade) =>
     rows.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && plot(x + dx, y + dy, shade)));
-  const look = LOOKS[RELEASES[ipod.version].look ?? 'early'];
+  const release = RELEASES[ipod.version];
+  const look = LOOKS[release.look ?? 'early'];
   const measure = (string, font = look.face) => widthOf(string, font);
   const text = (string, x, y, shade = DARK, font = look.face) => eachPixel(string, font, (dx, dy) => plot(x + dx, y + dy, shade));
   const centered = (string, y, width = WIDTH - 2 * MARGIN) => {
@@ -110,9 +113,11 @@ export function draw(ipod) {
   const message = cableMessage(ipod);
   if (!screen.game && !message) centered(titleOf(screen), TITLE_Y, TITLE_WIDTH);
   if (ipod.queue && !message) bitmap(ipod.queue.playing ? PLAY : PAUSE, 10, TITLE_Y - 1);
+  if (ipod.locked && release.showsLock) bitmap(LOCK, 24, TITLE_Y - 1);
   bitmap(BATTERY, 137, TITLE_Y - 1);
   const charging = (ipod.battery.charging || ipod.cable !== null) && ipod.battery.level < 1;
-  for (let i = 0; i < Math.ceil(ipod.battery.level * BATTERY_BARS); i++) fill(139 + i * 4, TITLE_Y + 1, 3, 6, charging ? GRAY : DARK);
+  if (release.solidBattery) fill(139, TITLE_Y + 1, Math.max(Math.round(ipod.battery.level * 15), 1), 6, charging ? GRAY : DARK);
+  else for (let i = 0; i < Math.ceil(ipod.battery.level * BATTERY_BARS); i++) fill(139 + i * 4, TITLE_Y + 1, 3, 6, charging ? GRAY : DARK);
   if (charging) {
     BOLT.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && fill(133 + dx, dy + 2, 3, 1, 0))); // clear beside the bolt
     bitmap(BOLT, 134, 2);
@@ -122,7 +127,10 @@ export function draw(ipod) {
   if (message) drawCable(message);
   else if (screen.game) drawBrick(screen.game);
   else if (screen.id === 'nowPlaying') drawNowPlaying();
-  else if (screen.id === 'clock') drawClock(ipod.now());
+  else if (screen.id === 'clock') {
+    drawClock(ipod.now(), release.timerInClock ? [26, 78] : [48, 111]);
+    if (release.timerInClock) drawList(rowsOf(ipod), screen, 104);
+  }
   else if (screen.id === 'calendar') drawCalendar(screen.day);
   else if (screen.id === 'contact') drawText(rowsOf(ipod), screen.top);
   else if (screen.id === 'tune') drawTune(tuned(ipod));
@@ -131,7 +139,7 @@ export function draw(ipod) {
   if (!message && screen.id === 'spotify') bitmap(SPOTIFY_LOGO, Math.round((WIDTH - SPOTIFY_LOGO[0].length) / 2), 95);
   return pixels;
 
-  function drawList(rows, { selected, top }) {
+  function drawList(rows, { selected, top }, listY = LIST_Y) {
     const scrolls = rows.length > VISIBLE_ROWS;
     const plain = isPlain(screen);
     const listWidth = scrolls ? SCROLLBAR_X - 1 : WIDTH;
@@ -141,7 +149,7 @@ export function draw(ipod) {
       return row.open ? SCROLLBAR_X - MARGIN : look.scrolledValues;
     };
     rows.slice(top, top + VISIBLE_ROWS).forEach((row, i) => {
-      const y = LIST_Y + i * ROW_HEIGHT;
+      const y = listY + i * ROW_HEIGHT;
       if (row.centered) return centered(row.label, y + TEXT_IN_ROW);
       const isSelected = !plain && top + i === selected;
       const ink = isSelected ? 0 : DARK;
@@ -149,6 +157,7 @@ export function draw(ipod) {
       const extra = row.open ? look.chevron[0].length : row.value ? measure(row.value) : 0;
       if (row.open) bitmap(look.chevron, right(row) - extra, y + (ROW_HEIGHT - look.chevron.length + 1) / 2, ink);
       else if (row.value) text(row.value, right(row) - extra, y + TEXT_IN_ROW, ink);
+      if (isSelected && Math.floor(ipod.flash * 8) % 2) return; // just added to the On-The-Go playlist
       text(fit(row.label, right(row) - MARGIN - (extra && extra + 4)), MARGIN, y + TEXT_IN_ROW, ink);
     });
     if (scrolls) drawScrollbar(top, VISIBLE_ROWS, rows.length);
@@ -209,16 +218,16 @@ export function draw(ipod) {
     centered(message.text, 104);
   }
 
-  function drawClock(now) {
+  function drawClock(now, [timeY, dateY]) {
     const two = (number) => String(number).padStart(2, '0');
     const time = `${now.getHours() % 12 || 12}:${two(now.getMinutes())}:${two(now.getSeconds())}`;
     const advance = (char) => (char === ':' ? BIG_ADVANCE / 2 : BIG_ADVANCE);
     let x = (WIDTH - [...time].reduce((sum, char) => sum + advance(char), 0)) / 2;
     for (const char of time) {
-      for (const [dx, dy, solid] of BIG_DIGITS[char]) plot(x + dx, 48 + dy, solid ? DARK : GRAY);
+      for (const [dx, dy, solid] of BIG_DIGITS[char]) plot(x + dx, timeY + dy, solid ? DARK : GRAY);
       x += advance(char);
     }
-    centered(dateText(now), 111);
+    centered(dateText(now), dateY);
   }
 
   function drawCalendar(day) {
@@ -263,6 +272,14 @@ export function draw(ipod) {
     if (ipod.volumeBar) {
       if (beside) drawBar(46, 98, 107, ipod.volume / 100, DARK);
       else drawBar(7, look.bar, 144, ipod.volume / 100, GRAY);
+      return;
+    }
+    if (queue.rating) {
+      const stars = ipod.ratings.get(song) ?? 0;
+      for (let i = 0; i < 5; i++) {
+        if (i < stars) bitmap(STAR, 40 + i * 17, look.bar - 1);
+        else fill(44 + i * 17, look.bar + 3, 3, 3);
+      }
       return;
     }
     const elapsed = clock(queue.seconds);

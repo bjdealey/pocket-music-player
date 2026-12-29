@@ -1,9 +1,9 @@
-// Menu model for the first-generation iPod. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=ff6a0ef3e7';
-import { NAME, SERIAL } from './brands.js?v=ff6a0ef3e7';
-import { GENERATION, GENERATIONS } from './generation.js?v=ff6a0ef3e7';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js?v=ff6a0ef3e7';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=ff6a0ef3e7';
+// Menu model for the first three generations of the iPod. No drawing and no browser code here.
+import { createGame, movePaddle, serve, step } from './brick.js?v=3794a73fef';
+import { MODEL, NAME, SERIAL } from './brands.js?v=3794a73fef';
+import { GENERATION, GENERATIONS, IS_THIRD } from './generation.js?v=3794a73fef';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js?v=3794a73fef';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=3794a73fef';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -24,7 +24,7 @@ const SETTINGS = {
 };
 const MORE_LANGUAGES = [...SETTINGS.language.values, 'Korean', 'Simplified Chinese', 'Traditional Chinese'];
 
-// Everything that differs between software versions. Sources and gaps: docs/ipod-1g-spec.md, section 10.
+// Everything that differs between software versions. Sources and gaps: docs/ipod-1g-spec.md, section 10, and docs/ipod-3g-spec.md.
 export const RELEASES = {
   '1.0': {
     main: ['playlists', 'artists', 'songs', 'settings', 'about'],
@@ -61,8 +61,30 @@ RELEASES['1.3'] = {
 };
 RELEASES['1.5'] = { ...RELEASES['1.3'], main: ['music', 'extras', 'settings', 'shuffleSongs', 'light'], extras: ['clock', 'contacts', 'calendar'] };
 
-// The second generation came with 1.2.
-export const VERSIONS = Object.keys(RELEASES).slice(GENERATION === 2 ? 2 : 0);
+// The third generation's own software. "timerInClock" and the rest are the ways it works differently.
+RELEASES['2.0'] = {
+  main: ['playlists', 'browse', 'extras', 'settings', 'light'],
+  settings: ['about', 'mainMenu', 'shuffle', 'repeat', 'backlight', 'equalizer', 'soundCheck', 'contrast', 'clicker', 'language'],
+  shuffle: ['Off', 'Songs', 'Albums'],
+  language: ['English', 'Japanese', 'Dansk', 'Deutsch', 'Español', 'Français', 'Korean', 'Simplified Chinese', 'Traditional Chinese'],
+  extras: ['contacts', 'calendar', 'clock', 'notes', 'games'],
+  selectOnNowPlaying: 'scrub',
+  times: 'below',
+  cableMessages: true,
+  look: 'later',
+  timerInClock: true,
+  showsLock: true,
+  ratesSongs: true,
+  queuesSongs: true,
+  menuAfterUpdate: true,
+};
+RELEASES['2.1'] = { ...RELEASES['2.0'], solidBattery: true };
+RELEASES['2.3'] = { ...RELEASES['2.1'], main: ['music', 'extras', 'settings', 'shuffleSongs', 'light'], extras: ['clock', 'contacts', 'calendar', 'notes', 'games'] };
+
+// What each generation came with, and what it could be updated to.
+export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'] }[GENERATION];
+// What Settings, then Main Menu can put on the main menu, in this order. Settings always stays there.
+const MENU_CHOICES = ['music', 'playlists', 'browse', 'artists', 'albums', 'songs', 'genres', 'composers', 'extras', 'clock', 'contacts', 'calendar', 'notes', 'games', 'settings', 'shuffleSongs', 'light'];
 
 const BOOT_SECONDS = 2;
 const UPDATE_SECONDS = 4;
@@ -71,6 +93,8 @@ export const VISIBLE_ROWS = 6;
 // From Rockbox. The rest of the wheel's feel is in tuning.js.
 export const COUNTS_PER_TURN = 96;
 const HOLD_SELECT_SECONDS = 5;
+const QUEUE_SECONDS = 1; // Select held this long adds a song to the On-The-Go playlist; estimated
+const FLASH_SECONDS = 0.8;
 const SEEK_RATE = 10;
 const RESTART_AFTER = 3;
 const VOLUME_BAR_SECONDS = 2;
@@ -83,8 +107,10 @@ const IDLE_OFF_SECONDS = 120;
 const STARTUP_VOLUMES = { Low: 25, Medium: 50, High: 75 };
 
 const valuesOf = (ipod, key) => RELEASES[ipod.version][key] ?? SETTINGS[key].values;
-const defaults = (version) =>
-  Object.fromEntries(RELEASES[version].settings.filter((key) => SETTINGS[key]).map((key) => [key, valuesOf({ version }, key)[0]]));
+const defaults = (version) => ({
+  sleep: 'Off',
+  ...Object.fromEntries(RELEASES[version].settings.filter((key) => SETTINGS[key]).map((key) => [key, valuesOf({ version }, key)[0]])),
+});
 
 const link = (id) => ({ label: SCREENS[id].title, open: { id } });
 // Built once: with a full iPod these lists are too long to rebuild for every frame.
@@ -100,7 +126,7 @@ let lists = buildLists();
 export function changeLibrary(ipod, library) {
   setLibrary(library);
   lists = buildLists();
-  Object.assign(ipod, { queue: null, buffer: [], stack: [entry({ id: 'main' })] });
+  Object.assign(ipod, { queue: null, buffer: [], onTheGo: [], stack: [entry({ id: 'main' })] });
 }
 
 // Rows of the main menu that act at once instead of opening a screen.
@@ -109,7 +135,7 @@ const ACTIONS = { light: { label: 'Backlight', light: true }, shuffleSongs: { la
 // This simulator's own settings, on a page apart from the real ones. What only the browser page can do goes into
 // "simulator.request", which the page carries out.
 export const SIZES = ['Fit Window', 'Large', 'Actual Size', 'Fill Screen'];
-export const VIEWS = ['Front', 'Angle', 'Side', 'Top', 'Back'];
+export const VIEWS = ['Front', 'Angle', 'Side', 'Top', 'Back', ...(IS_THIRD ? ['Bottom'] : [])];
 const OPTIONS = {
   model: { title: 'Model', values: GENERATIONS, now: () => GENERATIONS[GENERATION - 1] },
   software: { title: 'Software', values: VERSIONS, now: (ipod) => ipod.version },
@@ -136,6 +162,10 @@ const CONTACTS = {
     { label: 'Mobile:', value: '408-555-1010' },
   ],
 };
+const NOTES = {
+  Instructions: ['Your player can show', 'plain text files.', 'Turn on disk use, then', 'drag the files into its', 'Notes folder.', 'Eject it, and read them', 'on this screen.'].map((label) => ({ label })),
+};
+const textRows = (title, texts) => Object.keys(texts).map((label) => ({ label, open: { id: 'contact', title, lines: texts[label] } }));
 export const VISIBLE_LINES = 8;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const dateText = (date) => `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
@@ -144,11 +174,12 @@ const SCREENS = {
   main: {
     title: NAME,
     rows: (ipod) => [
-      ...RELEASES[ipod.version].main.map((id) => ACTIONS[id] ?? link(id)),
+      ...ipod.main.map((id) => ACTIONS[id] ?? link(id)),
       ...(ipod.queue ? [{ label: 'Now Playing', open: { id: 'nowPlaying' } }] : []),
     ],
   },
-  playlists: { title: 'Playlists', rows: () => lists.playlists },
+  playlists: { title: 'Playlists', rows: ({ version }) => (RELEASES[version].queuesSongs ? [...lists.playlists, link('onTheGo')] : lists.playlists) },
+  onTheGo: { title: 'On-The-Go', rows: ({ onTheGo }) => [...songRows(onTheGo), { label: 'Clear Playlist', clear: true }] },
   music: {
     title: 'Music',
     rows: () => [...['playlists', 'artists', 'albums', 'songs', 'genres', 'composers'].map(link), { label: 'Audiobooks', open: { id: 'list', title: 'Audiobooks', songs: [] } }],
@@ -160,11 +191,16 @@ const SCREENS = {
   composers: { title: 'Composers', rows: () => lists.composers },
   songs: { title: 'Songs', rows: () => lists.songs },
   list: { rows: (ipod, screen) => songRows(screen.songs) },
-  extras: { title: 'Extras', rows: (ipod) => [...(RELEASES[ipod.version].extras ?? ['contacts', 'calendar', 'clock']).map(link), { label: 'Game', open: { id: 'brick' } }] },
-  contacts: { title: 'Contacts', rows: () => Object.keys(CONTACTS).map((label) => ({ label, open: { id: 'contact', title: 'Contacts', lines: CONTACTS[label] } })) },
+  extras: { title: 'Extras', rows: (ipod) => [...(RELEASES[ipod.version].extras ?? ['contacts', 'calendar', 'clock']).map(link), ...(RELEASES[ipod.version].extras?.includes('games') ? [] : [{ label: 'Game', open: { id: 'brick' } }])] },
+  games: { title: 'Games', rows: () => [link('brick')] },
+  notes: { title: 'Notes', rows: () => textRows('Notes', NOTES) },
+  mainMenu: { title: 'Main Menu', rows: ({ main }) => MENU_CHOICES.filter((id) => id !== 'settings').map((id) => ({ label: ACTIONS[id]?.label ?? SCREENS[id].title, value: main.includes(id) ? 'On' : 'Off', onMenu: id })) },
+  contacts: { title: 'Contacts', rows: () => textRows('Contacts', CONTACTS) },
   contact: { plain: true, rows: (ipod, screen) => screen.lines },
   calendar: { title: 'Calendar', plain: true, rows: (ipod, screen) => [{ label: dateText(screen.day) }] },
-  clock: { title: 'Clock', plain: true, rows: (ipod) => [{ label: dateText(ipod.now()) }] },
+  clock: IS_THIRD
+    ? { title: 'Clock', rows: () => [{ label: SETTINGS.sleep.label, open: { id: 'choice', title: SETTINGS.sleep.label, setting: 'sleep' } }] }
+    : { title: 'Clock', plain: true, rows: (ipod) => [{ label: dateText(ipod.now()) }] },
   settings: {
     title: 'Settings',
     rows: (ipod) => [
@@ -220,10 +256,11 @@ const SCREENS = {
     rows: (ipod) => [
       { label: NAME, centered: true },
       { label: 'Songs', value: String(songs.length) },
-      { label: 'Capacity', value: GENERATION === 2 ? '9.2 GB' : '4.6 GB' },
+      { label: 'Capacity', value: ['4.6 GB', '9.2 GB', '13.9 GB'][GENERATION - 1] },
       { label: 'Available', value: available },
       { label: 'Version', value: ipod.version },
       { label: 'S/N', value: SERIAL },
+      ...(IS_THIRD ? [{ label: 'Model', value: MODEL }] : []),
     ],
   },
   nowPlaying: { title: 'Now Playing', rows: () => [] },
@@ -232,7 +269,7 @@ const SCREENS = {
 
 export function createIpod(version = VERSIONS[0], random = Math.random) {
   return {
-    version, settings: defaults(version), stack: [entry({ id: 'main' })], queue: null, booting: 0,
+    version, settings: defaults(version), main: RELEASES[version].main, onTheGo: [], ratings: new Map(), flash: 0, stack: [entry({ id: 'main' })], queue: null, booting: 0,
     on: true, locked: false, lit: false, litSeconds: 0, volume: 50, volumeBar: 0,
     battery: { level: 1, charging: false },
     cable: null, // seconds since the FireWire cable went in
@@ -316,7 +353,7 @@ function start(ipod, source, song) {
     source.load?.().then(() => { if (source.length && ipod.queue === queue && ipod.stack === stack) start(ipod, source); });
     return;
   }
-  ipod.queue = { source, ...arrange(ipod, source, song), seconds: 0, shownFor: 0, wait: 0, playing: true, showRemaining: false, scrubbing: false };
+  ipod.queue = { source, ...arrange(ipod, source, song), seconds: 0, shownFor: 0, wait: 0, playing: true, showRemaining: false, scrubbing: false, rating: false };
   readDisk(ipod);
   open(ipod, { id: 'nowPlaying' });
 }
@@ -346,8 +383,9 @@ export function switchVersion(ipod, version) {
 }
 
 function restart(ipod, version, settings) {
-  const { volume, locked, lit, litSeconds, held, clicks, random, now, battery, cable, simulator } = ipod;
-  Object.assign(ipod, createIpod(version, random), { settings, booting: BOOT_SECONDS, volume, locked, lit, litSeconds, held, clicks, now, battery, cable, simulator });
+  const { volume, locked, lit, litSeconds, held, clicks, random, now, battery, cable, simulator, onTheGo, ratings } = ipod;
+  const main = version === ipod.version ? ipod.main : RELEASES[version].main;
+  Object.assign(ipod, createIpod(version, random), { settings, booting: BOOT_SECONDS, volume, locked, lit, litSeconds, held, clicks, now, battery, cable, simulator, onTheGo, ratings, main });
   settings.sleep = 'Off';
   setStartupVolume(ipod);
 }
@@ -381,9 +419,11 @@ function powerOff(ipod) {
   if (ipod.queue) Object.assign(ipod.queue, { playing: false, scrubbing: false });
 }
 
-// Since 1.2 a connected iPod says when the cable may come out, and does nothing else.
+// Since 1.2 a connected iPod says when the cable may come out, and does nothing else. The third generation goes back to its menu then.
 export function cableMessage({ version, cable }) {
-  if (cable === null || !RELEASES[version].cableMessages) return null;
+  const { cableMessages, menuAfterUpdate } = RELEASES[version];
+  if (cable === null || !cableMessages) return null;
+  if (menuAfterUpdate) return cable < UPDATE_SECONDS ? { text: 'Do not disconnect.' } : null;
   return cable < UPDATE_SECONDS ? { text: 'Do not disconnect' } : { text: 'OK to disconnect', safe: true };
 }
 
@@ -394,6 +434,7 @@ export function setCable(ipod, plugged) {
   if (!cableMessage(ipod)) return;
   releaseAll(ipod);
   ipod.on = true;
+  if (RELEASES[ipod.version].menuAfterUpdate) ipod.stack = [entry({ id: 'main' })];
   if (ipod.queue) Object.assign(ipod.queue, { playing: false, scrubbing: false });
 }
 
@@ -443,14 +484,23 @@ function tickHolds(ipod, seconds) {
   }
   for (const button of ['menu', 'play', 'select']) {
     const hold = held[button];
-    if (!hold || hold.used || ipod.booting || hold.seconds < (tuning[button] ?? HOLD_SELECT_SECONDS)) continue;
+    const songs = button === 'select' && !ipod.booting && queueable(ipod);
+    if (!hold || hold.used || ipod.booting || hold.seconds < (songs ? QUEUE_SECONDS : tuning[button] ?? HOLD_SELECT_SECONDS)) continue;
     const secret = button === 'select' && current(ipod).id === 'about' && RELEASES[ipod.version].holdSelectOnAbout;
-    if (button === 'select' && !secret) continue;
+    if (button === 'select' && !secret && !songs) continue;
     hold.used = true;
-    if (secret) open(ipod, { id: secret });
+    if (songs) Object.assign(ipod, { onTheGo: [...ipod.onTheGo, ...songs], flash: FLASH_SECONDS });
+    else if (secret) open(ipod, { id: secret });
     else if (button === 'play') powerOff(ipod);
     else switchLight(ipod);
   }
+}
+
+// The songs that holding Select on this row adds to the On-The-Go playlist.
+function queueable(ipod) {
+  if (!RELEASES[ipod.version].queuesSongs) return null;
+  const row = rowsOf(ipod)[current(ipod).selected];
+  return row?.start ? [row.start.song] : row?.play ?? null;
 }
 
 function seekDirection({ held, queue, booting }) {
@@ -467,7 +517,7 @@ function seekDirection({ held, queue, booting }) {
 function skip(ipod, direction) {
   const { queue } = ipod;
   if (!queue) return;
-  queue.scrubbing = false;
+  queue.scrubbing = queue.rating = false;
   if (direction < 0 && (queue.seconds > RESTART_AFTER || queue.index === 0)) queue.seconds = 0;
   else if (moveTo(ipod, queue.index + direction)) readDisk(ipod);
 }
@@ -506,7 +556,7 @@ export function press(ipod, button) {
   const screen = current(ipod);
 
   if (button === 'menu') {
-    if (ipod.queue) ipod.queue.scrubbing = false;
+    if (ipod.queue) ipod.queue.scrubbing = ipod.queue.rating = false;
     if (ipod.stack.length > 1) ipod.stack.pop();
     return;
   }
@@ -530,7 +580,9 @@ export function press(ipod, button) {
     serve(screen.game);
   } else if (screen.id === 'nowPlaying') {
     const field = RELEASES[ipod.version].selectOnNowPlaying === 'scrub' ? 'scrubbing' : 'showRemaining';
-    ipod.queue[field] = !ipod.queue[field];
+    const { queue } = ipod;
+    if (RELEASES[ipod.version].ratesSongs) [queue.scrubbing, queue.rating] = [!queue.scrubbing && !queue.rating, queue.scrubbing];
+    else queue[field] = !queue[field];
   } else if (screen.id === 'tune') {
     ipod.stack.pop();
   } else if (row?.pick) {
@@ -548,6 +600,11 @@ export function press(ipod, button) {
     screen.said = { reset: 'Done' };
   } else if (row?.light) {
     switchLight(ipod);
+  } else if (row?.clear) {
+    ipod.onTheGo = [];
+    select(screen, 0);
+  } else if (row?.onMenu) {
+    ipod.main = MENU_CHOICES.filter((id) => ipod.main.includes(id) !== (id === row.onMenu));
   } else if (row?.shuffleSongs) {
     ipod.settings.shuffle = 'Songs';
     start(ipod, songs);
@@ -567,6 +624,7 @@ export function press(ipod, button) {
   } else if (row?.back || row?.reset) {
     if (row.reset) {
       ipod.settings = defaults(ipod.version);
+      ipod.main = RELEASES[ipod.version].main;
       ipod.sleepLeft = 0;
       rearrange(ipod);
     }
@@ -588,7 +646,13 @@ export function turn(ipod, steps) {
   if (screen.id === 'brick') return movePaddle(screen.game, steps);
   if (screen.id === 'nowPlaying') {
     const { queue } = ipod;
-    if (queue.scrubbing) queue.seconds = clamp(queue.seconds + steps, nowPlaying(ipod).seconds);
+    if (queue.rating) {
+      ipod.carry += steps;
+      const stars = Math.trunc(ipod.carry / tuning.countsPerRow);
+      ipod.carry -= stars * tuning.countsPerRow;
+      const song = nowPlaying(ipod);
+      ipod.ratings.set(song, clamp((ipod.ratings.get(song) ?? 0) + stars, 5));
+    } else if (queue.scrubbing) queue.seconds = clamp(queue.seconds + steps, nowPlaying(ipod).seconds);
     else {
       ipod.volume = clamp(ipod.volume + (steps * tuning.volumePerTurn) / COUNTS_PER_TURN, 100);
       ipod.volumeBar = VOLUME_BAR_SECONDS;
@@ -606,7 +670,7 @@ export function turn(ipod, steps) {
     return showDay(screen, new Date(day.getFullYear(), day.getMonth(), day.getDate() + steps));
   }
   if (isPlain(screen)) {
-    screen.top = clamp(screen.top + steps, Math.max(rowsOf(ipod).length - VISIBLE_LINES, 0));
+    screen.top = clamp(screen.top + steps, Math.max(rowsOf(ipod).length - (screen.id === 'contact' ? VISIBLE_LINES : VISIBLE_ROWS), 0));
     return;
   }
   const last = rowsOf(ipod).length - 1;
@@ -646,6 +710,7 @@ export function tick(ipod, seconds) {
   if (ipod.cable !== null) ipod.cable += seconds;
   if (cableMessage(ipod)) return;
   ipod.volumeBar = Math.max(ipod.volumeBar - seconds, 0);
+  ipod.flash = Math.max(ipod.flash - seconds, 0);
   ipod.litSeconds -= seconds;
   if (ipod.litSeconds <= 0) ipod.lit = false;
 

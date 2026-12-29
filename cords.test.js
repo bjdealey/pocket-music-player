@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLEAR, PLUGS, SKIN_INDICES, carried, createCord, placeOn, seen, shiftOf, skinOf } from './cords.js?v=ff6a0ef3e7';
-import { axes, seenAt } from './view.js?v=ff6a0ef3e7';
+import { CLEAR, PLUGS, SKIN_INDICES, carried, createCord, placeOn, seen, shiftOf, skinOf } from './cords.js?v=3794a73fef';
+import { axes, seenAt } from './view.js?v=3794a73fef';
 
 const names = Object.keys(PLUGS);
 const FRAME = 1 / 60;
@@ -79,9 +79,9 @@ test('a cord is exactly where the finger holds it, in front of the body, and goe
 
 test('a plug leaves its port straight, then goes up the picture or wherever it is carried', () => {
   for (const view of views) {
-    shiftOf(view, 12).forEach((part, i) => assert.ok(Math.abs(part - [0, -12, 0][i]) < 1e-9));
+    shiftOf(view, 'cable', 12).forEach((part, i) => assert.ok(Math.abs(part - [0, -12, 0][i]) < 1e-9));
     const own = axes(view);
-    const on = shiftOf(view, 100).map((part, i) => part - shiftOf(view, CLEAR)[i]);
+    const on = shiftOf(view, 'cable', 100).map((part, i) => part - shiftOf(view, 'cable', CLEAR)[i]);
     [0, 1, 2].forEach((i) => assert.ok(Math.abs(own.reduce((sum, axis, k) => sum + axis[i] * on[k], 0) - [0, -80, 0][i]) < 1e-9));
   }
   const view = { yaw: 0, pitch: -55 };

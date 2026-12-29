@@ -1,7 +1,7 @@
 // Plays the listener's own Spotify songs. Needs Spotify Premium, and a listener whom the app's owner has added on Spotify's
 // site. Anyone else can use a Spotify app of their own: own-app.html.
 // Spotify's audio may not be mixed with other sound, so sound.js stays silent while it plays.
-import { groupBy, sortedByTitle } from './library.js?v=ff6a0ef3e7';
+import { groupBy, sortedByTitle } from './library.js?v=3794a73fef';
 
 // From developer.spotify.com/dashboard. Not a secret: every visitor's browser sends it. Empty hides everything about Spotify.
 export const CLIENT_ID = 'b3cba2a6e8994eec849cd17ead0592b0';

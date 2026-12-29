@@ -1,13 +1,15 @@
 // The cords of the two plugs: elastic curves that are pulled straight, resist bending and have a weight. Each runs from its plug to a
-// point beyond the top of the picture, however the body is turned, so its end never shows. A hand can take hold of it anywhere and
+// point beyond the top of the picture, or beyond the bottom for the third generation's cable, however the body is turned, so its end never shows. A hand can take hold of it anywhere and
 // carry it about, and then more cord comes from beyond the picture.
-import { CABLE, EARPHONES, LINE, SOCKET } from './ports.js?v=ff6a0ef3e7';
-import { BODY, EYE, axes, seenAt } from './view.js?v=ff6a0ef3e7';
+import { IS_THIRD } from './generation.js?v=3794a73fef';
+import { CABLE, EARPHONES, LINE, SOCKET } from './ports.js?v=3794a73fef';
+import { DOCK, DOCK_CABLE } from './ports3.js?v=3794a73fef';
+import { BODY, EYE, axes, seenAt } from './view.js?v=3794a73fef';
 
 const NODES = 40;
 const FINER = 4; // rings drawn for each node
 const SIDES = 20;
-const BEYOND = 80; // how far past the top of the picture a cord ends, in millimetres
+const BEYOND = 80; // how far past the edge of the picture a cord ends, in millimetres
 export const CLEAR = 20; // a plug leaves its port straight, this far, and is free then
 const GONE = 130; // how far out a plug is when it is gone
 const STEP = 1 / 120; // seconds
@@ -20,9 +22,11 @@ const FIXED = 1e11;
 
 // "stiff" is over how many nodes a bend spreads. "damp" is what the air takes, per second. "round" is how wide the cord turns around
 // a hand, in millimetres. "lean" spreads the two apart.
+// "way" is -1 for a plug in the top edge and 1 for one in the bottom edge.
 export const PLUGS = {
-  cable: { at: SOCKET.middle, wide: CABLE.wide, sleeve: CABLE.sleeve, radius: CABLE.cord, lean: 1.2, stiff: 5, damp: 4, round: 9 },
-  earphones: { at: [0, LINE], wide: EARPHONES.wide, sleeve: EARPHONES.sleeve, radius: EARPHONES.cord, lean: -0.8, stiff: 3.5, damp: 3, round: 5 },
+  cable: IS_THIRD ? { at: DOCK.middle, way: 1, wide: DOCK_CABLE.wide, sleeve: DOCK_CABLE.sleeve, radius: DOCK_CABLE.cord, lean: 0, stiff: 4, damp: 4, round: 7 }
+    : { at: SOCKET.middle, way: -1, wide: CABLE.wide, sleeve: CABLE.sleeve, radius: CABLE.cord, lean: 1.2, stiff: 5, damp: 4, round: 9 },
+  earphones: { at: [0, LINE], way: -1, wide: EARPHONES.wide, sleeve: EARPHONES.sleeve, radius: EARPHONES.cord, lean: -0.8, stiff: 3.5, damp: 3, round: 5 },
 };
 
 const add = (a, b, scale = 1) => [a[0] + b[0] * scale, a[1] + b[1] * scale, a[2] + b[2] * scale];
@@ -37,40 +41,41 @@ const smallerAt = (z) => 1 - (z - BODY.front) / EYE;
 
 // How far a plug has moved, along the body's own axes, when it is this many millimetres on its way out. "loose" is where a hand has
 // carried it: { by, from }, how far along the picture's axes, and how far out it was then. It fades towards both ends of the way.
-export function shiftOf(view, out, loose) {
+export function shiftOf(view, name, out, loose) {
   const own = axes(view);
-  const shift = toBody(own, [0, -Math.max(out - CLEAR, 0), 0]);
-  shift[1] -= Math.min(out, CLEAR);
+  const shift = toBody(own, [0, PLUGS[name].way * Math.max(out - CLEAR, 0), 0]);
+  shift[1] += PLUGS[name].way * Math.min(out, CLEAR);
   if (!loose || out <= CLEAR) return shift;
   return add(shift, toBody(own, loose.by), out <= loose.from ? (out - CLEAR) / (loose.from - CLEAR) : (GONE - out) / (GONE - loose.from));
 }
-// A place on a plug, so far up from the top edge, along the body's own axes.
+// A place on a plug, so far out from its edge of the body, along the body's own axes.
 export function placeOn(view, name, out, up, loose) {
-  const [x, z] = PLUGS[name].at;
-  return add([x, -BODY.height / 2 - up, z], shiftOf(view, out, loose));
+  const { at: [x, z], way } = PLUGS[name];
+  return add([x, way * (BODY.height / 2 + up), z], shiftOf(view, name, out, loose));
 }
 // Where a free plug is when a hand has carried it so far across the picture from where it came free: { out, loose }.
 export function carried(view, name, x, y) {
   const far = Math.hypot(x, y);
+  const { way } = PLUGS[name];
   const lift = 35 * Math.min(far / 40, 1); // towards the viewer, over the body
   const smaller = smallerAt(fromBody(axes(view), placeOn(view, name, CLEAR, 0))[2] + lift);
-  const out = CLEAR + Math.min(Math.max(-y * smaller, Math.min(far, 30)), 100);
-  return { out, loose: { by: [x * smaller, y * smaller + out - CLEAR, lift], from: out } };
+  const out = CLEAR + Math.min(Math.max(way * y * smaller, Math.min(far, 30)), 100);
+  return { out, loose: { by: [x * smaller, y * smaller - way * (out - CLEAR), lift], from: out } };
 }
 
-// The point beyond the top of the picture where a cord ends, along the picture's axes. "top" is how far the picture goes up from its middle.
+// The point beyond the picture where a cord ends, along the picture's axes. "top" is how far the picture goes that way from its middle.
 function endOf(name, own, top) {
-  const { at: [x, z], lean } = PLUGS[name];
-  const start = fromBody(own, [x, -BODY.height / 2, z]);
+  const { at: [x, z], lean, way } = PLUGS[name];
+  const start = fromBody(own, [x, (way * BODY.height) / 2, z]);
   const side = fromBody(own, [PLUGS.cable.at[0], 0, 0]);
   const depth = side[2] * Math.sign(lean) * 0.5 - 10;
-  return [start[0] + side[0] * lean, -(top + BEYOND) * smallerAt(depth), depth];
+  return [start[0] + side[0] * lean, way * (top + BEYOND) * smallerAt(depth), depth];
 }
 
 // An easy bend from a plug to the end of its cord, as nodes. The cord starts out along it, and has its length.
-function bendOf({ root, up, end }) {
+function bendOf({ root, up, end }, way) {
   const far = apart(root, end);
-  const [leaving, arriving] = [up.map((part) => part * far), [0, -far, 0]];
+  const [leaving, arriving] = [up.map((part) => part * far), [0, way * far, 0]];
   return Array.from({ length: NODES }, (_, i) => {
     const t = i / (NODES - 1);
     const [a, b, c, d] = [(1 + 2 * t) * (1 - t) ** 2, t * (1 - t) ** 2, t * t * (3 - 2 * t), t * t * (t - 1)];
@@ -79,7 +84,7 @@ function bendOf({ root, up, end }) {
 }
 
 export function createCord(name) {
-  const { stiff, damp, round, sleeve, radius } = PLUGS[name];
+  const { stiff, damp, round, sleeve, radius, way: outwards } = PLUGS[name];
   const half = [BODY.width / 2 + radius, BODY.height / 2 + radius, BODY.front + radius];
   let nodes = null;
   let before = null; // where the nodes were a step ago, which is also their speed
@@ -89,7 +94,7 @@ export function createCord(name) {
 
   const endsNow = (view, out, top, loose) => {
     const own = axes(view);
-    return { root: fromBody(own, placeOn(view, name, out, sleeve + 1.5, loose)), up: own[1].map((part) => -part), end: endOf(name, own, top) };
+    return { root: fromBody(own, placeOn(view, name, out, sleeve + 1.5, loose)), up: own[1].map((part) => outwards * part), end: endOf(name, own, top) };
   };
   // The nodes that are not free, and where they are. The first two belong to the plug, so that the cord leaves its sleeve straight and
   // never parts from it. Three belong to a hand, which bends the cord around a finger.
@@ -204,7 +209,7 @@ export function createCord(name) {
       const next = endsNow(view, out, top, loose);
       if (!nodes) {
         ends = next;
-        before = nodes = [next.root, ...bendOf(next)];
+        before = nodes = [next.root, ...bendOf(next, outwards)];
         for (let i = 0; i < 60; i++) step(own, next, true); // it hangs already when it comes into view
         before = nodes;
       }
