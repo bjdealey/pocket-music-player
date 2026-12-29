@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tuning } from './tuning.js?v=468bc98a20';
-import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js?v=468bc98a20';
-import { HEIGHT, WIDTH, draw } from './screen.js?v=468bc98a20';
-import { LIGHT, measure } from './font.js?v=468bc98a20';
+import { tuning } from './tuning.js?v=ec0ea17a16';
+import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js?v=ec0ea17a16';
+import { HEIGHT, WIDTH, draw } from './screen.js?v=ec0ea17a16';
+import { CHICAGO, CHICAGO_LATER, LIGHT, eachPixel, measure } from './font.js?v=ec0ea17a16';
 
 const labels = (ipod) => rowsOf(ipod).map((row) => row.label);
 function choose(ipod, label) {
@@ -672,4 +672,24 @@ test('picking a software version on the Simulator page restarts the iPod with it
   assert.ok(ipod.booting > 0);
   assert.equal(ipod.version, '1.5');
   assert.equal(ipod.simulator.size, 'Large');
+});
+
+test('accents are drawn clear of the letter, and do not move the ones after it', () => {
+  for (const font of [CHICAGO, CHICAGO_LATER, LIGHT]) {
+    const drawn = (text) => {
+      const ink = [];
+      eachPixel(text, font, (x, y) => ink.push(`${x},${y}`));
+      return ink.sort().join(' ');
+    };
+    for (const char of 'éóáíŸúñöýÉÚÍäãêÂÁçåžşęőūăż') {
+      const base = char.normalize('NFD')[0];
+      assert.notEqual(drawn(char), drawn(base), char);
+      assert.equal(drawn(char.normalize('NFD')), drawn(char), char);
+      assert.equal(measure(`${char}n`, font), measure(`${base}n`, font), char);
+      eachPixel(char, font, (x, y) => assert.ok(y >= -4 && y < 12, `${char}: ${y}`)); // stays in its row
+    }
+    for (const char of 'øØłŁßæÆœŒ¿¡–—') assert.notEqual(drawn(char), drawn('?'), char);
+    assert.equal(drawn('ế'), drawn('e')); // two accents are too many
+    assert.equal(drawn('x\u0301'), drawn('x'));
+  }
 });

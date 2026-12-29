@@ -1,12 +1,12 @@
 // Draws the iPod's state for the color screen of the fifth generation: 320 x 240 pixels, each one word with red in its lowest byte.
 // Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
-import { START_LOGO } from './brands.js?v=468bc98a20';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=468bc98a20';
-import { distance } from './clock.js?v=468bc98a20';
-import { coverOf } from './covers.js?v=468bc98a20';
-import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=468bc98a20';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=468bc98a20';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=468bc98a20';
+import { START_LOGO } from './brands.js?v=ec0ea17a16';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=ec0ea17a16';
+import { distance } from './clock.js?v=ec0ea17a16';
+import { coverOf } from './covers.js?v=ec0ea17a16';
+import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=ec0ea17a16';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=ec0ea17a16';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=ec0ea17a16';
 
 export const WIDTH = 320;
 export const HEIGHT = 240;

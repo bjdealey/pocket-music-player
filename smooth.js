@@ -1,6 +1,7 @@
 // The smooth lettering of the color screen, drawn from scratch after the lettering in Apple's guide: a humanist sans serif with thick
 // uprights, thinner crossbars and ends cut square. Places are in pixels at size 18, from the left end of the baseline, with y going down.
-import { distance } from './clock.js?v=468bc98a20';
+import { distance } from './clock.js?v=ec0ea17a16';
+import { plain } from './font.js?v=ec0ea17a16';
 
 const DRAWN_AT = 18;
 export const BOLD = 2.45; // how wide an upright is
@@ -175,8 +176,6 @@ const letter = once((char) => {
   return [advance, ...strokes, ...accents.flatMap((accent) => (ACCENTS[accent] ?? [])
     .map((line) => Object.assign(line.map(([x, y]) => [x + middle, accent === HOOK || accent === TAIL ? y : y + top]), { pen: line.pen })))];
 });
-// An accent that has no letter of its own to sit on is left out.
-const tidy = (text) => String(text).normalize('NFC').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'").replaceAll('…', '...').replace(/[“”]/g, '"');
 // Thinner letters stand closer, by this much on each side.
 const closer = (weight) => (BOLD - weight) * 0.2;
 const advance = (char, { size, weight }) => (letter(char)[0] - 2 * closer(weight)) * (size / DRAWN_AT);
@@ -231,12 +230,12 @@ const traced = once((char, size, weight, shift) => {
 });
 
 const ROW = { size: DRAWN_AT, weight: BOLD };
-export const measure = (text, style = ROW) => [...tidy(text)].reduce((sum, char) => sum + advance(char, style), 0);
+export const measure = (text, style = ROW) => [...plain(text)].reduce((sum, char) => sum + advance(char, style), 0);
 
 // Calls plot(x, y, cover) for every pixel of a line of text, from the left end of its baseline.
 export function eachPixel(text, style, plot) {
   let pen = 0;
-  for (const char of tidy(text)) {
+  for (const char of plain(text)) {
     const place = Math.round(pen * FINE);
     const { left, top, wide, cover } = traced(char, style.size, style.weight, place % FINE);
     const x = Math.floor(place / FINE) + left;

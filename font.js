@@ -106,6 +106,19 @@ const SHEETS = [
 #.#.## .....
 .####. .....
 ..#... .....`,
+// In neither source, so drawn to match.
+`ø Ø æ Æ œ Œ ß ł Ł ¿ ¡ – —
+...... .##### .......... .######### .......... .######### .####. .##. .##... ...... .. ....... ..........
+...... ##..## .......... ##..##.... .......... ##..##.... ##..## .##. .##... ...... .. ....... ..........
+.##### ##.### .########. ##..##.... .########. ##..##.... ##..## .##. .##... ..##.. ## ....... ..........
+##..## ##.### #...##..## ##..##.... ##..##..## ##..##.... ##.##. .### .##.#. ..##.. ## ....... ..........
+##.### ###### .#####..## ########.. ##..##..## ##..####.. ##.##. .##. .###.. ...... .. ....... ..........
+###### ###.## ##..###### ##..##.... ##..###### ##..##.... ##..## ###. .##... ..##.. ## ####### ##########
+###.## ###.## ##..##.... ##..##.... ##..##.... ##..##.... ##..## .##. ###... ..##.. ## ....... ..........
+##..## ##..## ##..##...# ##..##.... ##..##...# ##..##.... ##..## .##. .##... .##... ## ....... ..........
+#####. #####. .########. ##..###### .########. .######### ##.##. .##. .##### ##.... ## ....... ..........
+...... ...... .......... .......... .......... .......... ...... .... ...... ##...# ## ....... ..........
+...... ...... .......... .......... .......... .......... ...... .... ...... .####. ## ....... ..........`,
 // Used only by the page's own menu.
 `° < > ✓
 .##. ....## ##.... .......#
@@ -145,7 +158,58 @@ function parse(sheets, gap, space, advances = {}) {
   return font;
 }
 
-export const CHICAGO = parse(SHEETS, 2, 4, { r: 6, f: 6, I: 5 });
+// Accents, a pixel clear of the letter. The last two hang from the baseline. The light face has its own, and an i takes narrow dots.
+const CEDILLA = '\u0327', OGONEK = '\u0328';
+const ACCENTS = {
+  '\u0300': ['##.', '.##'],
+  '\u0301': ['.##', '##.'],
+  '\u0302': ['.##.', '#..#'],
+  '\u0303': ['.##.#', '#.##.'],
+  '\u0304': ['####'],
+  '\u0306': ['#..#', '.##.'],
+  '\u0307': ['##', '##'],
+  '\u0308': ['##.##', '##.##'],
+  '\u030a': ['.##.', '#..#', '.##.'],
+  '\u030b': ['.#.#', '#.#.'],
+  '\u030c': ['#..#', '.##.'],
+  [CEDILLA]: ['.##', '##.'],
+  [OGONEK]: ['##.', '.##'],
+};
+const LIGHT_ACCENTS = {
+  ...ACCENTS,
+  '\u0300': ['#.', '.#'],
+  '\u0301': ['.#', '#.'],
+  '\u0302': ['.#.', '#.#'],
+  '\u0303': ['.#.#', '#.#.'],
+  '\u0306': ['#.#', '.#.'],
+  '\u0307': ['#'],
+  '\u0308': ['#.#'],
+  '\u030a': ['.#.', '#.#', '.#.'],
+  '\u030c': ['#.#', '.#.'],
+  [CEDILLA]: ['.#', '#.'],
+  [OGONEK]: ['#.', '.#'],
+};
+const LATIN = Array.from({ length: 0x250 - 0xc0 }, (_, i) => String.fromCharCode(0xc0 + i));
+const isInked = (row) => row.includes('#');
+
+// Adds every letter with one accent that the font has the letter for.
+function accented(font, accents = ACCENTS) {
+  const added = {};
+  for (const char of LATIN) {
+    const [base, accent, more] = char.normalize('NFD');
+    if (more || !accents[accent] || !font[base]) continue;
+    const { rows, width, advance } = font[base];
+    const hangs = accent === CEDILLA || accent === OGONEK;
+    const isDotted = !hangs && 'ij'.includes(base);
+    const letter = isDotted ? rows.map((row, y) => (y < 2 ? '' : row)) : rows; // the accent takes the dot's place
+    const mark = accent === '\u0308' && width < 5 ? ['#.#'] : accents[accent];
+    const top = hangs ? 9 : letter.findIndex(isInked) - 1 - mark.length;
+    added[char] = { rows: letter, width, advance, mark, at: [Math.floor((width - mark[0].length) / 2), top] };
+  }
+  return { ...font, ...added };
+}
+
+export const CHICAGO = accented(parse(SHEETS, 2, 4, { r: 6, f: 6, I: 5 }));
 export const SMALL_BOLD = parse(SMALL, 1, 3);
 export const SMALL_WIDE = parse(SMALL, 1, 4); // the 2002 guide has wider spaces than photos of 1.3 and 1.5
 
@@ -162,18 +226,31 @@ const LATER = [
 .##. ##..##.
 #### .####..`,
 ];
-export const CHICAGO_LATER = { ...CHICAGO, ...parse(LATER, 2, 4), 0: CHICAGO.O };
+export const CHICAGO_LATER = accented({ ...CHICAGO, ...parse(LATER, 2, 4), 0: CHICAGO.O });
 
 // The lighter weights: each stroke loses its last pixel, but never disappears.
 const thin = (font) => Object.fromEntries(Object.entries(font).map(([char, g]) => [char, {
   rows: g.rows.map((row) => row.replace(/##+/g, (run) => `${run.slice(1)}.`)), width: Math.max(g.width - 1, 0), advance: g.advance - 1,
 }]));
-export const LIGHT = thin(CHICAGO);
+const LIGHT_SLASHED = [
+  `ø Ø
+..... .####
+..... #...#
+.#### #..##
+#..## #..##
+#.#.# #.#.#
+#.#.# ##..#
+#.#.# ##..#
+##..# #...#
+####. ####.`,
+];
+export const LIGHT = accented({ ...thin(CHICAGO), ...parse(LIGHT_SLASHED, 2, 3) }, LIGHT_ACCENTS);
 LIGHT[0] = LIGHT.O; // the light face has a plain zero
 export const SMALL_LIGHT = thin(SMALL_BOLD);
 
-const glyph = (font, char) => font[char] ?? font['?'] ?? font['0'];
-export const plain = (text) => String(text).normalize('NFD').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'").replaceAll('ø', 'o').replaceAll('…', '...').replace(/[“”]/g, '"');
+const glyph = (font, char) => font[char] ?? font[char.normalize('NFD')[0]] ?? font['?'] ?? font['0'];
+// An accent that has no letter of its own to sit on is left out.
+export const plain = (text) => String(text).normalize('NFC').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'").replaceAll('…', '...').replace(/[“”]/g, '"');
 
 export function measure(text, font = CHICAGO) {
   let x = 0, end = 0;
@@ -189,7 +266,9 @@ export function eachPixel(text, font, plot) {
   let x = 0;
   for (const char of plain(text)) {
     const g = glyph(font, char);
-    g.rows.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && plot(x + dx, dy)));
+    const put = (rows, left, top) => rows.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && plot(left + dx, top + dy)));
+    put(g.rows, x, 0);
+    if (g.mark) put(g.mark, x + g.at[0], g.at[1]);
     x += g.advance;
   }
 }
