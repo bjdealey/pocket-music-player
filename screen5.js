@@ -3,20 +3,20 @@
 // The iPod photo and the nano have the same look on smaller screens, with places of their own; see section 3 of docs/ipod-photo-spec.md and
 // of docs/ipod-nano-spec.md. What only the nanos show is in screennano.js,
 // and what only the third and the fourth show in screennano3.js and screennano4.js.
-import { START_LOGO } from './brands.js?v=d7f3dfec8c';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=d7f3dfec8c';
-import { coverOf } from './covers.js?v=d7f3dfec8c';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=d7f3dfec8c';
-import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_PHOTO } from './generation.js?v=d7f3dfec8c';
-import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, isTall, noteOf, nowPlaying, rowsOf, rowsShown, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=d7f3dfec8c';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=d7f3dfec8c';
-import * as plain from './screen6.js?v=d7f3dfec8c';
-import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=d7f3dfec8c';
-import * as nano from './screennano.js?v=d7f3dfec8c';
-import * as short from './screennano3.js?v=d7f3dfec8c';
-import * as tall from './screennano4.js?v=d7f3dfec8c';
-import * as last from './screen7.js?v=d7f3dfec8c';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=d7f3dfec8c';
+import { START_LOGO } from './brands.js?v=1ce6cb646d';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=1ce6cb646d';
+import { coverOf } from './covers.js?v=1ce6cb646d';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=1ce6cb646d';
+import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_PHOTO } from './generation.js?v=1ce6cb646d';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, isTall, noteOf, nowPlaying, rowsOf, rowsShown, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=1ce6cb646d';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=1ce6cb646d';
+import * as plain from './screen6.js?v=1ce6cb646d';
+import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=1ce6cb646d';
+import * as nano from './screennano.js?v=1ce6cb646d';
+import * as short from './screennano3.js?v=1ce6cb646d';
+import * as tall from './screennano4.js?v=1ce6cb646d';
+import * as last from './screen7.js?v=1ce6cb646d';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=1ce6cb646d';
 export { HEIGHT, WIDTH };
 
 const THUMBS = PHOTOS_DOWN * PHOTOS_ACROSS; // small photos on one screen

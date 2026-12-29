@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { tuning } from './tuning.js?v=d7f3dfec8c';
-import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js?v=d7f3dfec8c';
-import { HEIGHT, WIDTH, draw } from './screen.js?v=d7f3dfec8c';
-import { CHICAGO, CHICAGO_LATER, LIGHT, eachPixel, measure } from './font.js?v=d7f3dfec8c';
+import { tuning } from './tuning.js?v=1ce6cb646d';
+import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, nowPlaying, press, rotate, rowsOf, setCable, setLocked, switchVersion, tick, titleOf, turn } from './ipod.js?v=1ce6cb646d';
+import { HEIGHT, WIDTH, draw } from './screen.js?v=1ce6cb646d';
+import { CHICAGO, CHICAGO_LATER, LIGHT, eachPixel, measure } from './font.js?v=1ce6cb646d';
 
 const labels = (ipod) => rowsOf(ipod).map((row) => row.label);
 function choose(ipod, label) {

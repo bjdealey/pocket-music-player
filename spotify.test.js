@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFollower, songsOf } from './spotify.js?v=d7f3dfec8c';
+import { createFollower, loadLibrary, resume, signOut, songsOf } from './spotify.js?v=1ce6cb646d';
 
 const settle = () => new Promise((done) => setImmediate(done));
 
@@ -105,4 +105,38 @@ test('only songs that Spotify can play are listed', () => {
   const images = [640, 300, 64].map((width) => ({ width, url: `${width}` }));
   assert.equal(songsOf([{ item: { ...track, album: { name: 'L', images } } }])[0].cover, '300');
   assert.equal(songsOf([{ item: { ...track, album: { name: 'L', images: images.slice(2) } } }])[0].cover, '64');
+});
+
+test('the library is asked for once an hour, kept when Spotify says to wait, and forgotten on signing out', async (t) => {
+  const kept = new Map([['ipod-1g-spotify', JSON.stringify({ access: 'a', refresh: 'r', until: 9e15 })]]);
+  const stand = (name, value) => { const old = Object.getOwnPropertyDescriptor(globalThis, name); Object.defineProperty(globalThis, name, { value, configurable: true }); t.after(() => (old ? Object.defineProperty(globalThis, name, old) : delete globalThis[name])); };
+  stand('localStorage', { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) });
+  stand('location', { search: '' });
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  let asked = 0, limited = false;
+  const track = { type: 'track', name: 'One', uri: 'u', duration_ms: 1000, artists: [{ name: 'Ann' }], album: { name: 'A' }, external_urls: { spotify: 's' } };
+  stand('fetch', async (address) => {
+    asked++;
+    if (limited) return new Response('', { status: 429, headers: { 'Retry-After': '7200' } });
+    return Response.json({ items: address.includes('playlists') ? [{ id: 'p', name: 'Trip', images: [] }] : [{ track }], next: null });
+  });
+  const load = async () => { const { songs, playlists } = await loadLibrary(() => {}); return [songs.map(({ title }) => title), playlists.map(([name]) => name)]; };
+  await resume();
+  assert.deepEqual(await load(), [['One'], ['Trip']]);
+  assert.deepEqual(await load(), [['One'], ['Trip']]);
+  assert.equal(asked, 2);
+
+  limited = true;
+  t.mock.timers.tick(3600001);
+  assert.deepEqual(await load(), [['One'], ['Trip']]);
+  const before = asked;
+  assert.ok(before > 2);
+  assert.deepEqual(await load(), [['One'], ['Trip']]);
+  assert.equal(asked, before); // it does not ask again before the time Spotify gave
+
+  kept.delete('ipod-1g-spotify-library');
+  await assert.rejects(load(), /asks to wait until/);
+  assert.equal(asked, before);
+  signOut();
+  assert.equal(kept.size, 0);
 });

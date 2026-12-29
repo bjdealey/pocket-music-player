@@ -1,7 +1,7 @@
 // Plays the listener's own Spotify songs. Needs Spotify Premium, and a listener whom the app's owner has added on Spotify's
 // site. Anyone else can use a Spotify app of their own: own-app.html.
 // Spotify's audio may not be mixed with other sound, so sound.js stays silent while it plays.
-import { groupBy, sortedByTitle } from './library.js?v=d7f3dfec8c';
+import { groupBy, sortedByTitle } from './library.js?v=1ce6cb646d';
 
 // From developer.spotify.com/dashboard. Not a secret: every visitor's browser sends it. Empty hides everything about Spotify.
 export const CLIENT_ID = 'b3cba2a6e8994eec849cd17ead0592b0';
@@ -10,6 +10,9 @@ const ACCOUNTS = 'https://accounts.spotify.com';
 const API = 'https://api.spotify.com/v1';
 const STORED = 'ipod-1g-spotify';
 const STORED_APP = 'ipod-1g-spotify-app';
+const STORED_LIBRARY = 'ipod-1g-spotify-library'; // { at, liked, playlists }, because every change of model or color loads the page again
+const STORED_WAIT = 'ipod-1g-spotify-wait'; // when Spotify may be asked again
+const LIBRARY_FRESH_MS = 3600000;
 const MOST_SONGS = 1000; // shortcut: newest liked songs, and first songs of a playlist; raise it if someone needs more
 const LONGEST_WAIT_SECONDS = 10;
 const DRIFT_SECONDS = 1.5;
@@ -45,7 +48,7 @@ export async function signIn() {
 
 export function signOut() {
   session = null;
-  write(localStorage, null);
+  for (const key of [STORED, STORED_LIBRARY, STORED_WAIT]) write(localStorage, null, key);
 }
 
 async function requestToken(fields) {
@@ -80,14 +83,19 @@ async function accessToken() {
   return session.access;
 }
 
+const waitText = (until) => `Spotify asks to wait until ${new Date(until).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`;
+
 async function call(path, options, tries = 3) {
   const response = await fetch(path.startsWith(API) ? path : API + path, { ...options, headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' } });
   if (response.status === 429 && tries > 1) {
     const seconds = Number(response.headers.get('Retry-After')) || 1;
-    if (seconds <= LONGEST_WAIT_SECONDS) {
-      await new Promise((done) => setTimeout(done, seconds * 1000));
-      return call(path, options, tries - 1);
+    if (seconds > LONGEST_WAIT_SECONDS) {
+      const until = Date.now() + seconds * 1000;
+      write(localStorage, until, STORED_WAIT);
+      throw new Error(waitText(until));
     }
+    await new Promise((done) => setTimeout(done, seconds * 1000));
+    return call(path, options, tries - 1);
   }
   if (response.status === 429) throw new Error('Spotify asks to wait. Try later.');
   if (response.status === 403) throw new Error('Spotify refused. Disconnect, then try My Own App. Needs Premium.');
@@ -96,6 +104,8 @@ async function call(path, options, tries = 3) {
 }
 
 async function* pages(path) {
+  const until = read(localStorage, STORED_WAIT);
+  if (Date.now() < until) throw new Error(waitText(until)); // asking again could make the wait longer
   for (let next = path; next;) {
     const page = await call(next);
     yield page.items;
@@ -124,7 +134,7 @@ function playlistSongs({ id }, report) {
   return list;
 }
 
-export async function loadLibrary(report) {
+async function fetchLibrary() {
   const [liked, playlists] = await Promise.all([
     (async () => {
       const found = [];
@@ -133,10 +143,23 @@ export async function loadLibrary(report) {
     })(),
     (async () => {
       const found = [];
-      for await (const lists of pages('/me/playlists?limit=50')) found.push(...lists.filter(Boolean));
+      for await (const lists of pages('/me/playlists?limit=50')) found.push(...lists.filter(Boolean).map(({ id, name }) => ({ id, name })));
       return found;
     })(),
   ]);
+  const library = { at: Date.now(), liked, playlists };
+  write(localStorage, library, STORED_LIBRARY);
+  return library;
+}
+
+// Uses the library as last fetched while it is fresh, and also later when Spotify does not give a new one.
+export async function loadLibrary(report) {
+  const saved = read(localStorage, STORED_LIBRARY);
+  const isFresh = saved && Date.now() - saved.at < LIBRARY_FRESH_MS;
+  const { liked, playlists } = isFresh ? saved : await fetchLibrary().catch((error) => {
+    if (!saved || !session) throw error;
+    return saved;
+  });
   return {
     albumOrder: liked,
     songs: sortedByTitle(liked),

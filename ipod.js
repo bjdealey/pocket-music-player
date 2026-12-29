@@ -1,12 +1,12 @@
 // Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first four iPod nanos. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=d7f3dfec8c';
-import { MODEL, NAME, SERIAL } from './brands.js?v=d7f3dfec8c';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=d7f3dfec8c';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=d7f3dfec8c';
-import { hasCover } from './covers.js?v=d7f3dfec8c';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=d7f3dfec8c';
-import { ALBUMS, PHOTOS } from './photos.js?v=d7f3dfec8c';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=d7f3dfec8c';
+import { createGame, movePaddle, serve, step } from './brick.js?v=1ce6cb646d';
+import { MODEL, NAME, SERIAL } from './brands.js?v=1ce6cb646d';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=1ce6cb646d';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=1ce6cb646d';
+import { hasCover } from './covers.js?v=1ce6cb646d';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=1ce6cb646d';
+import { ALBUMS, PHOTOS } from './photos.js?v=1ce6cb646d';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=1ce6cb646d';
 
 const HAS_LATER_NANO = IS_NANO_3 || IS_NANO_4;
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',

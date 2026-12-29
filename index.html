@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=d7f3dfec8c">
-<link rel="apple-touch-icon" href="icon.png?v=d7f3dfec8c">
+<link rel="icon" href="icon.png?v=1ce6cb646d">
+<link rel="apple-touch-icon" href="icon.png?v=1ce6cb646d">
 <title>Music player</title>
 <script>try {
   const saved = JSON.parse(localStorage.getItem('ipod-1g')), root = document.documentElement;
@@ -49,51 +49,51 @@
   .front { transform: translateZ(calc(var(--half) * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=d7f3dfec8c) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
-  .third .front { background-image: url(front3.webp?v=d7f3dfec8c); }
-  .fourth .front { background-image: url(front4.webp?v=d7f3dfec8c); }
-  .photo .front { background-image: url(front-photo.webp?v=d7f3dfec8c); }
-  .mini .front { background-image: url(front-mini.webp?v=d7f3dfec8c); }
-  .fifth .front { background-image: url(front5.webp?v=d7f3dfec8c); }
-  .sixth .front { background-image: url(front6.webp?v=d7f3dfec8c); }
-  .nano .front { background-image: url(front-nano.webp?v=d7f3dfec8c); }
-  .seventh .front { background-image: url(front7.webp?v=d7f3dfec8c); }
+  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=1ce6cb646d) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .third .front { background-image: url(front3.webp?v=1ce6cb646d); }
+  .fourth .front { background-image: url(front4.webp?v=1ce6cb646d); }
+  .photo .front { background-image: url(front-photo.webp?v=1ce6cb646d); }
+  .mini .front { background-image: url(front-mini.webp?v=1ce6cb646d); }
+  .fifth .front { background-image: url(front5.webp?v=1ce6cb646d); }
+  .sixth .front { background-image: url(front6.webp?v=1ce6cb646d); }
+  .nano .front { background-image: url(front-nano.webp?v=1ce6cb646d); }
+  .seventh .front { background-image: url(front7.webp?v=1ce6cb646d); }
   /* :where keeps these no stronger than the rule below that takes the picture away. */
-  .fourth:where([data-color="Black/Red"]) .front { background-image: url(front4-red.webp?v=d7f3dfec8c); }
-  .photo:where([data-color="Black/Red"]) .front { background-image: url(front-photo-red.webp?v=d7f3dfec8c); }
-  .mini:where([data-color="Gold"]) .front { background-image: url(front-mini-gold.webp?v=d7f3dfec8c); }
-  .mini:where([data-color="Blue"]) .front { background-image: url(front-mini-blue.webp?v=d7f3dfec8c); }
-  .mini:where([data-color="Pink"]) .front { background-image: url(front-mini-pink.webp?v=d7f3dfec8c); }
-  .mini:where([data-color="Green"]) .front { background-image: url(front-mini-green.webp?v=d7f3dfec8c); }
-  .mini2:where([data-color="Blue"]) .front { background-image: url(front-mini2-blue.webp?v=d7f3dfec8c); }
-  .mini2:where([data-color="Pink"]) .front { background-image: url(front-mini2-pink.webp?v=d7f3dfec8c); }
-  .mini2:where([data-color="Green"]) .front { background-image: url(front-mini2-green.webp?v=d7f3dfec8c); }
-  .fifth:where([data-color="Black"]) .front { background-image: url(front5-black.webp?v=d7f3dfec8c); }
-  .fifth:where([data-color="Black/Red"]) .front { background-image: url(front5-red.webp?v=d7f3dfec8c); }
-  .nano:where([data-color="Black"]) .front { background-image: url(front-nano-black.webp?v=d7f3dfec8c); }
-  .nano2 .front { background-image: url(front-nano2.webp?v=d7f3dfec8c); }
-  .nano2:where([data-color="Blue"]) .front { background-image: url(front-nano2-blue.webp?v=d7f3dfec8c); }
-  .nano2:where([data-color="Green"]) .front { background-image: url(front-nano2-green.webp?v=d7f3dfec8c); }
-  .nano2:where([data-color="Pink"]) .front { background-image: url(front-nano2-pink.webp?v=d7f3dfec8c); }
-  .nano2:where([data-color="Black"]) .front { background-image: url(front-nano2-black.webp?v=d7f3dfec8c); }
-  .nano2:where([data-color="Red"]) .front { background-image: url(front-nano2-red.webp?v=d7f3dfec8c); }
-  .sixth:where([data-color="Black"]:not(.seventh, .nano3, .nano4)) .front { background-image: url(front6-black.webp?v=d7f3dfec8c); }
-  .seventh:where([data-color="Silver"]) .front { background-image: url(front6.webp?v=d7f3dfec8c); } /* they look the same */
-  .nano3 .front { background-image: url(front-nano3.webp?v=d7f3dfec8c); }
-  .nano3:where([data-color="Blue"]) .front { background-image: url(front-nano3-blue.webp?v=d7f3dfec8c); }
-  .nano3:where([data-color="Green"]) .front { background-image: url(front-nano3-green.webp?v=d7f3dfec8c); }
-  .nano3:where([data-color="Pink"]) .front { background-image: url(front-nano3-pink.webp?v=d7f3dfec8c); }
-  .nano3:where([data-color="Black"]) .front { background-image: url(front-nano3-black.webp?v=d7f3dfec8c); }
-  .nano3:where([data-color="Red"]) .front { background-image: url(front-nano3-red.webp?v=d7f3dfec8c); }
-  .nano4 .front { background-image: url(front-nano4.webp?v=d7f3dfec8c); }
-  .nano4:where([data-color="Black"]) .front { background-image: url(front-nano4-black.webp?v=d7f3dfec8c); }
-  .nano4:where([data-color="Purple"]) .front { background-image: url(front-nano4-purple.webp?v=d7f3dfec8c); }
-  .nano4:where([data-color="Blue"]) .front { background-image: url(front-nano4-blue.webp?v=d7f3dfec8c); }
-  .nano4:where([data-color="Green"]) .front { background-image: url(front-nano4-green.webp?v=d7f3dfec8c); }
-  .nano4:where([data-color="Yellow"]) .front { background-image: url(front-nano4-yellow.webp?v=d7f3dfec8c); }
-  .nano4:where([data-color="Orange"]) .front { background-image: url(front-nano4-orange.webp?v=d7f3dfec8c); }
-  .nano4:where([data-color="Red"]) .front { background-image: url(front-nano4-red.webp?v=d7f3dfec8c); }
-  .nano4:where([data-color="Pink"]) .front { background-image: url(front-nano4-pink.webp?v=d7f3dfec8c); }
+  .fourth:where([data-color="Black/Red"]) .front { background-image: url(front4-red.webp?v=1ce6cb646d); }
+  .photo:where([data-color="Black/Red"]) .front { background-image: url(front-photo-red.webp?v=1ce6cb646d); }
+  .mini:where([data-color="Gold"]) .front { background-image: url(front-mini-gold.webp?v=1ce6cb646d); }
+  .mini:where([data-color="Blue"]) .front { background-image: url(front-mini-blue.webp?v=1ce6cb646d); }
+  .mini:where([data-color="Pink"]) .front { background-image: url(front-mini-pink.webp?v=1ce6cb646d); }
+  .mini:where([data-color="Green"]) .front { background-image: url(front-mini-green.webp?v=1ce6cb646d); }
+  .mini2:where([data-color="Blue"]) .front { background-image: url(front-mini2-blue.webp?v=1ce6cb646d); }
+  .mini2:where([data-color="Pink"]) .front { background-image: url(front-mini2-pink.webp?v=1ce6cb646d); }
+  .mini2:where([data-color="Green"]) .front { background-image: url(front-mini2-green.webp?v=1ce6cb646d); }
+  .fifth:where([data-color="Black"]) .front { background-image: url(front5-black.webp?v=1ce6cb646d); }
+  .fifth:where([data-color="Black/Red"]) .front { background-image: url(front5-red.webp?v=1ce6cb646d); }
+  .nano:where([data-color="Black"]) .front { background-image: url(front-nano-black.webp?v=1ce6cb646d); }
+  .nano2 .front { background-image: url(front-nano2.webp?v=1ce6cb646d); }
+  .nano2:where([data-color="Blue"]) .front { background-image: url(front-nano2-blue.webp?v=1ce6cb646d); }
+  .nano2:where([data-color="Green"]) .front { background-image: url(front-nano2-green.webp?v=1ce6cb646d); }
+  .nano2:where([data-color="Pink"]) .front { background-image: url(front-nano2-pink.webp?v=1ce6cb646d); }
+  .nano2:where([data-color="Black"]) .front { background-image: url(front-nano2-black.webp?v=1ce6cb646d); }
+  .nano2:where([data-color="Red"]) .front { background-image: url(front-nano2-red.webp?v=1ce6cb646d); }
+  .sixth:where([data-color="Black"]:not(.seventh, .nano3, .nano4)) .front { background-image: url(front6-black.webp?v=1ce6cb646d); }
+  .seventh:where([data-color="Silver"]) .front { background-image: url(front6.webp?v=1ce6cb646d); } /* they look the same */
+  .nano3 .front { background-image: url(front-nano3.webp?v=1ce6cb646d); }
+  .nano3:where([data-color="Blue"]) .front { background-image: url(front-nano3-blue.webp?v=1ce6cb646d); }
+  .nano3:where([data-color="Green"]) .front { background-image: url(front-nano3-green.webp?v=1ce6cb646d); }
+  .nano3:where([data-color="Pink"]) .front { background-image: url(front-nano3-pink.webp?v=1ce6cb646d); }
+  .nano3:where([data-color="Black"]) .front { background-image: url(front-nano3-black.webp?v=1ce6cb646d); }
+  .nano3:where([data-color="Red"]) .front { background-image: url(front-nano3-red.webp?v=1ce6cb646d); }
+  .nano4 .front { background-image: url(front-nano4.webp?v=1ce6cb646d); }
+  .nano4:where([data-color="Black"]) .front { background-image: url(front-nano4-black.webp?v=1ce6cb646d); }
+  .nano4:where([data-color="Purple"]) .front { background-image: url(front-nano4-purple.webp?v=1ce6cb646d); }
+  .nano4:where([data-color="Blue"]) .front { background-image: url(front-nano4-blue.webp?v=1ce6cb646d); }
+  .nano4:where([data-color="Green"]) .front { background-image: url(front-nano4-green.webp?v=1ce6cb646d); }
+  .nano4:where([data-color="Yellow"]) .front { background-image: url(front-nano4-yellow.webp?v=1ce6cb646d); }
+  .nano4:where([data-color="Orange"]) .front { background-image: url(front-nano4-orange.webp?v=1ce6cb646d); }
+  .nano4:where([data-color="Red"]) .front { background-image: url(front-nano4-red.webp?v=1ce6cb646d); }
+  .nano4:where([data-color="Pink"]) .front { background-image: url(front-nano4-pink.webp?v=1ce6cb646d); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -245,22 +245,22 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, sayingOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=d7f3dfec8c';
-  import * as grayScreen from './screen.js?v=d7f3dfec8c';
-  import * as colorScreen from './screen5.js?v=d7f3dfec8c';
-  import { createBody, outOf, pluggedAt } from './body.js?v=d7f3dfec8c';
-  import { createPress } from './press.js?v=d7f3dfec8c';
-  import { createSound } from './sound.js?v=d7f3dfec8c';
-  import { applyTuning, tuning } from './tuning.js?v=d7f3dfec8c';
-  import { createTilt } from './tilt.js?v=d7f3dfec8c';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=d7f3dfec8c';
-  import { LAYOUT } from './model.js?v=d7f3dfec8c';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=d7f3dfec8c';
-  import { NAME } from './brands.js?v=d7f3dfec8c';
-  import { COLOR, COLOR_KEY, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, IS_MINI, IS_NANO_3, IS_PHOTO, MODELS, SHOWN } from './generation.js?v=d7f3dfec8c';
-  import { ASIDE, JACK_X } from './ports.js?v=d7f3dfec8c';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=d7f3dfec8c';
-  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=d7f3dfec8c';
+  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, sayingOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=1ce6cb646d';
+  import * as grayScreen from './screen.js?v=1ce6cb646d';
+  import * as colorScreen from './screen5.js?v=1ce6cb646d';
+  import { createBody, outOf, pluggedAt } from './body.js?v=1ce6cb646d';
+  import { createPress } from './press.js?v=1ce6cb646d';
+  import { createSound } from './sound.js?v=1ce6cb646d';
+  import { applyTuning, tuning } from './tuning.js?v=1ce6cb646d';
+  import { createTilt } from './tilt.js?v=1ce6cb646d';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=1ce6cb646d';
+  import { LAYOUT } from './model.js?v=1ce6cb646d';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=1ce6cb646d';
+  import { NAME } from './brands.js?v=1ce6cb646d';
+  import { COLOR, COLOR_KEY, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, IS_MINI, IS_NANO_3, IS_PHOTO, MODELS, SHOWN } from './generation.js?v=1ce6cb646d';
+  import { ASIDE, JACK_X } from './ports.js?v=1ce6cb646d';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=1ce6cb646d';
+  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=1ce6cb646d';
 
   const { WIDTH, HEIGHT, draw } = HAS_COLOR ? colorScreen : grayScreen;
   const PIXELS_PER_SCROLL_COUNT = 12;

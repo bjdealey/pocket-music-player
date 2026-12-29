@@ -1,9 +1,9 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_TUBE } from './generation.js?v=d7f3dfec8c';
-import { OVAL, OVAL_INSIDE, TOP, plugParts, portParts, stand } from './ports.js?v=d7f3dfec8c';
-import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=d7f3dfec8c';
-import { band, bent, boxDistance, curve, dome, dye, cap, face, outline, ovalEdge, range, spin, straight, surface, wall } from './shapes.js?v=d7f3dfec8c';
-import { BODY } from './view.js?v=d7f3dfec8c';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_TUBE } from './generation.js?v=1ce6cb646d';
+import { OVAL, OVAL_INSIDE, TOP, plugParts, portParts, stand } from './ports.js?v=1ce6cb646d';
+import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=1ce6cb646d';
+import { band, bent, boxDistance, curve, dome, dye, cap, face, outline, ovalEdge, range, spin, straight, surface, wall } from './shapes.js?v=1ce6cb646d';
+import { BODY } from './view.js?v=1ce6cb646d';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
