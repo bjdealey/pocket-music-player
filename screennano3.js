@@ -1,10 +1,10 @@
 // What only the third nano's screens show, for the sixth generation's software on it: panels beside the menus, and About on three pages.
 // Places were measured in photos of real ones; see section 3 of docs/ipod-nano-3-spec.md.
-import { START_LOGO } from './brands.js?v=4e8a94852a';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, stroke } from './drawing.js?v=4e8a94852a';
-import { DARK_BAR, HALF, ROW, SMALL, TITLE, backdrop, drawDarkBar, drawSeam } from './screen6.js?v=4e8a94852a';
-import { current, dateText, rowsOf, storage } from './ipod.js?v=4e8a94852a';
-import { measure } from './smooth.js?v=4e8a94852a';
+import { START_LOGO } from './brands.js?v=2f20417cc6';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, stroke } from './drawing.js?v=2f20417cc6';
+import { DARK_BAR, HALF, ROW, SMALL, TITLE, backdrop, drawDarkBar, drawSeam } from './screen6.js?v=2f20417cc6';
+import { current, dateText, rowsOf, storage } from './ipod.js?v=2f20417cc6';
+import { measure } from './smooth.js?v=2f20417cc6';
 
 const MIDDLE = 240; // of the right half
 const PALE = [214, 220, 230];

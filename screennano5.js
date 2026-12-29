@@ -1,14 +1,14 @@
 // What only the fifth nano's screen shows: Now Playing with the song over its cover, Genius Mixes upright, the radio, the video camera, the
 // pedometer, voice memos and the screen lock. Places and colors were measured in the screens of Apple's guide, which does not show the camera;
 // see section 3 of docs/ipod-nano-5-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=4e8a94852a';
-import { current, dateText, nowPlaying, rowsOf, timeText } from './ipod.js?v=4e8a94852a';
-import { EFFECTS, LIVE_SECONDS, caloriesOf, frequency, stepsOf } from './nano5.js?v=4e8a94852a';
-import { PHOTOS, photoAt } from './photos.js?v=4e8a94852a';
-import { BAR_HIGH, ROW, TITLE, pictureOf } from './screen6.js?v=4e8a94852a';
-import { once } from './screennano3.js?v=4e8a94852a';
-import { drawBlackBar, drawSpeaker, drawTrack, middle, rowBlue } from './screennano4.js?v=4e8a94852a';
-import { eachPixel, measure } from './smooth.js?v=4e8a94852a';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=2f20417cc6';
+import { current, dateText, nowPlaying, rowsOf, timeText } from './ipod.js?v=2f20417cc6';
+import { EFFECTS, LIVE_SECONDS, caloriesOf, frequency, stepsOf } from './nano5.js?v=2f20417cc6';
+import { PHOTOS, photoAt } from './photos.js?v=2f20417cc6';
+import { BAR_HIGH, ROW, TITLE, pictureOf } from './screen6.js?v=2f20417cc6';
+import { once } from './screennano3.js?v=2f20417cc6';
+import { drawBlackBar, drawSpeaker, drawTrack, middle, rowBlue } from './screennano4.js?v=2f20417cc6';
+import { eachPixel, measure } from './smooth.js?v=2f20417cc6';
 
 const PALE = [190, 190, 192];
 const SONG = { ...ROW, size: 16.6 };
