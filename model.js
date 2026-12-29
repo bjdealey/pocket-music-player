@@ -1,14 +1,20 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { IS_THIRD } from './generation.js?v=3794a73fef';
-import { plugParts, portParts } from './ports.js?v=3794a73fef';
-import { dockCable, thirdPorts } from './ports3.js?v=3794a73fef';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=3794a73fef';
-import { BODY } from './view.js?v=3794a73fef';
+import { HAS_CLICK_WHEEL, HAS_DOCK } from './generation.js?v=c0032012ac';
+import { plugParts, portParts } from './ports.js?v=c0032012ac';
+import { dockCable, dockPorts } from './ports3.js?v=c0032012ac';
+import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=c0032012ac';
+import { BODY } from './view.js?v=c0032012ac';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
 export const CORNER = 6;
-export const LAYOUT = IS_THIRD ? {
+export const LAYOUT = HAS_CLICK_WHEEL ? {
+  window: { width: 41.8, height: 34.4, y: -28.6, corner: 1.5 },
+  wheel: { y: 20.3, ring: 21.65, select: 6.95 }, // as far from the window as from the bottom edge
+  screenZ: 4.9,
+  screenBorder: 0.9,
+  front: BODY.front,
+} : HAS_DOCK ? {
   window: { width: 42, height: 34.6, y: -29.1, corner: 1.5 },
   buttons: { y: -2.1, apart: 13.6, radius: 5.7 }, // four in a row
   wheel: { y: 26.3, ring: 20.05, select: 7.4 },
@@ -23,7 +29,8 @@ export const LAYOUT = IS_THIRD ? {
   front: 8.8, // how far in front of the body's middle the white front lies
 };
 // Heights of the wheel and buttons, from the body's middle. Estimates. The shader in body.js works out shadows from the same numbers.
-// The third generation has none of these: its front is one piece, and the shader draws the shallow hollows in it.
+// The third generation has none of these: its front is one piece, and the shader draws the shallow hollows in it. On the fourth,
+// the wheel and Select are flat.
 export const HEIGHTS = {
   ring: { edge: 9.3, bulge: 1.25 },
   dish: { from: LAYOUT.wheel.select + 0.16, to: LAYOUT.wheel.inner - 0.28, low: 8.9 }, // rises 1 mm on the way out
@@ -33,7 +40,7 @@ const LIP = 8.62; // the back of the white front
 const SEAM = 4.2; // where the steel meets the white and clear front
 
 // A flat front with the window and wheel holes really cut out, so their edges stay smooth.
-function plate(shape, z) {
+function plate(shape, z, alsoAt = []) {
   const { window: glass, wheel } = LAYOUT;
   const split = -9.5;
   const outer = boxDistance(shape);
@@ -46,7 +53,7 @@ function plate(shape, z) {
   const piece = (y, inner, edge) => {
     // Where the two pieces meet the sides, so no corner is cut off.
     const corners = [1, -1].map((side) => (Math.atan2(split - y, side * shape.halfWidth) + 2 * Math.PI) % (2 * Math.PI));
-    const angles = [...range(720).map((part) => part * 2 * Math.PI), ...corners].sort((a, b) => a - b);
+    const angles = [...range(720).map((part) => part * 2 * Math.PI), ...corners, ...alsoAt.map(([px, py]) => (Math.atan2(py - y, px) + 2 * Math.PI) % (2 * Math.PI))].sort((a, b) => a - b);
     return surface([inner, edge], angles, (inside, angle) => {
       const length = reach(inside, y, angle);
       return [length * Math.cos(angle), y + length * Math.sin(angle), z, 0, 0, 1];
@@ -71,21 +78,37 @@ function clearFront(box, z) {
 
 const turned = (profile) => spin(profile, { y: LAYOUT.wheel.y });
 
-// The third generation: a white front, rounded all the way to its edges, on a steel back.
-function thirdParts() {
+// The click wheel is one flat ring that tips under a finger, with Select in its middle. Both are level with the front.
+function clickWheel(front) {
+  const { ring, select } = LAYOUT.wheel;
+  const [gap, bottom, soft] = [0.12, front - 1.2, 0.15];
+  const edge = (radius, inwards) => range(6).map((part) => [radius + inwards * soft * (1 - Math.sin((part * Math.PI) / 2)), front - soft * (1 - Math.cos((part * Math.PI) / 2))]);
+  return {
+    well: { kind: 'panel', vertices: turned([[ring + gap, bottom], [ring + gap, front]]) },
+    gap: { kind: 'gap', vertices: turned([[0, bottom], [ring + gap, bottom]]) },
+    wheel: { kind: 'wheel', vertices: turned([[select + gap, bottom], ...edge(select + gap, 1).reverse(), ...edge(ring, -1), [ring, bottom]]) },
+    select: { kind: 'button', vertices: turned([[0, front], ...edge(select, -1), [select, bottom]]) },
+  };
+}
+
+// The third and fourth generations: a white front, rounded all the way to its edges, on a steel back.
+function dockParts() {
   const { window: glass, front, screenZ } = LAYOUT;
-  const [seam, lip, bend] = [2.95, front - 0.18, 3.95];
+  const [seam, lip, bend] = [HAS_CLICK_WHEEL ? 2.55 : 2.95, front - 0.18, HAS_CLICK_WHEEL ? 3 : 3.95];
   const [inset, round] = [3.2, 4]; // how far in and how far back the front's edges curve
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };
   const shell = { halfWidth: box.halfWidth - 0.08, halfHeight: box.halfHeight - 0.08, corner: CORNER - 0.08 };
   const flat = { halfWidth: shell.halfWidth - inset + 0.03, halfHeight: shell.halfHeight - inset + 0.03, corner: shell.corner - inset + 0.03 };
   const hole = { halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner };
+  const corners = outline(flat).map((o) => [o.x + o.dx * o.corner, o.y + o.dy * o.corner]);
+  const top = HAS_CLICK_WHEEL ? plate(flat, front, corners) : face([0, glass.y], boxDistance(hole), boxDistance(flat), front, corners);
   const pane = (z) => cap({ ...hole, y: 0 }, 0, z, 1).map((v) => v.with(1, v[1] + glass.y));
   return {
-    panel: { kind: 'panel', vertices: [...wall(shell, [...straight(seam, front - round), ...curve(inset, front - round, round, 1)]), ...face([0, glass.y], boxDistance(hole), boxDistance(flat), front, outline(flat).map((o) => [o.x + o.dx * o.corner, o.y + o.dy * o.corner])), ...wall(hole, straight(lip, front), -1)] },
+    panel: { kind: 'panel', vertices: [...wall(shell, [...straight(seam, front - round), ...curve(inset, front - round, round, 1)]), ...top, ...wall(hole, straight(lip, front), -1)] },
     surround: { kind: 'fitting', vertices: dye([...wall(hole, straight(screenZ, lip), -1)], [0.065, 0.06, 0.058, 0]) },
     screen: { kind: 'screen', vertices: pane(screenZ) },
-    ...thirdPorts(),
+    ...(HAS_CLICK_WHEEL ? clickWheel(front) : {}),
+    ...dockPorts(),
     ...plugParts(),
     cable: dockCable(),
     steel: { kind: 'steel', vertices: [...wall(box, straight(seam, bend - BODY.back)), ...dome(box, bend - BODY.back, bend), ...band(box, { halfWidth: 29.3, halfHeight: 50.85, corner: 4.8 }, seam - 0.02)] },
@@ -95,7 +118,7 @@ function thirdParts() {
 
 const packed = (parts) => Object.entries(parts).map(([name, { kind, vertices }]) => ({ name, kind, vertices: new Float32Array(vertices.flat()) }));
 export function buildParts() {
-  if (IS_THIRD) return packed(thirdParts());
+  if (HAS_DOCK) return packed(dockParts());
   const { wheel, window: glass } = LAYOUT;
   const { ring, dish, dome: top } = HEIGHTS;
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };

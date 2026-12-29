@@ -6,15 +6,16 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=3794a73fef">
-<link rel="apple-touch-icon" href="icon.png?v=3794a73fef">
+<link rel="icon" href="icon.png?v=c0032012ac">
+<link rel="apple-touch-icon" href="icon.png?v=c0032012ac">
 <title>Music player</title>
-<script>try { document.documentElement.classList.toggle('third', JSON.parse(localStorage.getItem('ipod-1g')).model === 3); } catch { /* the first */ }</script>
+<script>try { document.documentElement.className = { 3: 'dock third', 4: 'dock fourth' }[JSON.parse(localStorage.getItem('ipod-1g')).model] ?? ''; } catch { /* the first */ }</script>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
   :root { color-scheme: light dark; -webkit-tap-highlight-color: transparent;
     --wide: 61.8; --high: 102; --half: 9.95; } /* the body's size, as in view.js */
-  .third { --wide: 61; --high: 104.1; --half: 7.85; }
+  .dock { --wide: 61; --high: 104.1; --half: 7.85; }
+  .fourth { --half: 7.25; }
   body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } /* holding a button must not select text or bring up a magnifier */
   button, a { touch-action: manipulation; } /* two quick taps are two presses, not a zoom */
   body { --mm: 4px; margin: 0; min-height: 100vh; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px 12px; box-sizing: border-box; background: light-dark(#e4e5e7, #121212); color: light-dark(#222, #d2d2d4); font: 16px/1.4 Arial, Helvetica, sans-serif;
@@ -35,8 +36,9 @@
   .front { transform: translateZ(calc(var(--half) * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=3794a73fef) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
-  .third .front { background-image: url(front3.webp?v=3794a73fef); }
+  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=c0032012ac) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .third .front { background-image: url(front3.webp?v=c0032012ac); }
+  .fourth .front { background-image: url(front4.webp?v=c0032012ac); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -68,12 +70,19 @@
   .third [data-button=play] { --along: .5; }
   .third [data-button=next] { --along: 1.5; }
   .third .ring [data-button=select] { inset: calc(12.65 * var(--mm)); width: auto; height: auto; }
+  /* The fourth has them under the one wheel. A finger that stays presses, one that moves scrolls. */
+  .fourth #lcd { top: calc(8.09 * var(--mm)); left: calc(11.3 * var(--mm)); }
+  .fourth #song { top: calc(17 * var(--mm)); left: calc(12.5 * var(--mm)); }
+  .fourth .ring { top: calc(50.7 * var(--mm)); left: calc(8.85 * var(--mm)); width: calc(43.3 * var(--mm)); height: calc(43.3 * var(--mm)); }
+  .fourth .wheel { pointer-events: none; }
+  .fourth .ring button { cursor: grab; }
+  .fourth .ring [data-button=select] { inset: calc(14.7 * var(--mm)); cursor: auto; }
   .ring button:focus { outline: none; }
   .ring button:focus-visible { background: #1c62c455; }
 
   .top, .bottom { top: calc((var(--high) / 2 - var(--half)) * var(--mm)); height: calc(2 * var(--half) * var(--mm)); transform: rotateX(90deg) translateZ(calc(var(--high) / 2 * var(--mm))); }
   .bottom { transform: rotateX(-90deg) translateZ(calc(var(--high) / 2 * var(--mm))); }
-  :root:not(.third) .bottom { display: none; }
+  :root:not(.dock) .bottom { display: none; }
   /* Facing the viewer squarely, plain layout keeps LCD pixels on whole screen pixels. */
   .square, .square .ipod, .square .front { perspective: none; transform: none; transform-style: flat; }
   .square :is(.top, .bottom) { opacity: 0; pointer-events: none; } /* hidden, but Hold stays reachable by keyboard */
@@ -96,7 +105,7 @@
   .captions { position: relative; display: grid; justify-items: center; pointer-events: none; } /* one over the other, so that the player does not move when they change */
   .captions > * { grid-area: 1 / 1; }
   .caption.off { visibility: hidden; }
-  .third #unplug { align-self: start; padding: 2px 10px; border-radius: 8px; background: light-dark(#e4e5e7, #121212); } /* the dock's cable passes behind it */
+  .dock #unplug { align-self: start; padding: 2px 10px; border-radius: 8px; background: light-dark(#e4e5e7, #121212); } /* the dock's cable passes behind it */
   #card { width: calc(85.6 * var(--mm)); height: 20px; border-radius: 3px; background: var(--print); }
 
   /* The front fills the whole screen, and goes on past its edges. The background is its color, for the browser's own bars. */
@@ -146,21 +155,21 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=3794a73fef';
-  import { WIDTH, HEIGHT, draw } from './screen.js?v=3794a73fef';
-  import { createBody, outOf, pluggedAt } from './body.js?v=3794a73fef';
-  import { createPress } from './press.js?v=3794a73fef';
-  import { createSound } from './sound.js?v=3794a73fef';
-  import { applyTuning, tuning } from './tuning.js?v=3794a73fef';
-  import { createTilt } from './tilt.js?v=3794a73fef';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=3794a73fef';
-  import { LAYOUT } from './model.js?v=3794a73fef';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=3794a73fef';
-  import { NAME } from './brands.js?v=3794a73fef';
-  import { GENERATION, GENERATIONS, IS_THIRD } from './generation.js?v=3794a73fef';
-  import { ASIDE } from './ports.js?v=3794a73fef';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=3794a73fef';
-  import { BODY, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=3794a73fef';
+  import { VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=c0032012ac';
+  import { WIDTH, HEIGHT, draw } from './screen.js?v=c0032012ac';
+  import { createBody, outOf, pluggedAt } from './body.js?v=c0032012ac';
+  import { createPress } from './press.js?v=c0032012ac';
+  import { createSound } from './sound.js?v=c0032012ac';
+  import { applyTuning, tuning } from './tuning.js?v=c0032012ac';
+  import { createTilt } from './tilt.js?v=c0032012ac';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=c0032012ac';
+  import { LAYOUT } from './model.js?v=c0032012ac';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=c0032012ac';
+  import { NAME } from './brands.js?v=c0032012ac';
+  import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_DOCK } from './generation.js?v=c0032012ac';
+  import { ASIDE } from './ports.js?v=c0032012ac';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=c0032012ac';
+  import { BODY, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=c0032012ac';
 
   const LCD_MM = 38.4;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -175,15 +184,16 @@
     try { localStorage.setItem('ipod-1g', JSON.stringify(saved)); } catch { /* not saved */ }
   };
   applyTuning(saved.tuning);
-  const VERSION_KEY = ['version', 'version2', 'version3'][GENERATION - 1]; // each model keeps its own
-  document.title = document.title.replace('first', ['first', 'second', 'third'][GENERATION - 1]);
-  if (IS_THIRD) { // its cable goes in at the bottom
+  const VERSION_KEY = ['version', 'version2', 'version3', 'version4'][GENERATION - 1]; // each model keeps its own
+  document.title = document.title.replace('first', ['first', 'second', 'third', 'fourth'][GENERATION - 1]);
+  if (HAS_DOCK) { // its cable goes in at the bottom
     const port = document.querySelector('.port[data-plug=cable]');
     port.title = 'Dock connector';
     port.setAttribute('aria-label', 'Dock connector cable');
     document.querySelector('.bottom').append(port);
     const caption = document.querySelector('.caption');
     caption.textContent = caption.textContent.replace('a port on its top edge', 'a port on its top or bottom edge');
+    if (HAS_CLICK_WHEEL) caption.textContent = caption.textContent.replace('Drag the wheel to scroll.', 'Drag around the wheel to scroll, and press it at its signs.');
   }
   document.body.style.setProperty('--aside', ASIDE);
 
@@ -252,7 +262,7 @@
     const box = stage.getBoundingClientRect();
     const isPlugged = !isFull() && plugs.some(({ name }) => pose[name]);
     const above = isPlugged ? Math.max(box.top + scrollY, 0) : 0; // up to the top of the page
-    const below = isPlugged && IS_THIRD ? Math.max(Math.max(document.body.offsetHeight, innerHeight) - box.bottom - scrollY, 0) : 0; // and down to its end
+    const below = isPlugged && HAS_DOCK ? Math.max(Math.max(document.body.offsetHeight, innerHeight) - box.bottom - scrollY, 0) : 0; // and down to its end
     stage.classList.toggle('plugged', isPlugged);
     stage.style.setProperty('--above', `${above}px`);
     stage.style.setProperty('--below', `${below}px`);
@@ -681,19 +691,6 @@
     releaseAll(ipod);
   });
 
-  for (const [name, element] of Object.entries(buttons)) {
-    element.addEventListener('pointerdown', (event) => {
-      if (event.button !== 0) return;
-      element.setPointerCapture(event.pointerId);
-      if (name === 'select') leanTo(fromCenter(event));
-      down(name);
-    });
-    element.addEventListener('pointerup', () => up(name));
-    element.addEventListener('pointercancel', letGo);
-    // Screen readers send a click with no pointer or key press before it.
-    element.addEventListener('click', (event) => { if (event.detail === 0) { down(name); up(name); } });
-  }
-
   const wheel = createWheel();
   let finger = null;
   const fromCenter = (event) => {
@@ -702,6 +699,64 @@
     const [x, y] = pointOnFront(seen, (event.clientX - box.left - box.width / 2) / mm, (event.clientY - box.top - box.height / 2) / mm);
     return [x, y - LAYOUT.wheel.y];
   };
+  function scroll(event) {
+    const { change, counts, speed } = wheel.move(...fromCenter(event), event.timeStamp);
+    turnWheel(change);
+    if (counts) act(() => rotate(ipod, counts, speed));
+  }
+
+  // The click wheel is wheel and buttons in one. A screen cannot feel how hard a finger pushes, so one that stays where it is
+  // presses, and one that moves on scrolls.
+  const STAYS_MM = 1.5;
+  const REST_MS = 90;
+  function pressOrScroll(element, name) {
+    let start = null; // where the finger came down, while it may still be a press
+    let resting;
+    const press = () => { if (!buttons[name].classList.contains('down')) down(name); };
+    element.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || isTaken(finger, event)) return;
+      finger = event.pointerId;
+      element.setPointerCapture(finger);
+      start = fromCenter(event);
+      wheel.start(...start);
+      resting = setTimeout(press, REST_MS);
+    });
+    element.addEventListener('pointermove', (event) => {
+      if (event.pointerId !== finger) return;
+      if (start) {
+        const [x, y] = fromCenter(event);
+        if (Math.hypot(x - start[0], y - start[1]) < STAYS_MM) return;
+        start = null;
+        clearTimeout(resting);
+        if (element.classList.contains('down')) letGo();
+      }
+      scroll(event);
+    });
+    for (const ending of ENDINGS) element.addEventListener(ending, (event) => {
+      if (event.pointerId !== finger) return;
+      finger = null;
+      clearTimeout(resting);
+      if (start && ending === 'pointerup') { press(); up(name); } else if (start) letGo();
+      start = null;
+    });
+  }
+
+  for (const [name, element] of Object.entries(buttons)) {
+    if (HAS_CLICK_WHEEL && name !== 'select') pressOrScroll(element, name);
+    else {
+      element.addEventListener('pointerdown', (event) => {
+        if (event.button !== 0) return;
+        element.setPointerCapture(event.pointerId);
+        if (name === 'select') leanTo(fromCenter(event));
+        down(name);
+      });
+      element.addEventListener('pointerup', () => up(name));
+      element.addEventListener('pointercancel', letGo);
+    }
+    // Screen readers send a click with no pointer or key press before it.
+    element.addEventListener('click', (event) => { if (event.detail === 0) { down(name); up(name); } });
+  }
+
   wheelElement.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || isTaken(finger, event)) return;
     finger = event.pointerId;
@@ -710,14 +765,12 @@
   });
   wheelElement.addEventListener('pointermove', (event) => {
     if (event.pointerId !== finger) return;
-    const { change, counts, speed } = wheel.move(...fromCenter(event), event.timeStamp);
-    turnWheel(change);
-    if (counts) act(() => rotate(ipod, counts, speed));
+    scroll(event);
   });
   for (const ending of ENDINGS) wheelElement.addEventListener(ending, (event) => { if (event.pointerId === finger) finger = null; });
 
   let scrolled = 0;
-  wheelElement.addEventListener('wheel', (event) => {
+  (HAS_CLICK_WHEEL ? wheelElement.parentElement : wheelElement).addEventListener('wheel', (event) => {
     event.preventDefault();
     scrolled += event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1);
     const counts = Math.trunc(scrolled / PIXELS_PER_SCROLL_COUNT);

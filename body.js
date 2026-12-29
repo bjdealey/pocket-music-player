@@ -1,13 +1,13 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=3794a73fef';
-import { BODY, EYE, axes } from './view.js?v=3794a73fef';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=3794a73fef';
-import { GENERATION, IS_THIRD } from './generation.js?v=3794a73fef';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=3794a73fef';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=3794a73fef';
-import { DOCK, JACK, REMOTE } from './ports3.js?v=3794a73fef';
-import { paintRoom } from './room.js?v=3794a73fef';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=3794a73fef';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=c0032012ac';
+import { BODY, EYE, axes } from './view.js?v=c0032012ac';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=c0032012ac';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_DOCK } from './generation.js?v=c0032012ac';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=c0032012ac';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=c0032012ac';
+import { DOCK, JACK, REMOTE } from './ports3.js?v=c0032012ac';
+import { paintRoom } from './room.js?v=c0032012ac';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=c0032012ac';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
@@ -18,10 +18,17 @@ const HINGE = 8;
 const TIP = PRESS_MM / (LAYOUT.wheel.ring - HINGE);
 // How far a pressed part lies below its rest, as a plane: [at the wheel's center, more per mm to the right, more per mm down].
 function sunkPlane(name, pose) {
+  if (HAS_CLICK_WHEEL && name === 'wheel') return tippedPlane(pose);
   const pressed = pose[name];
   if (name === 'select') return [pressed * PRESS_MM, ...pose.lean.map((side) => (pressed * LEAN_MM * side) / LAYOUT.wheel.select)];
   const way = RING_BUTTONS[name];
   return way ? [-pressed * TIP * HINGE, ...way.map((part) => pressed * TIP * part)] : [0, 0, 0];
+}
+// The click wheel tips as one piece about its far edge, so the pressed side goes down this far and its middle half of that.
+const CLICK_MM = 0.4; // estimated
+function tippedPlane(pose) {
+  const [x, y] = [pose.next - pose.previous, pose.play - pose.menu];
+  return [Math.min(Math.hypot(x, y), 1) * CLICK_MM / 2, ...[x, y].map((way) => (way * CLICK_MM) / 2 / LAYOUT.wheel.ring)];
 }
 const ROOM_MM = 260; // from the iPod to each side of the room it reflects
 const KINDS = ['fitting', 'clear', 'steel', 'panel', 'button', 'wheel', 'gap', 'screen', 'plug'];
@@ -50,7 +57,7 @@ const within = ([left, right, back, front, corner], place) => `box(${place} - ${
 // What differs between the two top edges, for the shader: how far a place is from the nearest opening, how high the parts in and around
 // the openings stand, and where the steel is cut.
 const boxed = ({ middle: [x, y], wide, high, corner = high / 2 }) => [x - wide / 2, x + wide / 2, y - high / 2, y + high / 2, corner];
-const TOP_EDGE = IS_THIRD ? `
+const TOP_EDGE = HAS_DOCK ? `
 const float TOP_STEEL = .68;
 float besideCable(vec2 p) { return 1.; } // the cable is at the other end
 float fromPorts(vec2 p) { return min(min(${within(boxed(REMOTE), 'p')}, length(p - ${pair([0, LINE])}) - ${float(JACK.radius)}), ${within(SLOT, 'p')}); }
@@ -82,7 +89,7 @@ bool isRim(float away) { return away > 0.; }
 float besideJack(vec2 p) { return p.x < ${float(-ASIDE / 2)} && fromPorts(p) > ${float(-SHELL)} ? 0. : -5.; }
 bool isCut(vec2 p) { return box(p - vec2(0., ${float((PLATE.back + 8) / 2)}), ${pair([PLATE.half - 0.05, (8 - PLATE.back) / 2 - 0.05])}, ${float(PLATE.corner)}) < 0.; }`;
 // Little light reaches the place where the cable's plug meets the top edge.
-const BESIDE_CABLE = IS_THIRD ? '' : `
+const BESIDE_CABLE = HAS_DOCK ? '' : `
 float besideCable(vec2 p) {
   float cable = max(box(p - ${pair(SOCKET.middle)}, ${pair([CABLE.wide, CABLE.high])}, ${float(CABLE.corner)}), 0.) + plugsOut.x;
   return 1. - .4 * exp(-cable / 1.4);
@@ -93,7 +100,7 @@ const inked = (name, place) => `inked(${place}, ${pair(AREAS[name].low)}, ${pair
 const HOLLOW_MM = 0.3; // estimated
 // The front, for the shader. FRONT holds what its parts have in common, PANEL colors the white front, WHEEL the ring buttons, the wheel
 // and Select, and SHADES darkens those.
-const FRONT = IS_THIRD ? `
+const FRONT = HAS_CLICK_WHEEL ? '' : HAS_DOCK ? `
 // The front is one piece. The wheel, all but its middle, and the four buttons are shallow hollows in it. This is how far a place
 // lies outside the nearest one.
 float fromHollows(vec2 p) {
@@ -142,7 +149,7 @@ float sunlight(vec2 spot, float z, float low) {
 }
 // How much a step of this height, this far away, hides of the sky.
 float hides(float height, float away) { return max(height, 0.) / (max(height, 0.) + max(away, 0.) + .05); }`;
-const PRINT_SHADOW = IS_THIRD ? '' : `
+const PRINT_SHADOW = HAS_DOCK ? '' : `
 // The symbols on the top edge are printed on the clear layer, so they throw a soft shadow on the white under it.
 float printShadow() {
   vec3 sun = normalize(SUN) * turn;
@@ -155,7 +162,10 @@ float printShadow() {
   }
   return ink / 256.;
 }`;
-const PANEL = IS_THIRD ? `if (ownNormal.z > .99) {
+const PANEL = HAS_CLICK_WHEEL ? `// The sides of the well that the wheel lies in, and the soft shade of its edge.
+    float beside = length(fromWheel) - ${float(LAYOUT.wheel.ring)};
+    if (own.z > 0. && beside < .2 && ownNormal.z < .5) open = mix(.45, .85, smoothstep(-.5, 0., own.z - ${float(LAYOUT.front)}));
+    else if (ownNormal.z > .99) open = 1. - .08 * near(beside, .05, .7);` : HAS_DOCK ? `if (ownNormal.z > .99) {
       vec2 p = own.xy;
       const vec2 STEP = vec2(.06, 0.);
       vec2 slope = vec2(hollow(p + STEP.xy) - hollow(p - STEP.xy), hollow(p + STEP.yx) - hollow(p - STEP.yx)) / (2. * STEP.x);
@@ -176,7 +186,11 @@ const PANEL = IS_THIRD ? `if (ownNormal.z > .99) {
       open *= sunlight(fromWheel, own.z, 0.);
     } else if (beside < .2) open = mix(OUTER_GAP, 1., smoothstep(-.2, 0., own.z - ${float(LAYOUT.front)}));
     if (ownNormal.y < -.9) color *= (1. - .4 * printShadow()) * besidePlugs(own.xz);`;
-const WHEEL = IS_THIRD ? '' : `  } else if (kind == 4) {
+const WHEEL = HAS_CLICK_WHEEL ? `  } else if (kind == 5) {
+    // Flat gray plastic with a dull surface, and white print.
+    color = mix(vec3(.765, .777, .795), vec3(.95), ${inked('ring', 'own.xy')});
+    rough = .55;
+` : HAS_DOCK ? '' : `  } else if (kind == 4) {
     color = mix(color, vec3(.56, .56, .565), ${inked('ring', 'own.xy')});
   } else if (kind == 5) {
     float c = cos(turned), s = sin(turned);
@@ -186,7 +200,18 @@ const WHEEL = IS_THIRD ? '' : `  } else if (kind == 4) {
     n = normalize(n + turn * vec3(speck, grain(p * 5. + 9.) - .5, 0.) * .03);
     rough = .5;
 `;
-const SHADES = IS_THIRD ? '' : `  if (kind == 4 || kind == 5) {
+const SHADES = HAS_CLICK_WHEEL ? `  if (kind == 4 || kind == 5) {
+    float r = length(fromWheel);
+    open = mix(.45, 1., smoothstep(-.4, -.08, own.z - ${float(LAYOUT.front)}));
+    // A pressed part lies in the shadow of the edge that stands above it, and sees less sky beside it.
+    float edge = kind == 4 ? ${float(LAYOUT.wheel.select)} - r : ${float(LAYOUT.wheel.ring)} - r;
+    float toSun = kind == 4 ? ${float(LAYOUT.wheel.select)} - length(fromWheel + shadeWay() * low) : ${float(LAYOUT.wheel.ring)} - length(fromWheel + shadeWay() * low);
+    float down = clamp(low / .25, 0., 1.);
+    open *= 1. - down * (.24 * near(toSun, -.15, .25) + .16 * near(edge, 0., .8));
+    // Select stands above the wheel around it when that goes down, and throws a shadow on it.
+    if (kind == 5) open *= 1. - down * (.2 * near(length(fromWheel + shadeWay() * low), ${float(LAYOUT.wheel.select - 0.1)}, ${float(LAYOUT.wheel.select + 0.35)}) + .1 * near(r - ${float(LAYOUT.wheel.select)}, 0., .6));
+  }
+` : HAS_DOCK ? '' : `  if (kind == 4 || kind == 5) {
     float out_ = length(fromWheel), across = acrossRing(out_), z = own.z - low;
     bool ringButton = kind == 4 && across > -.1;
     // Light fades inside the gaps, from their lower edge down and over about twice their width. Looking across a gap you see
@@ -206,8 +231,8 @@ const SHADES = IS_THIRD ? '' : `  if (kind == 4 || kind == 5) {
   }
 `;
 
-// The backlit glass from left to right, beside its lamps, and how much of that light dark pixels let through. The third generation's is bluer.
-const LIT = IS_THIRD ? ['vec3(.60, .66, .93)', 'vec3(.67, .74, .99)', 'vec3(.82, .87, 1.)', 'vec3(.44, .42, .60)']
+// The backlit glass from left to right, beside its lamps, and how much of that light dark pixels let through. With a dock connector it is bluer.
+const LIT = HAS_DOCK ? ['vec3(.60, .66, .93)', 'vec3(.67, .74, .99)', 'vec3(.82, .87, 1.)', 'vec3(.44, .42, .60)']
   : ['vec3(.72, .77, .90)', 'vec3(.82, .87, .99)', 'vec3(.97, .98, 1.)', 'vec3(.66, .575, .60)'];
 const VERTEX = `
 precision highp float;
@@ -378,7 +403,8 @@ vec3 screen(vec2 p, vec3 toEye, vec3 r) {
   vec2 gaps = (floor(high) - floor(low)) * GAP + max(fract(high) - 1. + GAP, 0.) - max(fract(low) - 1. + GAP, 0.);
   gaps = clamp(gaps / width, 0., 1.);
   float gap = (1. - (1. - gaps.x) * (1. - gaps.y)) * near(max(width.x, width.y), .4, .6);
-  vec3 color = mix(idle, picture, inside * awake * (1. - .4 * gap));
+  vec3 color = mix(idle, picture, inside * awake * (1. - .4 * gap));${HAS_CLICK_WHEEL ? `
+  color = mix(color, lit * .95, light * (1. - inside)); // in photos of lit units the bare rim glows too` : ''}
 
   float edge = -box(p, vec2(${float(LAYOUT.window.width / 2)}, ${float(LAYOUT.window.height / 2)}), ${float(LAYOUT.window.corner)});
   float fromBorder = edge - ${float(LAYOUT.screenBorder)};
@@ -406,7 +432,7 @@ float portHeight(vec2 p) {
   if (isRim(away)) return rimHeight(away);
   if (p.x < ${float(ASIDE / 2)}) return besideJack(p);
   vec2 knob = p - vec2(holdAt, 0.);
-  return ${IS_THIRD ? '' : `${within(RIDGE, 'knob')} < 0. ? .4 : `}${within(KNOB, 'knob')} < 0. ? .12 : -1.2;
+  return ${HAS_DOCK ? '' : `${within(RIDGE, 'knob')} < 0. ? .4 : `}${within(KNOB, 'knob')} < 0. ? .12 : -1.2;
 }
 // How much light reaches a place on the top edge: the sun, seen across the real heights, and the sky beside the rims.
 float portLight(vec2 p, float z) {
@@ -432,7 +458,7 @@ void main() {
 
   if (kind == 1) {
     if (dot(facing, toEye) < 0.) discard;
-    float mark = ${inked('top', 'own.xz')} * step(ownNormal.y, -.9); // never on the third generation, whose clear part is flat
+    float mark = ${inked('top', 'own.xz')} * step(ownNormal.y, -.9); // never with a dock connector, where the clear part is flat
     // Seen from the front, only the rim outside the white layer looks milky.
     float rim = smoothstep(-1.9, -1.4, box(own.xy, HALF + wider, ${float(CORNER)})) * step(.5, ownNormal.z);
     float milky = max(mark, max(.3 * rim, .16 * (1. - smoothstep(.3, .9, ownNormal.z))));
@@ -448,7 +474,7 @@ void main() {
     return;
   }
   // Light enters the gap around the ring through the clear front, so it is gray where the others are nearly black.
-  if (kind == 6) { gl_FragColor = vec4(vec3(length(fromWheel) > 25. ? OUTER_GAP : .13), 1.); return; }
+  if (kind == 6) { gl_FragColor = vec4(vec3(length(fromWheel) > 25. ? OUTER_GAP : ${HAS_CLICK_WHEEL ? '.42' : '.13'}), 1.); return; }
 
   vec3 color = vec3(.955, .957, .955);
   float metal = 0., rough = .05, open = 1., glow = 0.;
@@ -461,11 +487,11 @@ void main() {
     open = mix(.8, 1., smoothstep(-7., 0., z));
     if (own.y < -40.) open *= mix(1., portLight(own.xz + vec2(shift.x, 0.), z), smoothstep(-3., -1.5, z)) * besidePlugs(own.xz); // deeper down, the colors already hold the shade
   } else if (kind == 2) {
-    if (own.y < ${float(1.3 - BODY.height / 2)} && isCut(own.xz)${IS_THIRD ? ` || own.y > ${float(BODY.height / 2 - 1.3)} && ${within(boxed(DOCK), 'own.xz')} < .1` : ''}) discard; // the ports are set into it
+    if (own.y < ${float(1.3 - BODY.height / 2)} && isCut(own.xz)${HAS_DOCK ? ` || own.y > ${float(BODY.height / 2 - 1.3)} && ${within(boxed(DOCK), 'own.xz')} < .1` : ''}) discard; // the ports are set into it
     metal = 1.;
-    float etched = inner ? 0. : ${inked('back', 'vec2(-own.x, own.y)')} * step(ownNormal.z, -.9)${IS_THIRD ? ` + ${inked('top', 'own.xz')} * step(ownNormal.y, -.9)` : ''};
+    float etched = inner ? 0. : ${inked('back', 'vec2(-own.x, own.y)')} * step(ownNormal.z, -.9)${HAS_DOCK ? ` + ${inked('top', 'own.xz')} * step(ownNormal.y, -.9)` : ''};
     rough = inner ? .4 : ownNormal.z > .5 ? 1. : etched; // the lip facing the front is a cut edge, not polished
-    color = mix(vec3(.80, .80, .795), vec3(${IS_THIRD ? 'ownNormal.y < -.9 ? 1.12 : 1.75' : '1.75'}), etched) * mix(1., TOP_STEEL, smoothstep(.6, 1., -ownNormal.y));
+    color = mix(vec3(.80, .80, .795), vec3(${HAS_DOCK ? 'ownNormal.y < -.9 ? 1.12 : 1.75' : '1.75'}), etched) * mix(1., TOP_STEEL, smoothstep(.6, 1., -ownNormal.y));
     // Pressed steel is never quite flat; a slight bulge lets reflections sweep across it.
     n = normalize(n + turn * vec3(own.xy * .0012, 0.) * smoothstep(.96, 1., abs(ownNormal.z)));
   } else if (kind == 3) {

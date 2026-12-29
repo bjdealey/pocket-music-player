@@ -1,21 +1,21 @@
 // Everything printed or etched on the body, drawn from photos of real units. One picture holds all of it; only its
 // opacity is used. Places are in millimetres from the body's center. See section 1 of docs/ipod-1g-spec.md.
-import { etching, fireWireSymbol } from './brands.js?v=3794a73fef';
-import { IS_THIRD } from './generation.js?v=3794a73fef';
-import { LAYOUT } from './model.js?v=3794a73fef';
-import { ASIDE, LINE, RIDGE } from './ports.js?v=3794a73fef';
+import { etching, fireWireSymbol } from './brands.js?v=c0032012ac';
+import { HAS_CLICK_WHEEL, HAS_DOCK } from './generation.js?v=c0032012ac';
+import { LAYOUT } from './model.js?v=c0032012ac';
+import { ASIDE, LINE, RIDGE } from './ports.js?v=c0032012ac';
 
 export const MARKS_SIZE = [4096, 2048];
 export const MARKS_SCALE = 32; // pixels per millimetre
 const { y: wheelY, inner, ring } = LAYOUT.wheel;
 // low, high: the area in millimetres. corner: where it lies in the picture. The back is seen from behind, so its x runs the other way.
 export const AREAS = {
-  back: { low: [-18, IS_THIRD ? -16 : -13], high: [18, 46], corner: [0, 0] },
-  ...(IS_THIRD ? {
-    buttons: { low: [-26, -8], high: [26, 4], corner: [1216, 0] },
+  back: { low: [-18, HAS_DOCK ? -16 : -13], high: [18, 46], corner: [0, 0] },
+  ...(HAS_DOCK && !HAS_CLICK_WHEEL ? {} : { ring: { low: [-26, wheelY - 26], high: [26, wheelY + 26], corner: [1216, 0] } }),
+  ...(HAS_DOCK ? {
+    ...(HAS_CLICK_WHEEL ? {} : { buttons: { low: [-26, -8], high: [26, 4], corner: [1216, 0] } }),
     top: { low: [-19, -4], high: [22, 1.5], corner: [1216, 1728] },
   } : {
-    ring: { low: [-26, wheelY - 26], high: [26, wheelY + 26], corner: [1216, 0] },
     top: { low: [-19, 4.5], high: [22, 8.5], corner: [1216, 1728] },
   }),
 };
@@ -60,11 +60,20 @@ export function paintMarks() {
     line('M13.08 5.9V6.97 M13.83 5.9V6.97 M13.08 6.42H13.83 M15.55 5.9V6.87H16.13 M16.36 6H16.7A.43 .43 0 0 1 16.7 6.87H16.36z', 0.2);
     c.lineWidth = 0.2; c.beginPath(); c.ellipse(14.68, 6.435, 0.5, 0.45, 0, 0, 7); c.stroke();
   };
-  if (IS_THIRD) {
-    const { y, apart } = LAYOUT.buttons;
-    area(AREAS.buttons, () => {
+  if (HAS_DOCK) {
+    const menu = () => (HAS_CLICK_WHEEL
+      ? line('M-3.63 .7V-.7L-2.85 .3L-2.07-.7V.7 M-.27-.7H-1.13V.7H-.27 M-1.13-.03H-.36 M.57 .7V-.7L1.73 .7V-.7 M2.62-.7V.17A.5 .53 0 0 0 3.62 .17V-.7', 0.34)
+      : line('M-2.86 .65V-.65L-2.18 .3L-1.5-.65V.65 M-.02-.57H-.78V.57H-.02 M-.78-.02H-.12 M.72 .65V-.57L1.6 .57V-.65 M2.12-.65V.17A.4 .4 0 0 0 2.94 .17V-.65', 0.26));
+    if (HAS_CLICK_WHEEL) area(AREAS.ring, () => {
+      at(0, wheelY - 18.35, menu);
+      at(0.04, wheelY + 18.35, () => symbol(play), 1.2);
+      at(17.65, wheelY, () => symbol(skip), 1.2);
+      at(-17.65, wheelY, () => { c.scale(-1, 1); symbol(skip); }, 1.2);
+    });
+    else area(AREAS.buttons, () => {
+      const { y, apart } = LAYOUT.buttons;
       at(-1.5 * apart, y, () => { c.scale(-1, 1); symbol(skip); });
-      at(-0.5 * apart, y, () => line('M-2.86 .65V-.65L-2.18 .3L-1.5-.65V.65 M-.02-.57H-.78V.57H-.02 M-.78-.02H-.12 M.72 .65V-.57L1.6 .57V-.65 M2.12-.65V.17A.4 .4 0 0 0 2.94 .17V-.65', 0.26));
+      at(-0.5 * apart, y, menu);
       at(0.5 * apart, y, () => symbol(play));
       at(1.5 * apart, y, () => symbol(skip));
     });

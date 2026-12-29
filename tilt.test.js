@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createTilt } from './tilt.js?v=3794a73fef';
+import { createTilt } from './tilt.js?v=c0032012ac';
 
 // Moves evenly from one way of holding the phone to another in 0.2 seconds, then waits.
 function hold(from, to, { wait = 0, turned = 0 } = {}) {

@@ -1,6 +1,6 @@
 // The names and marks this model shows. This version has none that belong to anyone else.
 export const NAME = 'Player';
-export const MODEL = 'DEMO15';
+export const MODEL = 'DEMO';
 export const SERIAL = 'P21430DEMO1';
 
 // Shown while restarting: a plain play symbol.
