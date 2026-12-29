@@ -1,13 +1,13 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=bdd9e40557';
-import { BODY, EYE, LCD, axes } from './view.js?v=bdd9e40557';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=bdd9e40557';
-import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_RED, IS_SEVENTH, IS_TUBE } from './generation.js?v=bdd9e40557';
-import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=bdd9e40557';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=bdd9e40557';
-import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP } from './ports3.js?v=bdd9e40557';
-import { paintRoom } from './room.js?v=bdd9e40557';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=bdd9e40557';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=4e8a94852a';
+import { BODY, EYE, LCD, axes } from './view.js?v=4e8a94852a';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=4e8a94852a';
+import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_RED, IS_SEVENTH, IS_TUBE } from './generation.js?v=4e8a94852a';
+import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=4e8a94852a';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=4e8a94852a';
+import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP } from './ports3.js?v=4e8a94852a';
+import { paintRoom } from './room.js?v=4e8a94852a';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=4e8a94852a';
 
 // What each color is made of, measured in photos: the front with Select, the wheel, its print and the dark around it.
 const FACE = IS_NANO_5 ? { Silver: 'vec3(.83, .835, .845)', Black: 'vec3(.27, .27, .278)', Purple: 'vec3(.23, .13, .60)', Blue: 'vec3(.07, .40, .82)', Green: 'vec3(.07, .43, .17)', Yellow: 'vec3(.90, .68, .09)', Orange: 'vec3(.87, .40, .07)', Red: 'vec3(.74, .06, .09)', Pink: 'vec3(.84, .09, .43)' }[COLOR] : IS_CURVED ? { Silver: 'vec3(.83, .835, .845)', Black: 'vec3(.255, .255, .262)', Purple: 'vec3(.36, .24, .74)', Blue: 'vec3(.17, .53, .80)', Green: 'vec3(.52, .80, .25)', Yellow: 'vec3(.93, .78, .17)', Orange: 'vec3(.93, .50, .13)', Red: 'vec3(.80, .12, .12)', Pink: 'vec3(.89, .16, .59)' }[COLOR] : IS_NANO_3 ? { Silver: 'vec3(.885, .893, .905)', Blue: 'vec3(.58, .83, .84)', Green: 'vec3(.62, .85, .67)', Pink: 'vec3(.82, .38, .62)', Black: 'vec3(.235, .245, .265)', Red: 'vec3(.66, .16, .25)' }[COLOR] : IS_NANO_2 ? { Silver: 'vec3(.89, .898, .90)', Blue: 'vec3(.29, .69, .90)', Green: 'vec3(.70, .90, .38)', Pink: 'vec3(.89, .32, .64)', Black: 'vec3(.10, .14, .18)', Red: 'vec3(.80, .13, .14)' }[COLOR] : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.46, .79, .93)', Pink: 'vec3(.93, .625, .785)', Green: 'vec3(.80, .87, .46)' }[COLOR] : IS_MINI ? { Silver: 'vec3(.87, .88, .885)', Gold: 'vec3(.88, .83, .60)', Blue: 'vec3(.63, .81, .89)', Pink: 'vec3(.935, .745, .83)', Green: 'vec3(.83, .88, .585)' }[COLOR] : !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.885, .893, .905)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.44, .434, .428)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.03, .03, .033)';

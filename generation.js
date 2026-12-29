@@ -4,8 +4,9 @@
 // a colored metal tube, 'mini2', the one that followed it in 2005, 'nano', the thin one that took the minis' place that autumn, 'nano2', the
 // one of 2006 in a metal tube like theirs, 'nano3', the short wide one of 2007, 'nano4', the tall curved one of 2008,
 // or 'nano5', the glossy one with the camera of 2009. It is read once, when the page loads, because every size follows from it. Choosing another one saves it and loads the page again.
-export const MODELS = [1, 2, 3, 4, 'photo', 5, 6, 7, 'mini', 'mini2', 'nano', 'nano2', 'nano3', 'nano4', 'nano5'];
-export const GENERATIONS = ['1st Generation', '2nd Generation', '3rd Generation', '4th Generation', 'Photo', '5th Generation', '6th Generation', '7th Generation', 'Mini', 'Mini 2', 'Nano', 'Nano 2', 'Nano 3', 'Nano 4', 'Nano 5'];
+// In the order they came out. Two pairs came on one day: the sixth and the third nano, and the seventh and the fifth nano.
+export const MODELS = [1, 2, 3, 'mini', 4, 'photo', 'mini2', 'nano', 5, 'nano2', 6, 'nano3', 'nano4', 7, 'nano5'];
+export const GENERATIONS = ['1st Generation', '2nd Generation', '3rd Generation', 'Mini', '4th Generation', 'Photo', 'Mini 2', 'Nano', '5th Generation', 'Nano 2', '6th Generation', 'Nano 3', 'Nano 4', '7th Generation', 'Nano 5'];
 const saved = (() => { try { return JSON.parse(localStorage.getItem('ipod-1g')) ?? {}; } catch { return {}; } })();
 export const SHOWN = MODELS.includes(saved.model) ? saved.model : 1;
 export const IS_PHOTO = SHOWN === 'photo';
