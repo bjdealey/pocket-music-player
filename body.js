@@ -1,13 +1,13 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=6183026430';
-import { BODY, EYE, LCD, axes } from './view.js?v=6183026430';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=6183026430';
-import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=6183026430';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=6183026430';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=6183026430';
-import { DOCK, JACK, REMOTE } from './ports3.js?v=6183026430';
-import { paintRoom } from './room.js?v=6183026430';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=6183026430';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=82f6a56aaa';
+import { BODY, EYE, LCD, axes } from './view.js?v=82f6a56aaa';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=82f6a56aaa';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=82f6a56aaa';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=82f6a56aaa';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=82f6a56aaa';
+import { DOCK, JACK, REMOTE } from './ports3.js?v=82f6a56aaa';
+import { paintRoom } from './room.js?v=82f6a56aaa';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=82f6a56aaa';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;

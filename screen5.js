@@ -1,14 +1,14 @@
 // Draws the iPod's state for the color screens. What only the sixth generation shows is in screen6.js, and what this file does
 // otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
-import { START_LOGO } from './brands.js?v=6183026430';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=6183026430';
-import { coverOf } from './covers.js?v=6183026430';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=6183026430';
-import { HAS_METAL_FRONT } from './generation.js?v=6183026430';
-import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=6183026430';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=6183026430';
-import * as plain from './screen6.js?v=6183026430';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=6183026430';
+import { START_LOGO } from './brands.js?v=82f6a56aaa';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=82f6a56aaa';
+import { coverOf } from './covers.js?v=82f6a56aaa';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=82f6a56aaa';
+import { HAS_METAL_FRONT } from './generation.js?v=82f6a56aaa';
+import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=82f6a56aaa';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=82f6a56aaa';
+import * as plain from './screen6.js?v=82f6a56aaa';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=82f6a56aaa';
 export { HEIGHT, WIDTH };
 
 const INK = [36, 36, 38]; // the signs beside the song

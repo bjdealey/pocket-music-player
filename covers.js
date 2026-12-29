@@ -1,6 +1,6 @@
 // Album covers for the color screen. A song's "cover" is the address of a picture, or a function that finds one. The invented albums
 // have covers painted here instead.
-import { eachPixel, measure } from './smooth.js?v=6183026430';
+import { eachPixel, measure } from './smooth.js?v=82f6a56aaa';
 
 const mix = (a, b, part) => a.map((from, i) => from + (b[i] - from) * Math.min(Math.max(part, 0), 1));
 const fract = (n) => n - Math.floor(n);

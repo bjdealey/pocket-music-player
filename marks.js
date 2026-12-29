@@ -1,10 +1,10 @@
 // Everything printed or etched on the body, drawn from photos of real units. One picture holds all of it; only its
 // opacity is used. Places are in millimetres from the body's center. See section 1 of docs/ipod-1g-spec.md.
-import { etching, fireWireSymbol } from './brands.js?v=6183026430';
-import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=6183026430';
-import { LAYOUT } from './model.js?v=6183026430';
-import { ASIDE, LINE, RIDGE } from './ports.js?v=6183026430';
-import { BOLD, eachPixel, measure } from './smooth.js?v=6183026430';
+import { etching, fireWireSymbol } from './brands.js?v=82f6a56aaa';
+import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=82f6a56aaa';
+import { LAYOUT } from './model.js?v=82f6a56aaa';
+import { ASIDE, LINE, RIDGE } from './ports.js?v=82f6a56aaa';
+import { BOLD, eachPixel, measure } from './smooth.js?v=82f6a56aaa';
 
 export const MARKS_SIZE = [4096, 2048];
 export const MARKS_SCALE = 32; // pixels per millimetre
