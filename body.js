@@ -1,11 +1,12 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { SKIN_INDICES, shiftOf } from './cords.js?v=2a12c70ed0';
-import { BODY, EYE, axes } from './view.js?v=2a12c70ed0';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=2a12c70ed0';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=2a12c70ed0';
-import { ASIDE, CABLE, CORD, EARPHONES, HOLD_TRAVEL_MM, KNOB, LINE, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js?v=2a12c70ed0';
-import { paintRoom } from './room.js?v=2a12c70ed0';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=2a12c70ed0';
+import { SKIN_INDICES, shiftOf } from './cords.js?v=ff6a0ef3e7';
+import { BODY, EYE, axes } from './view.js?v=ff6a0ef3e7';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=ff6a0ef3e7';
+import { GENERATION } from './generation.js?v=ff6a0ef3e7';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=ff6a0ef3e7';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, WELL } from './ports.js?v=ff6a0ef3e7';
+import { paintRoom } from './room.js?v=ff6a0ef3e7';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=ff6a0ef3e7';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
@@ -31,14 +32,46 @@ export const pluggedAt = (out) => 1 - Math.sqrt(Math.min(Math.max(out / OUT_MM, 
 // Looking in through the front, the clear layer makes the white behind it look nearer than it is. From the side it shows where
 // it really lies, this much deeper.
 const DEEPER_MM = 0.45;
+// The cover of the FireWire port is open before the plug gets there, and shuts behind it. Gives the cosine and sine of its angle.
+function swingOf(name, pose) {
+  const part = name === 'cover' ? Math.min(pose.cable / 0.5, 1) : 0;
+  const angle = (part * part * (3 - 2 * part) * COVER.opens * Math.PI) / 180;
+  return [Math.cos(angle), Math.sin(angle)];
+}
 const LCD_MM = [38.4, 30.72];
 // The LCD lies behind the front, so it is drawn this much larger to keep its pixels whole when seen squarely.
-const LCD_SCALE = 1 + (BODY.depth / 2 - LAYOUT.screenZ) / EYE;
+const LCD_SCALE = 1 + (BODY.front - LAYOUT.screenZ) / EYE;
 
 const float = (value) => value.toFixed(5);
 const pair = (values) => `vec2(${values.map(float)})`;
 // How far a place on the top edge is from a part given as in ports.js.
 const within = ([left, right, back, front, corner], place) => `box(${place} - ${pair([(left + right) / 2, (back + front) / 2])}, ${pair([(right - left) / 2, (front - back) / 2])}, ${float(corner)})`;
+// What differs between the two top edges, for the shader: how far a place is from the nearest opening, how high the parts in and around
+// the openings stand, and where the steel is cut.
+const TOP_EDGE = GENERATION === 2 ? `
+const float TOP_STEEL = .68; // in photos the steel is grayer than the white frames in it, though the room's ceiling is white
+float opening(vec2 p) { return box(p, ${pair([OPENING.wide / 2, OPENING.high / 2])}, ${float(OPENING.corner)}); }
+float fromPorts(vec2 p) {
+  p.y -= ${float(LINE)};
+  return min(min(opening(p + vec2(${float(ASIDE)}, 0.)), opening(p - vec2(${float(ASIDE)}, 0.))), length(p) - ${float(OPENING.high / 2)});
+}
+float rimHeight(float away) { return 0.; }
+bool isRim(float away) { return away > ${float(-OPENING.frame)}; }
+float besideJack(vec2 p) {
+  if (p.x > ${float(-ASIDE / 2)}) return -5.;
+  return plugsOut.x < 129. ? -1.9 : ${within(COVER.lip, 'p')} < 0. ? ${float(COVER.lipHeight)} : .08;
+}
+bool isCut(vec2 p) { return fromPorts(p) < .1; }` : `
+const float TOP_STEEL = 1.;
+float fromPorts(vec2 p) {
+  vec2 socket = p - ${pair(SOCKET.middle)};
+  float cut = (socket.x + abs(socket.y) - ${float((SOCKET.wide + SOCKET.high) / 2 - SOCKET.cut)}) * ${float(Math.SQRT1_2)};
+  return min(min(max(box(socket, ${pair([SOCKET.wide / 2, SOCKET.high / 2])}, ${float(SOCKET.corner)}), cut) - ${float(SHELL)}, length(p - ${pair([0, LINE])}) - ${float(WELL)}), ${within(SLOT, 'p')});
+}
+float rimHeight(float away) { return .2 * smoothstep(0., .2, away) * (1. - smoothstep(.5, .85, away)); }
+bool isRim(float away) { return away > 0.; }
+float besideJack(vec2 p) { return p.x < ${float(-ASIDE / 2)} && fromPorts(p) > ${float(-SHELL)} ? 0. : -5.; }
+bool isCut(vec2 p) { return box(p - vec2(0., ${float((PLATE.back + 8) / 2)}), ${pair([PLATE.half - 0.05, (8 - PLATE.back) / 2 - 0.05])}, ${float(PLATE.corner)}) < 0.; }`;
 // How much ink or etching lies at a place, in one area of the picture of marks.
 const inked = (name, place) => `inked(${place}, ${pair(AREAS[name].low)}, ${pair(AREAS[name].high)}, ${pair(AREAS[name].corner)})`;
 
@@ -50,6 +83,7 @@ uniform mat3 turn, stands; // how the light meets the body, and how the body is 
 uniform vec2 stage;
 uniform float above; // how much further up than the stage the picture goes
 uniform vec3 shift, sunk;
+uniform vec2 swing; // how far the cover of the FireWire port is open
 uniform float movesFrom; // only what lies further forward than this moves forward or back
 uniform vec2 wider; // how much wider and taller the body is, to each side
 varying vec3 at, facing, own, ownNormal;
@@ -66,13 +100,19 @@ vec2 stretched(vec2 p) {
 }
 void main() {
   vec3 place = vec3(stretched(corner.xy), corner.z);
+  vec3 straight = normal;
+  if (swing.y > 0.) {
+    mat2 opens = mat2(swing.x, -swing.y, swing.y, swing.x);
+    place.xy = ${pair(COVER.hinge)} + opens * (place.xy - ${pair(COVER.hinge)});
+    straight.xy = opens * straight.xy;
+  }
   own = place;
-  ownNormal = normal;
+  ownNormal = straight;
   low = dot(sunk, vec3(1., place.xy - vec2(0., ${float(LAYOUT.wheel.y)})));
   place += vec3(shift.xy, shift.z * step(movesFrom, place.z) - low);
-  at = turn * place - vec3(0., 0., ${float(BODY.depth / 2)});
-  vec3 shown = stands * place - vec3(0., 0., ${float(BODY.depth / 2)});
-  facing = turn * (normal + vec3(sunk.yz * normal.z, 0.));
+  at = turn * place - vec3(0., 0., ${float(BODY.front)});
+  vec3 shown = stands * place - vec3(0., 0., ${float(BODY.front)});
+  facing = turn * (straight + vec3(sunk.yz * normal.z, 0.));
   dyed = tint;
   float w = 1. - shown.z / ${float(EYE)};
   gl_Position = vec4(shown.x * 2. / stage.x, -(shown.y * 2. + above * w) / (stage.y + above), -shown.z / 200. * w, w);
@@ -118,7 +158,7 @@ float windowPane(vec3 r, vec3 middle, vec2 size, float blur) {
 }
 // What a ray leaving this point meets on the sides of the room. Level blurs it: 0 is a mirror, 9 one even color.
 vec3 seen(vec3 r, float level) {
-  vec3 from = at + vec3(0., 0., ${float(BODY.depth / 2)});
+  vec3 from = at + vec3(0., 0., ${float(BODY.front)});
   vec3 way = 2. * step(0., r) - 1.;
   vec3 steps = (way * ${float(ROOM_MM)} - from) / (way * max(abs(r), 1e-5));
   vec3 hit = from + r * min(steps.x, min(steps.y, steps.z));
@@ -272,12 +312,7 @@ float printShadow() {
   return ink / 256.;
 }
 
-// How far a place on the top edge is from the nearest opening in its plate.
-float fromPorts(vec2 p) {
-  vec2 socket = p - ${pair(SOCKET.middle)};
-  float cut = (socket.x + abs(socket.y) - ${float((SOCKET.wide + SOCKET.high) / 2 - SOCKET.cut)}) * ${float(Math.SQRT1_2)};
-  return min(min(max(box(socket, ${pair([SOCKET.wide / 2, SOCKET.high / 2])}, ${float(SOCKET.corner)}), cut) - ${float(SHELL)}, length(p - ${pair([0, LINE])}) - ${float(WELL)}), ${within(SLOT, 'p')});
-}
+${TOP_EDGE}
 // Little light reaches the place where a plug meets the top edge.
 float besidePlugs(vec2 p) {
   float cable = max(box(p - ${pair(SOCKET.middle)}, ${pair([CABLE.wide, CABLE.high])}, ${float(CABLE.corner)}), 0.) + plugsOut.x;
@@ -287,8 +322,8 @@ float besidePlugs(vec2 p) {
 // How high the top edge stands there, as in ports.js: a rounded rim beside each opening, and the Hold switch in its slot.
 float portHeight(vec2 p) {
   float away = fromPorts(p);
-  if (away > 0.) return .2 * smoothstep(0., .2, away) * (1. - smoothstep(.5, .85, away));
-  if (p.x < ${float(ASIDE / 2)}) return p.x < ${float(-ASIDE / 2)} && away > ${float(-SHELL)} ? 0. : -5.;
+  if (isRim(away)) return rimHeight(away);
+  if (p.x < ${float(ASIDE / 2)}) return besideJack(p);
   vec2 knob = p - vec2(holdAt, 0.);
   return ${within(RIDGE, 'knob')} < 0. ? .4 : ${within(KNOB, 'knob')} < 0. ? .12 : -1.2;
 }
@@ -344,12 +379,11 @@ void main() {
     open = mix(.8, 1., smoothstep(-7., 0., z));
     if (own.y < -40.) open *= mix(1., portLight(own.xz + vec2(shift.x, 0.), z), smoothstep(-3., -1.5, z)) * besidePlugs(own.xz); // deeper down, the colors already hold the shade
   } else if (kind == 2) {
-    // The ports plate covers the edge of this opening.
-    if (own.y < -49.7 && box(vec2(own.x, own.z - ${float((PLATE.back + 8) / 2)}), ${pair([PLATE.half - 0.05, (8 - PLATE.back) / 2 - 0.05])}, ${float(PLATE.corner)}) < 0.) discard;
+    if (own.y < -49.7 && isCut(own.xz)) discard; // the ports are set into it
     metal = 1.;
     float etched = inner ? 0. : ${inked('back', 'vec2(-own.x, own.y)')} * step(ownNormal.z, -.9);
     rough = inner ? .4 : ownNormal.z > .5 ? 1. : etched; // the lip facing the front is a cut edge, not polished
-    color = mix(vec3(.80, .80, .795), vec3(1.75), etched);
+    color = mix(vec3(.80, .80, .795), vec3(1.75), etched) * mix(1., TOP_STEEL, smoothstep(.6, 1., -ownNormal.y));
     // Pressed steel is never quite flat; a slight bulge lets reflections sweep across it.
     n = normalize(n + turn * vec3(own.xy * .0012, 0.) * smoothstep(.96, 1., abs(ownNormal.z)));
   } else if (kind == 3) {
@@ -411,7 +445,7 @@ void main() {
 }`;
 
 const ATTRIBUTES = [['corner', 3], ['normal', 3], ['tint', 4]];
-const UNIFORMS = ['turn', 'stands', 'stage', 'above', 'plugsOut', 'shift', 'movesFrom', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider'];
+const UNIFORMS = ['turn', 'stands', 'stage', 'above', 'plugsOut', 'shift', 'movesFrom', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider', 'swing'];
 // Resolves to { draw, setScreen }. Rejects when WebGL is unavailable.
 // draw takes the view, the stage size in millimetres and the pose: hold, light, awake (the LCD has power) and each button from 0 to 1, turned in degrees,
 // how far in the plugs are, from 0 to 1, loose: where a hand has carried them, as in cords.js, and lean: where on Select the finger is, from -1 to 1 across and down. "fitted" says that LCD pixels are whole on the page.
@@ -522,6 +556,7 @@ export async function createBody(canvas) {
       if (isPlug && (!pose[name] || wider[0])) continue; // gone, or beyond the edges of the screen
       const moved = isPlug ? shiftOf(view, outOf(pose[name]), pose.loose[name]) : [name === 'hold' ? (1 - pose.hold) * HOLD_TRAVEL_MM : 0, 0, name === 'panel' || name === 'surround' ? -DEEPER_MM * (1 - Math.abs(axes(view)[2][2])) : 0];
       gl.uniform3fv(uniforms.shift, moved);
+      gl.uniform2fv(uniforms.swing, swingOf(name, pose));
       gl.uniform1f(uniforms.movesFrom, isPlug ? -1000 : 8); // the edges of the window stay where they meet the body
       gl.uniform3fv(uniforms.sunk, sunkPlane(name, pose));
       gl.uniform1i(uniforms.kind, KINDS.indexOf(kind));

@@ -1,8 +1,9 @@
 // Menu model for the first-generation iPod. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=2a12c70ed0';
-import { NAME, SERIAL } from './brands.js?v=2a12c70ed0';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js?v=2a12c70ed0';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=2a12c70ed0';
+import { createGame, movePaddle, serve, step } from './brick.js?v=ff6a0ef3e7';
+import { NAME, SERIAL } from './brands.js?v=ff6a0ef3e7';
+import { GENERATION, GENERATIONS } from './generation.js?v=ff6a0ef3e7';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs } from './library.js?v=ff6a0ef3e7';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=ff6a0ef3e7';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -60,6 +61,9 @@ RELEASES['1.3'] = {
 };
 RELEASES['1.5'] = { ...RELEASES['1.3'], main: ['music', 'extras', 'settings', 'shuffleSongs', 'light'], extras: ['clock', 'contacts', 'calendar'] };
 
+// The second generation came with 1.2.
+export const VERSIONS = Object.keys(RELEASES).slice(GENERATION === 2 ? 2 : 0);
+
 const BOOT_SECONDS = 2;
 const UPDATE_SECONDS = 4;
 export const VISIBLE_ROWS = 6;
@@ -107,7 +111,8 @@ const ACTIONS = { light: { label: 'Backlight', light: true }, shuffleSongs: { la
 export const SIZES = ['Fit Window', 'Large', 'Actual Size', 'Fill Screen'];
 export const VIEWS = ['Front', 'Angle', 'Side', 'Top', 'Back'];
 const OPTIONS = {
-  software: { title: 'Software', values: Object.keys(RELEASES), now: (ipod) => ipod.version },
+  model: { title: 'Model', values: GENERATIONS, now: () => GENERATIONS[GENERATION - 1] },
+  software: { title: 'Software', values: VERSIONS, now: (ipod) => ipod.version },
   size: { title: 'Size', values: SIZES, now: ({ simulator }) => simulator.size },
   view: { title: 'View', values: VIEWS, now: ({ simulator }) => simulator.view },
 };
@@ -177,6 +182,7 @@ const SCREENS = {
   simulator: {
     title: 'Simulator',
     rows: (ipod, { said }) => [
+      optionRow('model'),
       optionRow('software'),
       optionRow('size'),
       ...(ipod.simulator.size === 'Fill Screen' ? [] : [optionRow('view')]),
@@ -214,7 +220,7 @@ const SCREENS = {
     rows: (ipod) => [
       { label: NAME, centered: true },
       { label: 'Songs', value: String(songs.length) },
-      { label: 'Capacity', value: '4.6 GB' },
+      { label: 'Capacity', value: GENERATION === 2 ? '9.2 GB' : '4.6 GB' },
       { label: 'Available', value: available },
       { label: 'Version', value: ipod.version },
       { label: 'S/N', value: SERIAL },
@@ -224,7 +230,7 @@ const SCREENS = {
   brick: { title: 'Brick', rows: () => [] },
 };
 
-export function createIpod(version = '1.0', random = Math.random) {
+export function createIpod(version = VERSIONS[0], random = Math.random) {
   return {
     version, settings: defaults(version), stack: [entry({ id: 'main' })], queue: null, booting: 0,
     on: true, locked: false, lit: false, litSeconds: 0, volume: 50, volumeBar: 0,

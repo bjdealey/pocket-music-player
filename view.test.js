@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BODY, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=2a12c70ed0';
+import { BODY, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=ff6a0ef3e7';
 
-const onFront = (u, v) => [u, v, BODY.depth / 2];
+const onFront = (u, v) => [u, v, BODY.front];
 
 test('a point on the turned front is found again from where it appears', () => {
   for (const view of [{ yaw: 0, pitch: 0 }, { yaw: 40, pitch: -30 }, { yaw: -65, pitch: 20 }]) {

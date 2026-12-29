@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=2a12c70ed0">
-<link rel="apple-touch-icon" href="icon.png?v=2a12c70ed0">
+<link rel="icon" href="icon.png?v=ff6a0ef3e7">
+<link rel="apple-touch-icon" href="icon.png?v=ff6a0ef3e7">
 <title>Music player</title>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
@@ -32,7 +32,7 @@
   .front { transform: translateZ(calc(9.95 * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=2a12c70ed0) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .front { height: calc(102 * var(--mm)); background: url(front.webp?v=ff6a0ef3e7) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -60,9 +60,9 @@
   /* Facing the viewer squarely, plain layout keeps LCD pixels on whole screen pixels. */
   .square, .square .ipod, .square .front { perspective: none; transform: none; transform-style: flat; }
   .square .top { opacity: 0; pointer-events: none; } /* hidden, but Hold stays reachable by keyboard */
-  #hold { position: absolute; top: 50%; translate: -50% -50%; left: 75.7%; width: calc(14 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+  #hold { position: absolute; top: 50%; translate: -50% -50%; left: calc(50% + var(--aside) * var(--mm)); width: calc(14 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
   .port { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: calc(10 * var(--mm)); height: 100%; min-width: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
-  .port[data-plug=cable] { left: 24.27%; width: calc(14.4 * var(--mm)); }
+  .port[data-plug=cable] { left: calc(50% - var(--aside) * var(--mm)); width: calc(14.4 * var(--mm)); }
   .plug { position: absolute; left: 50%; top: 50%; min-height: 44px; margin-top: -22px; transform-origin: 0 50%; touch-action: none; cursor: grab; }
   .plug:active { cursor: grabbing; }
   /* Safari only notices a touch within the box, so that goes up to the top of the page. */
@@ -126,19 +126,21 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { RELEASES, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=2a12c70ed0';
-  import { WIDTH, HEIGHT, draw } from './screen.js?v=2a12c70ed0';
-  import { createBody, outOf, pluggedAt } from './body.js?v=2a12c70ed0';
-  import { createPress } from './press.js?v=2a12c70ed0';
-  import { createSound } from './sound.js?v=2a12c70ed0';
-  import { applyTuning, tuning } from './tuning.js?v=2a12c70ed0';
-  import { createTilt } from './tilt.js?v=2a12c70ed0';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=2a12c70ed0';
-  import { LAYOUT } from './model.js?v=2a12c70ed0';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=2a12c70ed0';
-  import { NAME } from './brands.js?v=2a12c70ed0';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=2a12c70ed0';
-  import { BODY, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=2a12c70ed0';
+  import { VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=ff6a0ef3e7';
+  import { WIDTH, HEIGHT, draw } from './screen.js?v=ff6a0ef3e7';
+  import { createBody, outOf, pluggedAt } from './body.js?v=ff6a0ef3e7';
+  import { createPress } from './press.js?v=ff6a0ef3e7';
+  import { createSound } from './sound.js?v=ff6a0ef3e7';
+  import { applyTuning, tuning } from './tuning.js?v=ff6a0ef3e7';
+  import { createTilt } from './tilt.js?v=ff6a0ef3e7';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=ff6a0ef3e7';
+  import { LAYOUT } from './model.js?v=ff6a0ef3e7';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=ff6a0ef3e7';
+  import { NAME } from './brands.js?v=ff6a0ef3e7';
+  import { GENERATION, GENERATIONS } from './generation.js?v=ff6a0ef3e7';
+  import { ASIDE } from './ports.js?v=ff6a0ef3e7';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=ff6a0ef3e7';
+  import { BODY, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=ff6a0ef3e7';
 
   const LCD_MM = 38.4;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -153,8 +155,11 @@
     try { localStorage.setItem('ipod-1g', JSON.stringify(saved)); } catch { /* not saved */ }
   };
   applyTuning(saved.tuning);
+  const VERSION_KEY = GENERATION === 2 ? 'version2' : 'version'; // each model keeps its own
+  if (GENERATION === 2) document.title = document.title.replace('first', 'second');
+  document.body.style.setProperty('--aside', ASIDE);
 
-  const ipod = createIpod(Object.hasOwn(RELEASES, saved.version) ? saved.version : undefined);
+  const ipod = createIpod(VERSIONS.includes(saved[VERSION_KEY]) ? saved[VERSION_KEY] : undefined);
   const sound = createSound();
   // Like Apple's web version, start with the light on when the computer is in dark mode.
   if (matchMedia('(prefers-color-scheme: dark)').matches) Object.assign(ipod, { lit: true, litSeconds: Infinity }).settings.backlight = 'Always On';
@@ -516,6 +521,10 @@
     const { request } = simulator;
     simulator.request = null;
     if (request?.view) show(request.view);
+    if (request?.model && request.model !== GENERATIONS[GENERATION - 1]) {
+      save({ model: GENERATIONS.indexOf(request.model) + 1 });
+      location.reload();
+    }
     if (request?.spotify) spotifyPressed();
     if (request?.ownApp) location.assign('own-app.html');
     if (request?.copy) copyValues(current(ipod));
@@ -531,7 +540,7 @@
       save({ density: simulator.density });
       if (simulator.size === 'Actual Size') resize();
     }
-    const kept = { version: ipod.version, size: simulator.size, tilt: simulator.tilt, tuning: { ...tuning } };
+    const kept = { [VERSION_KEY]: ipod.version, size: simulator.size, tilt: simulator.tilt, tuning: { ...tuning } };
     if (Object.keys(kept).some((name) => JSON.stringify(kept[name]) !== JSON.stringify(saved[name]))) save(kept);
     card.hidden = current(ipod).control?.key !== 'density';
     for (const caption of document.querySelectorAll('.caption')) caption.classList.toggle('off', (caption.id === 'unplug') !== Boolean(cableMessage(ipod)));
@@ -622,6 +631,7 @@
 
   let turned = 0;
   function turnWheel(degrees) {
+    if (GENERATION === 2) return; // a touch wheel stays where it is
     turned = (turned + degrees) % 360;
     wheelElement.style.setProperty('--turned', `${turned}deg`);
     move({ turned });

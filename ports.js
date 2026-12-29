@@ -1,31 +1,39 @@
-// The top edge: the white plate, FireWire socket, headphone jack and Hold switch. Sizes were measured from photos of six
-// real units' top edges; how deep things go is estimated. See section 1 of docs/ipod-1g-spec.md.
-import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=2a12c70ed0';
+// The top edge: FireWire socket, headphone jack and Hold switch, in a white plate, or on the second generation each in a white frame
+// of its own, with a cover over the socket. Sizes were measured from photos of real units' top edges; how deep things go is
+// estimated. See section 1 of docs/ipod-1g-spec.md and of docs/ipod-2g-spec.md.
+import { GENERATION } from './generation.js?v=ff6a0ef3e7';
+import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=ff6a0ef3e7';
 
+const IS_SECOND = GENERATION === 2;
 const TOP = 50.95; // from the body's center to the plate
-export const HOLD_TRAVEL_MM = 1.7;
+export const HOLD_TRAVEL_MM = IS_SECOND ? 1.5 : 1.7;
 export const PLATE = { half: 24, back: -7.05, front: 4.15, corner: 2 };
 
 // The jack is in the middle, with the FireWire socket and the Hold slot equally far to each side, all on one line.
-export const ASIDE = 15.9;
-export const LINE = -1.75;
+export const ASIDE = IS_SECOND ? 16.2 : 15.9;
+export const LINE = IS_SECOND ? -1.3 : -1.75;
+// The second generation's openings in the steel: two boxes and a circle, all as high, each with a frame this wide.
+export const OPENING = { wide: 16.2, high: 8.7, corner: 1.4, frame: 0.5 };
+const SINK = IS_SECOND ? 1.9 : 0; // how deep the socket lies, under its cover
+// The cover over the socket. It swings about a line near its outer end; its lip is beside the jack.
+export const COVER = { box: [-23.7, -8.7, LINE - 3.75, LINE + 3.75, 0.85], lip: [-10.15, -8.8, LINE - 3.6, LINE + 3.6, 0.6], lipHeight: 0.65, hinge: [-22.9, 0.9 - TOP], opens: 100 };
 
 // The standard 6-contact FireWire socket (IEEE 1394), in mm: the hole in its steel shell, with two corners cut off so that
 // a plug fits only one way, and the tongue in it with contacts `pitch` apart. From a connector maker's drawing.
-export const SOCKET = { middle: [-ASIDE, LINE], wide: 11.3, high: 6.2, corner: 0.4, cut: 1.6, tongue: 6.9, core: 1.48, pitch: 2 };
-export const SHELL = 0.6; // the rolled front edge of the shell
+export const SOCKET = { middle: [IS_SECOND ? -14.3 : -ASIDE, LINE], wide: 11.3, high: 6.2, corner: 0.4, cut: 1.6, tongue: 6.9, core: 1.48, pitch: 2 };
+export const SHELL = IS_SECOND ? 0.05 : 0.6; // the rolled front edge of the shell; on the second generation none of it shows
 const DEEP = 11; // from the shell's front to the bottom of the socket: a little more than the plug's shell
 // The headphone jack takes a 3.5 mm plug, 14 mm long.
 const BORE = 1.8;
 export const PLUG_MM = 14;
-export const WELL = 3.75;
+export const WELL = IS_SECOND ? OPENING.high / 2 - OPENING.frame : 3.75;
 // The Hold slot, and its switch and ridge where they sit when Hold is on: left, right, back, front, corner.
-export const SLOT = [ASIDE - 6.275, ASIDE + 6.275, LINE - 3.7, LINE + 3.7, 1];
-export const KNOB = [9.75, 20.35, -5.36, 1.86, 0.85];
-export const RIDGE = [10.2, 10.85, -4.75, 1.25, 0.25];
+export const SLOT = IS_SECOND ? [ASIDE - 7.6, ASIDE + 7.6, LINE - 3.85, LINE + 3.85, 0.9] : [ASIDE - 6.275, ASIDE + 6.275, LINE - 3.7, LINE + 3.7, 1];
+export const KNOB = IS_SECOND ? [8.75, 22.15, LINE - 3.75, LINE + 3.75, 0.8] : [9.75, 20.35, -5.36, 1.86, 0.85];
+export const RIDGE = IS_SECOND ? [15.03, 15.87, LINE - 3.25, LINE + 3.25, 0.4] : [10.2, 10.85, -4.75, 1.25, 0.25];
 
 // What plugs in, as measured in photos of Apple's own cables: how far each part reaches above the plate, and half its width.
-export const CABLE = { shell: 10.8, wide: 7.2, high: 4.5, corner: 2.4, body: 15.3, sleeve: 24.3, sleeveWidth: 4.3, cord: 2.7 };
+export const CABLE = { shell: 10.8, wide: 7.2, high: 4.5, corner: 2.4, body: 15.3, sleeve: 24.3, ...(IS_SECOND ? { sleeveWidth: 3.4, cord: 2 } : { sleeveWidth: 4.3, cord: 2.7 }) };
 export const EARPHONES = { seat: -0.95, wide: 3.05, body: 7.75, sleeve: 16.15, sleeveWidth: 1.6, cord: 1 };
 
 const WHITE = [0.93, 0.932, 0.925, 0];
@@ -38,6 +46,7 @@ const DARK = [0.1, 0.095, 0.09, 0];
 const STEEL = [0.78, 0.77, 0.74, 1];
 const INSIDE = [0.68, 0.67, 0.64, 0.25]; // the shell's own metal, dull and out of the light
 const GOLD = [0.95, 0.72, 0.36, 1];
+const RUBBER = [0.74, 0.73, 0.69, 0];
 
 // Parts are built lying flat, x to the right, y to the front of the iPod, z out of the plate; this stands them up.
 const stand = (vertices) => vertices.map(([x, y, z, nx, ny, nz, ...rest]) => [x, -TOP - z, y, nx, -nz, ny, ...rest]);
@@ -96,6 +105,18 @@ export function portParts() {
   const socketBox = distanceTo({ middle, halfWidth: wide / 2, halfHeight: high / 2, corner });
   const socket = (x, y) => Math.max(socketBox(x, y), (x - middle[0] - wide / 2 + Math.abs(y - middle[1]) - high / 2 + cut) * Math.SQRT1_2);
 
+  const { wide: openWide, high: openHigh, corner: openCorner, frame } = OPENING;
+  const opening = (x) => distanceTo({ middle: [x, LINE], halfWidth: openWide / 2, halfHeight: openHigh / 2, corner: openCorner });
+  const tray = (x, y) => opening(-ASIDE)(x, y) + frame;
+  const frames = () => [[[-ASIDE, LINE], opening(-ASIDE)], [jack, round(openHigh / 2)], [slotShape.middle, opening(ASIDE)]].flatMap(([center, edge]) => [
+    ...dye(collar(center, edge, [[-frame, -0.12], [0.08 - frame, 0.03], [0.1 - frame, 0.05], [-0.1, 0.05], [-0.08, 0.03], [0, -0.12], [0, -0.6]]), WHITE),
+    ...dye(collar(center, edge, [[0, -0.5], [0.1, -0.5], [0.1, -0.06]]), DARK), // the thin gap between frame and steel
+  ]);
+  const trayParts = () => [
+    ...dye(collar([-ASIDE, LINE], tray, [[0, -SINK], [0, -0.12]]), CREAM),
+    ...dye(face(middle, (x, y) => socket(x, y) - SHELL, tray, -SINK), CREAM),
+  ];
+
   const outline = distanceTo(shapeOf([-PLATE.half, PLATE.half], [PLATE.back, 8], PLATE.corner));
   const plate = (x, y) => Math.max(outline(x, y), y - PLATE.front);
   const cell = (center, hole, left, right) => face(center, hole, (x, y) => Math.max(plate(x, y) + 0.1, x - right, left - x), 0,
@@ -103,23 +124,23 @@ export function portParts() {
   const holes = [[middle, (x, y) => socket(x, y) - SHELL, 0.85, -40, -6.6], [jack, round(WELL), 0.85, -6.6, 6.6], [slotShape.middle, slot, 0.9, 6.6, 40]];
 
   const plateParts = [
-    ...dye([
+    ...(IS_SECOND ? [...frames(), ...trayParts()] : dye([
       ...holes.flatMap(([center, hole, width, left, right]) => [
         ...cell(center, (x, y) => hole(x, y) - width, Math.max(left, 0.1 - PLATE.half), Math.min(right, PLATE.half - 0.1)),
         ...collar(center, hole, lip(width)),
       ]),
       ...collar([0, -1.5], plate, [[0, -1.2], [0, -0.1], [-0.03, -0.03], [-0.1, 0]].reverse()),
-    ], WHITE),
+    ], WHITE)),
     // The well around the jack.
     ...dye(collar(jack, round(WELL), [[-0.3, -5], [-0.12, -2.6], [0, -0.12]]), (v) => (v[2] < -2 ? [0.5, 0.46, 0.4, 0] : CREAM)),
     // The Hold slot. A flat orange stripe near its right end reflects faintly in the foot of the wall beside it.
-    ...dye(collar(slotShape.middle, slot, [[0.05, -1.2], [0.05, -0.8], [0, -0.12]]), (v) => (v[2] > -1 ? WHITE : v[0] > 21.4 ? BLUSH : SHADE)),
+    ...dye(collar(slotShape.middle, slot, [[0.05, -1.2], [0.05, -0.8], [0, -0.12]]), (v) => (v[2] > -1 ? WHITE : v[0] > SLOT[1] - 0.8 ? BLUSH : SHADE)),
     ...dye(face(slotShape.middle, null, (x, y) => slot(x, y) - 0.06, -1.2), WHITE),
-    ...slab([20.1, 21.3], [-5.2, 1.7], [-1.3, -1.18], ORANGE, 0.5, 0.01),
+    ...slab(IS_SECOND ? [22.1, 23.5] : [20.1, 21.3], IS_SECOND ? [LINE - 3.6, LINE + 3.6] : [-5.2, 1.7], [-1.3, -1.18], ORANGE, 0.5, 0.01),
   ];
 
   // The jack stands on the board: a plain white ring on a wider foot, which is open towards the back.
-  const housing = distanceTo(shapeOf([jack[0] - 3.4, jack[0] + 3.4], [-5.2, 2.35], 0.3));
+  const housing = distanceTo(shapeOf([jack[0] - 3.4, jack[0] + 3.4], [LINE - 3.45, LINE + 4.1], 0.3));
   const where = { x: jack[0], y: jack[1] };
   const jackParts = [
     ...dye(face(jack, round(BORE + 0.2), housing, -5), [0.42, 0.39, 0.34, 0]),
@@ -129,7 +150,7 @@ export function portParts() {
       (v) => (Math.hypot(v[0] - jack[0], v[1] - jack[1]) > BORE + 0.01 || v[2] > -2 ? WHITE : v[2] > -4 ? [0.72, 0.71, 0.68, 0] : v[2] > -8 ? [0.4, 0.39, 0.37, 0] : DARK)),
     ...dye(face(jack, null, round(BORE), -PLUG_MM), DARK),
     ...dye(collar(jack, housing, [[0, -5], [0, -PLUG_MM - 0.2]].reverse()), DARK),
-    ...slab([jack[0] - 3.4, jack[0] + 3.4], [-5.2, 2.35], [-PLUG_MM - 0.3, -PLUG_MM - 0.1], DARK, 0.3),
+    ...slab([jack[0] - 3.4, jack[0] + 3.4], [LINE - 3.45, LINE + 4.1], [-PLUG_MM - 0.3, -PLUG_MM - 0.1], DARK, 0.3),
     ...slab([jack[0] - 0.74, jack[0] + 0.74], [jack[1] - 3.4, jack[1] - 2.62], [-5, -3.1], DARK),
     // The contacts: one shows in the hole's back wall, two stand beside the ring.
     ...slab([jack[0] - 0.6, jack[0] + 0.6], [jack[1] - 1.9, jack[1] - 1.66], [-3.5, -2.2], DARK),
@@ -152,7 +173,7 @@ export function portParts() {
     ];
   });
   const firewire = [
-    ...dye(collar(SOCKET.middle, socket, [[0, -DEEP], [0, -1.01], [0, -0.3], [0.04, -0.14], [0.14, -0.03], [0.3, 0], [0.46, -0.03], [0.56, -0.14], [SHELL, -0.3], [SHELL, -DEEP]]), (v) => (v[2] < -1 ? INSIDE : STEEL)),
+    ...dye(collar(SOCKET.middle, socket, [[0, -DEEP], [0, -1.01], ...(IS_SECOND ? [[0, 0], [SHELL, 0]] : [[0, -0.3], [0.04, -0.14], [0.14, -0.03], [0.3, 0], [0.46, -0.03], [0.56, -0.14], [SHELL, -0.3], [SHELL, -DEEP]])]), (v) => (v[2] < -1 ? INSIDE : STEEL)),
     ...dye(face(SOCKET.middle, null, socket, -DEEP), INSIDE),
     ...slab([left - 4, left + 4], [top - 0.75, top + 0.75], [-DEEP, 0.1 - DEEP], DARK, 0.05, 0.02),
     ...slab([left - SOCKET.tongue / 2 + 0.1, left + SOCKET.tongue / 2 - 0.1], [top - SOCKET.core / 2, top + SOCKET.core / 2], [-DEEP, -1.3], WHITE, 0.08, 0.1),
@@ -161,12 +182,22 @@ export function portParts() {
 
   const knob = [
     ...slab(KNOB.slice(0, 2), KNOB.slice(2, 4), [-1.2, 0.12], WHITE, KNOB[4], 0.2),
-    ...slab([9.7, 20.4], [-5.41, 1.91], [-1.25, -1.1], SHADE, 0.9, 0.02), // the shadow at its foot
+    ...slab([KNOB[0] - 0.05, KNOB[1] + 0.05], [KNOB[2] - 0.05, KNOB[3] + 0.05], [-1.25, -1.1], SHADE, 0.9, 0.02), // the shadow at its foot
     ...slab(RIDGE.slice(0, 2), RIDGE.slice(2, 4), [0, 0.4], WHITE, RIDGE[4], 0.24),
   ];
+  const [box, lipBox] = [COVER.box, COVER.lip];
+  const under = [[box[0] + 0.3, box[1] - 0.3], [box[2] + 0.3, box[3] - 0.3]];
+  const cover = () => [
+    ...slab(box.slice(0, 2), box.slice(2, 4), [-1, 0.08], WHITE, box[4], 0.15),
+    ...slab(lipBox.slice(0, 2), lipBox.slice(2, 4), [0, COVER.lipHeight], WHITE, lipBox[4], 0.3),
+    ...slab(...under, [-1.7, -1], RUBBER, 0.7, 0.05),
+    ...dye(face(shapeOf(...under).middle, null, distanceTo(shapeOf(...under, 0.7)), -1.7), RUBBER), // its underside shows when it is open
+    ...dye(face(shapeOf(...under).middle, null, distanceTo(shapeOf(box.slice(0, 2), box.slice(2, 4), box[4])), -1), WHITE),
+  ];
   return {
+    ...(IS_SECOND && { cover: { kind: 'fitting', vertices: stand(cover()) } }), // drawn shut
     ports: { kind: 'fitting', vertices: stand(plateParts) },
-    firewire: { kind: 'fitting', vertices: stand(firewire) },
+    firewire: { kind: 'fitting', vertices: stand(firewire.map((v) => v.with(2, v[2] - SINK))) },
     jack: { kind: 'fitting', vertices: stand(jackParts) },
     hold: { kind: 'fitting', vertices: stand(knob) }, // drawn where it sits when Hold is on
   };

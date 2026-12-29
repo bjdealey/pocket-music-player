@@ -1,5 +1,8 @@
 // The body's size and rotation. Units are millimetres and axes follow CSS: x right, y down, z to the viewer.
-export const BODY = { width: 61.8, height: 102, depth: 19.9 };
+// "front" and "back" are the distances from the axis it turns about. The second generation is thinner, all of it at the back.
+import { GENERATION } from './generation.js?v=ff6a0ef3e7';
+
+export const BODY = { width: 61.8, height: 102, front: 9.95, back: GENERATION === 2 ? 8.35 : 9.95 };
 export const EYE = 400; // viewing distance; the CSS perspective uses the same number
 
 // The shortest way to turn from one direction to another, in degrees, from -180 up to 180.
@@ -18,14 +21,14 @@ export function axes({ yaw, pitch }) {
 export function seenAt(view, point) {
   const own = axes(view);
   const [x, y, z] = [0, 1, 2].map((i) => point[0] * own[0][i] + point[1] * own[1][i] + point[2] * own[2][i]);
-  const smaller = 1 - (z - BODY.depth / 2) / EYE;
+  const smaller = 1 - (z - BODY.front) / EYE;
   return [x / smaller, y / smaller];
 }
 
 // Where a line of sight through (x, y) meets the front face, from the face's center. The front lies at z = 0 when unturned.
 export function pointOnFront(view, x, y) {
   const [right, down, out] = axes(view);
-  const half = BODY.depth / 2;
+  const half = BODY.front;
   const center = [out[0] * half, out[1] * half, out[2] * half - half];
   const ray = [x, y, -EYE];
   const t = dot([center[0], center[1], center[2] - EYE], out) / dot(ray, out);

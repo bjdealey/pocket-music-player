@@ -1,7 +1,8 @@
 // Everything printed or etched on the body, drawn from photos of real units. One picture holds all of it; only its
 // opacity is used. Places are in millimetres from the body's center. See section 1 of docs/ipod-1g-spec.md.
-import { etching, fireWireSymbol } from './brands.js?v=2a12c70ed0';
-import { LAYOUT } from './model.js?v=2a12c70ed0';
+import { etching, fireWireSymbol } from './brands.js?v=ff6a0ef3e7';
+import { LAYOUT } from './model.js?v=ff6a0ef3e7';
+import { ASIDE, RIDGE } from './ports.js?v=ff6a0ef3e7';
 
 export const MARKS_SIZE = [4096, 2048];
 export const MARKS_SCALE = 32; // pixels per millimetre
@@ -10,7 +11,7 @@ const { y: wheelY, inner, ring } = LAYOUT.wheel;
 export const AREAS = {
   back: { low: [-18, -13], high: [18, 46], corner: [0, 0] },
   ring: { low: [-26, wheelY - 26], high: [26, wheelY + 26], corner: [1216, 0] },
-  top: { low: [-18, 4.5], high: [18, 8.5], corner: [2944, 0] },
+  top: { low: [-19, 4.5], high: [22, 8.5], corner: [1216, 1728] },
 };
 const LABEL_RADIUS = (inner + ring) / 2;
 
@@ -59,12 +60,12 @@ export function paintMarks() {
   });
 
   area(AREAS.top, () => {
-    fireWireSymbol(pen);
+    fireWireSymbol(pen, -ASIDE);
     at(-0.37, 0, () => { // centered on the jack
       line('M-.83 7V6.35A1.2 1.2 0 0 1 1.57 6.35V7', 0.15);
       line('M-.34 6.55V7.35 M1.08 6.55V7.35', 0.36, 'round');
     });
-    c.translate(-1.075, 0); // the bar lines up with the ridge of the Hold switch
+    c.translate((RIDGE[0] + RIDGE[1]) / 2 - 11.6, 0); // the bar lines up with the ridge of the Hold switch
     line('M11.6 5.1V7.65', 0.36);
     // HOLD
     line('M13.08 5.9V6.97 M13.83 5.9V6.97 M13.08 6.42H13.83 M15.55 5.9V6.87H16.13 M16.36 6H16.7A.43 .43 0 0 1 16.7 6.87H16.36z', 0.2);

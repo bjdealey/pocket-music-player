@@ -1,7 +1,7 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { plugParts, portParts } from './ports.js?v=2a12c70ed0';
-import { band, boxDistance, curve, dome, dye, cap, range, spin, straight, surface, wall } from './shapes.js?v=2a12c70ed0';
-import { BODY } from './view.js?v=2a12c70ed0';
+import { plugParts, portParts } from './ports.js?v=ff6a0ef3e7';
+import { band, boxDistance, curve, dome, dye, cap, range, spin, straight, surface, wall } from './shapes.js?v=ff6a0ef3e7';
+import { BODY } from './view.js?v=ff6a0ef3e7';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
@@ -68,7 +68,8 @@ export function buildParts() {
   const inner = { halfWidth: 29.4, halfHeight: 49.5, corner: 4.5 };
   const hole = { halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner };
   const rim = { ...hole, halfWidth: hole.halfWidth + 1, halfHeight: hole.halfHeight + 1 };
-  const front = BODY.depth / 2;
+  const { front, back } = BODY;
+  const BEND = 3.95; // how far from the back the sides begin to curve
   const pressable = range(24).map((part) => [wheel.inner + part * (wheel.ring - wheel.inner), ring.edge + ring.bulge * (1 - Math.abs(2 * part - 1) ** 3)]);
   const button = (from) => spin([[wheel.inner, 7.6], ...pressable, [wheel.ring, 7.6]], { from, to: from + 90, gap: 0.09, y: wheel.y });
 
@@ -96,7 +97,7 @@ export function buildParts() {
     screen: { kind: 'screen', vertices: cap({ ...hole, y: 0 }, 0, LAYOUT.screenZ, 1).map((v) => v.with(1, v[1] + glass.y)) },
     ...portParts(),
     ...plugParts(),
-    steel: { kind: 'steel', vertices: [...wall(box, straight(SEAM, -6)), ...dome(box, -6, front - 6), ...band(box, { halfWidth: 29.7, halfHeight: 49.8, corner: 4.8 }, SEAM - 0.02)] },
+    steel: { kind: 'steel', vertices: [...wall(box, straight(SEAM, BEND - back)), ...dome(box, BEND - back, BEND), ...band(box, { halfWidth: 29.7, halfHeight: 49.8, corner: 4.8 }, SEAM - 0.02)] },
     // Last, because everything behind it shows through.
     clear: { kind: 'clear', vertices: [...wall(box, [...straight(SEAM, front - 0.45), ...curve(0.45, front - 0.45, 0.45, 1)]), ...clearFront(box, front)] },
   };

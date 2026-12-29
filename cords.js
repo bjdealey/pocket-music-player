@@ -1,8 +1,8 @@
 // The cords of the two plugs: elastic curves that are pulled straight, resist bending and have a weight. Each runs from its plug to a
 // point beyond the top of the picture, however the body is turned, so its end never shows. A hand can take hold of it anywhere and
 // carry it about, and then more cord comes from beyond the picture.
-import { CABLE, EARPHONES, LINE, SOCKET } from './ports.js?v=2a12c70ed0';
-import { BODY, EYE, axes, seenAt } from './view.js?v=2a12c70ed0';
+import { CABLE, EARPHONES, LINE, SOCKET } from './ports.js?v=ff6a0ef3e7';
+import { BODY, EYE, axes, seenAt } from './view.js?v=ff6a0ef3e7';
 
 const NODES = 40;
 const FINER = 4; // rings drawn for each node
@@ -33,7 +33,7 @@ const mix = (a, b, part) => a.map((from, i) => from + (b[i] - from) * part);
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const fromBody = (own, [x, y, z]) => [0, 1, 2].map((i) => x * own[0][i] + y * own[1][i] + z * own[2][i]);
 const toBody = (own, point) => own.map((axis) => dot(axis, point));
-const smallerAt = (z) => 1 - (z - BODY.depth / 2) / EYE;
+const smallerAt = (z) => 1 - (z - BODY.front) / EYE;
 
 // How far a plug has moved, along the body's own axes, when it is this many millimetres on its way out. "loose" is where a hand has
 // carried it: { by, from }, how far along the picture's axes, and how far out it was then. It fades towards both ends of the way.
@@ -80,7 +80,7 @@ function bendOf({ root, up, end }) {
 
 export function createCord(name) {
   const { stiff, damp, round, sleeve, radius } = PLUGS[name];
-  const half = [BODY.width / 2 + radius, BODY.height / 2 + radius, BODY.depth / 2 + radius];
+  const half = [BODY.width / 2 + radius, BODY.height / 2 + radius, BODY.front + radius];
   let nodes = null;
   let before = null; // where the nodes were a step ago, which is also their speed
   let ends = null; // { root, up, end }
