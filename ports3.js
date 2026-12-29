@@ -1,11 +1,12 @@
 // The openings of the models with a dock connector: on the top edge the remote's socket, which the last two lack, the headphone jack and the
 // Hold slot, each set straight into the steel, and on the bottom edge the dock connector with its cable. See section 1 of docs/ipod-3g-spec.md
 // and of the later ones.
-import { HAS_CLICK_WHEEL, HAS_COLOR } from './generation.js?v=146357921c';
-import { CORD, DARK, GOLD, JACK_X, KNOB, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, TOP, WHITE, distanceTo, shapeOf, slab, stand } from './ports.js?v=146357921c';
-import { cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=146357921c';
+import { HAS_CLICK_WHEEL, HAS_COLOR, IS_BLACK } from './generation.js?v=a37ae22280';
+import { CORD, DARK, GOLD, JACK_X, KNOB, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, TOP, WHITE, distanceTo, shapeOf, slab, stand } from './ports.js?v=a37ae22280';
+import { cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=a37ae22280';
 
-const GRAY = [0.6, 0.61, 0.635, 0];
+// From the fifth on, black ones have black frames and a black Hold switch. The fourth's stay white.
+const [FRAME, SWITCH] = HAS_COLOR && IS_BLACK ? [[0.07, 0.07, 0.072, 0], [0.09, 0.09, 0.092, 0]] : [WHITE, [0.6, 0.61, 0.635, 0]];
 export const REMOTE = { middle: [-6.65, LINE], wide: 6.8, high: 3.5, rim: 0.75 };
 export const JACK = HAS_COLOR ? { radius: 2.4, bore: 1.85 } : { radius: 2.6, bore: 1.8 };
 export const DOCK = HAS_COLOR ? { middle: [0, LINE], wide: 23, high: 4, corner: 1.2, rim: 0.7 } : { middle: [0, HAS_CLICK_WHEEL ? -1.35 : -0.9], wide: 24.2, high: 4.4, corner: 1.5, rim: 0.95 };
@@ -16,9 +17,9 @@ const DEEP = 6.5; // estimated
 // As "stand" in ports.js, for the bottom edge.
 const hang = (vertices) => vertices.map(([x, y, z, nx, ny, nz, ...rest]) => [x, TOP + z, y, nx, nz, ny, ...rest]);
 const pill = ({ middle, wide, high, corner = high / 2 }) => distanceTo({ middle, halfWidth: wide / 2, halfHeight: high / 2, corner });
-// A white frame with a soft edge that lines an opening down to its floor, and the thin dark gap between it and the steel.
+// A frame with a soft edge that lines an opening down to its floor, and the thin dark gap between it and the steel.
 const lined = (middle, edge, rim, deep) => [
-  ...dye(collar(middle, edge, [[-rim, -deep], [-rim, -0.12], [0.03 - rim, -0.03], [0.12 - rim, 0.05], [-0.12, 0.05], [-0.03, 0], [0, -0.1], [0, -0.6]]), (v) => (v[2] < -2 ? SHADE : WHITE)),
+  ...dye(collar(middle, edge, [[-rim, -deep], [-rim, -0.12], [0.03 - rim, -0.03], [0.12 - rim, 0.05], [-0.12, 0.05], [-0.03, 0], [0, -0.1], [0, -0.6]]), (v) => (v[2] < -2 && FRAME === WHITE ? SHADE : FRAME)),
   ...dye(collar(middle, edge, [[0, -0.5], [0.1, -0.5], [0.1, -0.06]]), DARK),
 ];
 
@@ -44,7 +45,7 @@ export function dockPorts() {
   ];
   const jackParts = [
     ...lined(jack, round(JACK.radius), JACK.radius - JACK.bore, 2),
-    ...dye(collar(jack, round(JACK.bore), [[0, -PLUG_MM], [0, -5], [0, -2]]), (v) => (v[2] > -3 ? SHADE : DARK)),
+    ...dye(collar(jack, round(JACK.bore), [[0, -PLUG_MM], [0, -5], [0, -2]]), (v) => (v[2] > -3 && FRAME === WHITE ? SHADE : DARK)),
     ...dye(face(jack, null, round(JACK.bore), -PLUG_MM), DARK),
   ];
 
@@ -62,7 +63,7 @@ export function dockPorts() {
   return {
     ports: { kind: 'fitting', vertices: stand(top) },
     jack: { kind: 'fitting', vertices: stand(jackParts) },
-    hold: { kind: 'fitting', vertices: stand(slab(KNOB.slice(0, 2), KNOB.slice(2, 4), [-1.2, 0.12], GRAY, KNOB[4], 0.2)) }, // drawn where it sits when Hold is on
+    hold: { kind: 'fitting', vertices: stand(slab(KNOB.slice(0, 2), KNOB.slice(2, 4), [-1.2, 0.12], SWITCH, KNOB[4], 0.2)) }, // drawn where it sits when Hold is on
     dock: { kind: 'fitting', vertices: hang(connector) },
   };
 }

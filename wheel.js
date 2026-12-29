@@ -1,6 +1,6 @@
 // Turns pointer movement around the wheel's center into wheel counts.
-import { COUNTS_PER_TURN } from './ipod.js?v=146357921c';
-import { shortestTurn } from './view.js?v=146357921c';
+import { COUNTS_PER_TURN } from './ipod.js?v=a37ae22280';
+import { shortestTurn } from './view.js?v=a37ae22280';
 
 export const DEGREES_PER_COUNT = 360 / COUNTS_PER_TURN;
 const SPEED_WINDOW_MS = 100;

@@ -1,6 +1,6 @@
 // Tools for drawing on the color screens: 320 x 240 pixels, each one word with red in its lowest byte.
-import { distance } from './clock.js?v=146357921c';
-import { eachPixel, measure } from './smooth.js?v=146357921c';
+import { distance } from './clock.js?v=a37ae22280';
+import { eachPixel, measure } from './smooth.js?v=a37ae22280';
 
 export const WIDTH = 320;
 export const HEIGHT = 240;

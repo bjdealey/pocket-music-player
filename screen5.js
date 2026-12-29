@@ -1,15 +1,15 @@
 // Draws the iPod's state for the color screens. What only the later ones show is in screen6.js and screen7.js, and what this file does
 // otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
-import { START_LOGO } from './brands.js?v=146357921c';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=146357921c';
-import { coverOf } from './covers.js?v=146357921c';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=146357921c';
-import { HAS_METAL_FRONT } from './generation.js?v=146357921c';
-import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=146357921c';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=146357921c';
-import * as plain from './screen6.js?v=146357921c';
-import { TYPING_ROWS, drawMixes, drawSign, drawTyping } from './screen7.js?v=146357921c';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=146357921c';
+import { START_LOGO } from './brands.js?v=a37ae22280';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=a37ae22280';
+import { coverOf } from './covers.js?v=a37ae22280';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=a37ae22280';
+import { HAS_METAL_FRONT } from './generation.js?v=a37ae22280';
+import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=a37ae22280';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=a37ae22280';
+import * as plain from './screen6.js?v=a37ae22280';
+import { TYPING_ROWS, drawMixes, drawSign, drawTyping } from './screen7.js?v=a37ae22280';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=a37ae22280';
 export { HEIGHT, WIDTH };
 
 const INK = [36, 36, 38]; // the signs beside the song

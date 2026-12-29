@@ -1,9 +1,9 @@
 // Draws the iPod's state into a 160 x 128 buffer of LCD shades: 0 clear, 2 gray, 3 dark.
-import { START_LOGO } from './brands.js?v=146357921c';
-import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=146357921c';
-import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=146357921c';
-import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=146357921c';
-import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=146357921c';
+import { START_LOGO } from './brands.js?v=a37ae22280';
+import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=a37ae22280';
+import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=a37ae22280';
+import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=a37ae22280';
+import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=a37ae22280';
 
 export const WIDTH = 160;
 export const HEIGHT = 128;

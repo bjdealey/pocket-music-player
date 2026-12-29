@@ -1,10 +1,10 @@
 // Menu model for the first seven generations of the iPod. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=146357921c';
-import { MODEL, NAME, SERIAL } from './brands.js?v=146357921c';
-import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_SEVENTH } from './generation.js?v=146357921c';
-import { hasCover } from './covers.js?v=146357921c';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=146357921c';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=146357921c';
+import { createGame, movePaddle, serve, step } from './brick.js?v=a37ae22280';
+import { MODEL, NAME, SERIAL } from './brands.js?v=a37ae22280';
+import { COLOR, COLORS, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_SEVENTH } from './generation.js?v=a37ae22280';
+import { hasCover } from './covers.js?v=a37ae22280';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=a37ae22280';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=a37ae22280';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -244,6 +244,7 @@ export const SIZES = ['Fit Window', 'Large', 'Actual Size', 'Fill Screen'];
 export const VIEWS = ['Front', 'Angle', 'Side', 'Top', 'Back', ...(HAS_DOCK ? ['Bottom'] : [])];
 const OPTIONS = {
   model: { title: 'Model', values: GENERATIONS, now: () => GENERATIONS[GENERATION - 1] },
+  color: { title: 'Color', values: COLORS, now: () => COLOR },
   software: { title: 'Software', values: VERSIONS, now: (ipod) => ipod.version },
   size: { title: 'Size', values: SIZES, now: ({ simulator }) => simulator.size },
   view: { title: 'View', values: VIEWS, now: ({ simulator }) => simulator.view },
@@ -359,6 +360,7 @@ const SCREENS = {
     title: 'Simulator',
     rows: (ipod, { said }) => [
       optionRow('model'),
+      ...(COLORS.length > 1 ? [optionRow('color')] : []),
       optionRow('software'),
       optionRow('size'),
       ...(ipod.simulator.size === 'Fill Screen' ? [] : [optionRow('view')]),
