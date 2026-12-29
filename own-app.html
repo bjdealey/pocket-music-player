@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="icon" href="icon.png?v=00fcb26a23">
+<link rel="icon" href="icon.png?v=6bfee2b972">
 <title>Use your own Spotify app</title>
 <style>
   :root { color-scheme: light dark; }
@@ -52,7 +52,7 @@
   <p class="small">If Spotify shows an error, come back and check the address and the Client ID. The Client ID stays in this browser, and goes only to Spotify.</p>
 </main>
 <script type="module">
-  import { ownApp, pageAddress, signIn, useOwnApp } from './spotify.js?v=00fcb26a23';
+  import { ownApp, pageAddress, signIn, useOwnApp } from './spotify.js?v=6bfee2b972';
   const [address, copy, form, id, forget, said] = ['#address', '#copy', 'form', '#id', '#forget', '#said'].map((name) => document.querySelector(name));
   address.textContent = pageAddress();
   id.value = ownApp() ?? '';

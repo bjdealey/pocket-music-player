@@ -1,9 +1,10 @@
 // Everything printed or etched on the body, drawn from photos of real units. One picture holds all of it; only its
 // opacity is used. Places are in millimetres from the body's center. See section 1 of docs/ipod-1g-spec.md.
-import { etching, fireWireSymbol } from './brands.js?v=00fcb26a23';
-import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=00fcb26a23';
-import { LAYOUT } from './model.js?v=00fcb26a23';
-import { ASIDE, LINE, RIDGE } from './ports.js?v=00fcb26a23';
+import { etching, fireWireSymbol } from './brands.js?v=6bfee2b972';
+import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=6bfee2b972';
+import { LAYOUT } from './model.js?v=6bfee2b972';
+import { ASIDE, LINE, RIDGE } from './ports.js?v=6bfee2b972';
+import { BOLD, eachPixel, measure } from './smooth.js?v=6bfee2b972';
 
 export const MARKS_SIZE = [4096, 2048];
 export const MARKS_SCALE = 32; // pixels per millimetre
@@ -61,7 +62,14 @@ export function paintMarks() {
     c.lineWidth = 0.2; c.beginPath(); c.ellipse(14.68, 6.435, 0.5, 0.45, 0, 0, 7); c.stroke();
   };
   if (HAS_DOCK) {
-    const menu = () => (HAS_CLICK_WHEEL
+    // The color model has the lettering of its screen on the wheel: capitals 1.9 mm high.
+    const smoothMenu = () => {
+      const style = { size: (1.9 * MARKS_SCALE * 18) / 12, weight: BOLD };
+      const { e, f } = c.getTransform();
+      c.setTransform(1, 0, 0, 1, Math.round(e - measure('MENU', style) / 2), Math.round(f + 0.95 * MARKS_SCALE));
+      eachPixel('MENU', style, (x, y, part) => { c.globalAlpha = part; c.fillRect(x, y, 1, 1); });
+    };
+    const menu = () => (HAS_COLOR ? smoothMenu() : HAS_CLICK_WHEEL
       ? line('M-3.63 .7V-.7L-2.85 .3L-2.07-.7V.7 M-.27-.7H-1.13V.7H-.27 M-1.13-.03H-.36 M.57 .7V-.7L1.73 .7V-.7 M2.62-.7V.17A.5 .53 0 0 0 3.62 .17V-.7', 0.34)
       : line('M-2.86 .65V-.65L-2.18 .3L-1.5-.65V.65 M-.02-.57H-.78V.57H-.02 M-.78-.02H-.12 M.72 .65V-.57L1.6 .57V-.65 M2.12-.65V.17A.4 .4 0 0 0 2.94 .17V-.65', 0.26));
     if (HAS_CLICK_WHEEL) area(AREAS.ring, () => {

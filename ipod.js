@@ -1,9 +1,9 @@
 // Menu model for the first five generations of the iPod. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=00fcb26a23';
-import { MODEL, NAME, SERIAL } from './brands.js?v=00fcb26a23';
-import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=00fcb26a23';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=00fcb26a23';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=00fcb26a23';
+import { createGame, movePaddle, serve, step } from './brick.js?v=6bfee2b972';
+import { MODEL, NAME, SERIAL } from './brands.js?v=6bfee2b972';
+import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=6bfee2b972';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=6bfee2b972';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=6bfee2b972';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',

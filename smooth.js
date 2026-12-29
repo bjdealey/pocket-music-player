@@ -1,149 +1,199 @@
-// The smooth lettering of the color screen, drawn from scratch: each letter is a few pen strokes, in the proportions of a humanist
-// sans serif like the one in Apple's guide. Places are in pixels at size 18, from the left end of the baseline, with y going down.
-import { distance } from './clock.js?v=00fcb26a23';
-import { plain } from './font.js?v=00fcb26a23';
+// The smooth lettering of the color screen, drawn from scratch after the lettering in Apple's guide: a humanist sans serif with thick
+// uprights, thinner crossbars and ends cut square. Places are in pixels at size 18, from the left end of the baseline, with y going down.
+import { distance } from './clock.js?v=6bfee2b972';
+import { plain } from './font.js?v=6bfee2b972';
 
 const DRAWN_AT = 18;
-export const BOLD = 2.1; // how wide the pen is
-export const REGULAR = 1.7;
+export const BOLD = 2.45; // how wide an upright is
+export const REGULAR = 2;
+const flat = (weight) => 0.42 + 0.54 * weight; // how high a crossbar is
 
 // Angles run clockwise from the right. An arc may run either way.
-const arc = (x, y, rx, ry, from, to) => Array.from({ length: 13 }, (_, i) => {
-  const angle = ((from + ((to - from) * i) / 12) * Math.PI) / 180;
+const arc = (x, y, rx, ry, from, to) => Array.from({ length: 17 }, (_, i) => {
+  const angle = ((from + ((to - from) * i) / 16) * Math.PI) / 180;
   return [x + rx * Math.cos(angle), y + ry * Math.sin(angle)];
 });
 const round = (x, y, rx, ry) => arc(x, y, rx, ry, 0, 360);
-const dot = (x, y) => [[x, y], [x, y]];
-const stem = (x, from, to = -1) => [[x, from], [x, to]];
-const shoulder = (from, to) => [[from, -5.4], ...arc((from + to) / 2, -5.2, (to - from) / 2, 2.8, 195, 360), [to, -1]];
+// Bézier curves, one after the other: a start, then two handles and an end for each.
+const bend = (...points) => {
+  const line = [points[0]];
+  for (let i = 0; i + 3 < points.length; i += 3) {
+    for (let t = 0.125; t <= 1; t += 0.125) {
+      const parts = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3];
+      line.push([0, 1].map((axis) => parts.reduce((sum, part, j) => sum + part * points[i + j][axis], 0)));
+    }
+  }
+  return line;
+};
+const dot = (x, y) => [[x, y]];
+const stem = (x, from, to = 0) => [[x, from], [x, to]];
+const bar = (y, from, to) => [[from, y], [to, y]];
+const shoulder = (from, to) => [...bend([from, -5.6], [from + 0.7, -7.2], [from + 1.8, -7.95], [(from + to) / 2 + 0.55, -7.95], [to - 0.4, -7.95], [to, -6.7], [to, -5]), [to, 0]];
 
-// How far each letter moves the pen on, then its strokes.
+// How far each letter moves the pen on, then its strokes. A stroke ends exactly where it says.
 const LETTERS = {
-  ' ': [4],
-  a: [9, [...arc(4.2, -5.2, 2.8, 2.8, 212, 360), [7, -1]], [[7, -4.9], [4.8, -4.8], ...arc(3.5, -2.9, 1.9, 1.9, 270, 90), [5, -1.2], [7, -2.8]]],
-  b: [10, stem(2, -12), round(5.1, -4.5, 3.1, 3.5)],
-  c: [8, arc(5.1, -4.5, 3.3, 3.5, 312, 48)],
-  d: [10, stem(8, -12), round(4.9, -4.5, 3.1, 3.5)],
-  e: [9.2, [[1.8, -4.6], [7.5, -4.6], ...arc(4.7, -4.5, 2.9, 3.5, 360, 45)]],
-  f: [5.8, [...arc(5, -9.8, 2, 2.2, 290, 180), [3, -1]], [[1, -8], [5.2, -8]]],
-  g: [10, round(4.9, -4.5, 3.1, 3.5), [[8, -8], ...arc(4.9, 0, 3.1, 2.9, 0, 135)]],
-  h: [10, stem(2, -12), shoulder(2, 8)],
-  i: [4.4, stem(2, -8), dot(2, -11.2)],
-  j: [4.6, [[2.4, -8], ...arc(0.4, 0.8, 2, 2, 0, 80)], dot(2.4, -11.2)],
-  k: [9, stem(2, -12), [[7.2, -8], [3, -4.6], [7.8, -1]]],
-  l: [4.4, stem(2, -12)],
-  m: [15.2, stem(2, -8), shoulder(2, 7.5), shoulder(7.5, 13)],
-  n: [10, stem(2, -8), shoulder(2, 8)],
-  o: [10, round(5, -4.5, 3.4, 3.5)],
-  p: [10.2, stem(2, -8, 3), round(5.2, -4.5, 3.2, 3.5)],
-  q: [10.2, stem(8, -8, 3), round(4.8, -4.5, 3.2, 3.5)],
-  r: [6.2, stem(2, -8), [[2, -4.6], ...arc(5.2, -5, 3.2, 3, 190, 275)]],
-  s: [7.3, [...arc(3.8, -6.2, 2.2, 1.8, 318, 90), ...arc(3.5, -2.7, 2.2, 1.7, 270, 500)]],
-  t: [6.2, [[3, -10], ...arc(4.9, -2.7, 1.9, 1.7, 180, 65)], [[1, -8], [5.4, -8]]],
-  u: [10, [[2, -8], ...arc(5, -3.8, 3, 2.8, 180, 0)], stem(8, -8)],
-  v: [9, [[1.2, -8], [4.5, -1.2], [7.8, -8]]],
-  w: [13.6, [[1.2, -8], [4, -1.2], [6.8, -7.8], [9.6, -1.2], [12.4, -8]]],
-  x: [8.9, [[1.4, -8], [7.5, -1]], [[7.5, -8], [1.4, -1]]],
-  y: [9, [[1.2, -8], [4.6, -1.2]], [[7.8, -8], [4.4, 1], ...arc(1.8, 0.2, 2.6, 2.7, 25, 90)]],
-  z: [8, [[1.4, -8], [6.6, -8], [1.4, -1], [6.8, -1]]],
-  A: [11.2, [[1.2, -1], [5.6, -11], [10, -1]], [[2.8, -4.4], [8.4, -4.4]]],
-  B: [10.2, [...stem(2, -1, -11), [4.8, -11], ...arc(4.9, -8.7, 2.6, 2.3, 270, 450), [2, -6.4]], [[2, -6.4], ...arc(5.3, -3.7, 2.8, 2.7, 270, 450), [2, -1]]],
-  C: [10.6, arc(7, -6, 5.2, 5, 305, 55)],
-  D: [12.3, [...stem(2, -1, -11), ...arc(5, -6, 5.4, 5, 270, 450), [2, -1]]],
-  E: [9, [[7.2, -11], [2, -11], [2, -1], [7.5, -1]], [[2, -6.2], [6.9, -6.2]]],
-  F: [8.9, [[7.4, -11], [2, -11], [2, -1]], [[2, -6], [6.9, -6]]],
-  G: [12, [...arc(7, -6, 5.2, 5, 308, 60), [10, -1.8], [10, -5.6], [7.2, -5.6]]],
-  H: [12, stem(2, -11), stem(10, -11), [[2, -6.2], [10, -6.2]]],
-  I: [4.6, stem(2, -11)],
-  J: [7, [[5, -11], ...arc(2.3, -3.7, 2.7, 2.7, 0, 110)]],
-  K: [10.3, stem(2, -11), [[8.6, -11], [2.8, -6], [9, -1]]],
-  L: [8.6, [[2, -11], [2, -1], [7.4, -1]]],
-  M: [14.7, [[1.8, -1], [2.6, -11], [7.3, -2.8], [12, -11], [12.8, -1]]],
-  N: [12, [[2, -1], [2, -11], [10, -1], [10, -11]]],
-  O: [12.6, round(6.3, -6, 5, 5)],
-  P: [9.9, [...stem(2, -1, -11), ...arc(5, -8, 2.9, 3, 270, 450), [2, -5]]],
-  Q: [12.6, round(6.3, -6, 5, 5), [[7, -1.4], [11.2, 0.8]]],
-  R: [10.1, [...stem(2, -1, -11), ...arc(5, -8.2, 2.8, 2.8, 270, 450), [2, -5.4]], [[5.2, -5.4], [8.4, -1]]],
-  S: [9, [...arc(4.7, -8.3, 3, 2.7, 318, 95), ...arc(4.3, -3.5, 3.1, 2.5, 280, 505)]],
-  T: [9.2, [[0.9, -11], [8.3, -11]], stem(4.6, -11)],
-  U: [11.9, [[2, -11], ...arc(6, -5, 4, 4, 180, 0), [10, -11]]],
-  V: [10.5, [[1.2, -11], [5.2, -1.2], [9.3, -11]]],
-  W: [15.6, [[1.2, -11], [4.4, -1.4], [7.8, -10.8], [11.2, -1.4], [14.4, -11]]],
-  X: [10.5, [[1.4, -11], [9.1, -1]], [[9.1, -11], [1.4, -1]]],
-  Y: [10.1, [[1.1, -11], [5, -5.4], [9, -11]], stem(5, -5.4)],
-  Z: [10, [[1.6, -11], [8.6, -11], [1.4, -1], [8.8, -1]]],
-  0: [9.4, round(4.7, -6, 3.4, 5)],
-  1: [9.4, [[2, -9.2], [5, -11], [5, -1]]],
-  2: [9.4, [...arc(4.3, -8, 2.9, 3, 205, 390), [1.6, -1], [7.8, -1]]],
-  3: [9.4, [...arc(3.9, -8.6, 2.7, 2.4, 215, 450), ...arc(4, -3.7, 3.2, 2.7, 270, 505)]],
-  4: [9.4, [[6.2, -1], [6.2, -11], [1.2, -4], [8.4, -4]]],
-  5: [9.4, [[7.2, -11], [2.8, -11], [2.4, -6.6], ...arc(4.2, -4.1, 3.2, 3.1, 250, 505)]],
-  6: [9.4, [[7, -10.9], [4.4, -9.8], [2.5, -7.2], [1.8, -4.2]], round(4.8, -4.1, 3, 3.1)],
-  7: [9.4, [[1.4, -11], [7.8, -11], [3.6, -1]]],
-  8: [9.4, round(4.7, -8.6, 2.6, 2.4), round(4.7, -3.6, 3.1, 2.6)],
-  9: [9.4, round(4.6, -7.9, 3, 3.1), [[7.6, -7.8], [6.9, -4.8], [5, -2.2], [2.4, -1.1]]],
-  '.': [4.1, dot(2, -1.2)],
-  ',': [4.1, [[2.3, -1.4], [1.4, 1.4]]],
-  ':': [4.1, dot(2, -1.2), dot(2, -6.8)],
-  ';': [4.1, [[2.3, -1.4], [1.4, 1.4]], dot(2.2, -6.8)],
-  '!': [4.8, stem(2.4, -11, -4.6), dot(2.4, -1.2)],
-  '?': [7.6, [...arc(3.4, -8.4, 2.6, 2.6, 215, 400), [3.4, -5.4], [3.4, -4.4]], dot(3.4, -1.2)],
-  "'": [4.4, stem(2, -11.4, -8.6)],
-  '"': [7.3, stem(2, -11.4, -8.6), stem(5, -11.4, -8.6)],
-  '-': [5.7, [[1.4, -4.8], [4.4, -4.8]]],
-  '_': [9, [[0.6, 1.4], [8.4, 1.4]]],
-  '+': [10.7, [[1.8, -5.4], [9, -5.4]], stem(5.4, -9, -1.8)],
-  '=': [10.7, [[1.8, -7], [9, -7]], [[1.8, -3.8], [9, -3.8]]],
-  '/': [6.2, [[1, 0.6], [5.2, -11.6]]],
-  '&': [11.4, [[10, -1], [3.4, -8], ...arc(4.7, -9.2, 1.9, 1.9, 150, 390), [2.8, -5.4], ...arc(4.6, -3.6, 3, 2.7, 200, 60), [9.4, -6]]],
-  '(': [5.5, arc(7.4, -5, 5.2, 8, 230, 130)],
-  ')': [5.5, arc(-1.9, -5, 5.2, 8, -50, 50)],
-  '[': [5.5, [[4.4, -12], [2.2, -12], [2.2, 2], [4.4, 2]]],
-  ']': [5.5, [[1.1, -12], [3.3, -12], [3.3, 2], [1.1, 2]]],
-  '*': [7.8, stem(3.9, -11.4, -7), [[2, -10.3], [5.8, -8.1]], [[5.8, -10.3], [2, -8.1]]],
-  '#': [9.4, [[3.6, -10.6], [2.4, -1]], [[7, -10.6], [5.8, -1]], [[1.4, -7.4], [8.4, -7.4]], [[1, -4.2], [8, -4.2]]],
-  '%': [14.6, round(3.8, -8.4, 2.2, 2.6), round(10.8, -3.6, 2.2, 2.6), [[10.4, -11], [4.2, -1]]],
-  $: [9.4, [...arc(4.8, -8, 2.7, 2.2, 318, 95), ...arc(4.4, -3.9, 2.8, 2.1, 280, 505)], stem(4.6, -12.4, 0.6)],
-  '@': [13.4, round(6.6, -4.8, 2.2, 2.8), [[8.8, -7.4], [8.8, -3.4], ...arc(6.7, -5, 5.4, 6, 30, -240)]],
-  '°': [5.7, round(2.8, -9.6, 1.7, 1.7)],
+  ' ': [4.1],
+  a: [9.2, [...bend([1.6, -7.2], [2.4, -7.7], [3.2, -7.95], [4.1, -7.95], [6, -7.95], [6.7, -7], [6.7, -5.2]), [6.7, 0]], bend([6.7, -4.9], [3.8, -4.9], [2, -4.2], [2, -2.5], [2, -1.4], [2.8, -0.8], [3.8, -0.8], [5.2, -0.8], [6.3, -1.7], [6.7, -2.9])],
+  b: [10.3, stem(2.6, -12.6), round(5.6, -4.4, 2.95, 3.55)],
+  c: [8.2, bend([7.4, -7.5], [6.8, -7.8], [6.2, -7.95], [5.5, -7.95], [3.3, -7.95], [2, -6.4], [2, -4.35], [2, -2.2], [3.4, -0.85], [5.4, -0.85], [6.2, -0.85], [6.9, -1], [7.5, -1.3])],
+  d: [10.3, stem(7.8, -12.6), round(4.8, -4.4, 2.95, 3.55)],
+  e: [9.4, bend([1.6, -4.15], [3, -4.15], [6, -4.15], [7.5, -4.15], [7.5, -6.5], [6.7, -7.95], [4.9, -7.95], [3.1, -7.95], [2.05, -6.4], [2.05, -4.3], [2.05, -2.1], [3.3, -0.85], [5.4, -0.85], [6.4, -0.85], [7.2, -1], [7.8, -1.25])],
+  f: [6.1, [...bend([6.5, -11.6], [6, -11.75], [5.7, -11.8], [5.3, -11.8], [3.7, -11.8], [3.1, -10.8], [3.1, -9.2]), [3.1, 0]], bar(-7.75, 0.6, 5.9)],
+  g: [10.2, round(4.8, -4.4, 2.95, 3.55), [[7.8, -8.6], ...bend([7.8, -1.2], [7.8, 1.8], [6.6, 2.85], [4.5, 2.85], [3.5, 2.85], [2.6, 2.6], [1.7, 2.2])]],
+  h: [10.2, stem(2.6, -12.6), shoulder(2.6, 7.7)],
+  i: [5, stem(2.6, -8.6), dot(2.6, -11.3)],
+  j: [5.2, [[2.8, -8.6], ...bend([2.8, 0], [2.8, 2], [2, 2.85], [-0.2, 2.75])], dot(2.8, -11.3)],
+  k: [9.2, stem(2.6, -12.6), [[8.2, -8.6], [3, -4.2]], [[4.1, -5.6], [8.3, 0]]],
+  l: [5.1, stem(2.6, -12.6)],
+  m: [15.6, stem(2.6, -8.6), shoulder(2.6, 7.8), shoulder(7.8, 13)],
+  n: [10.2, stem(2.6, -8.6), shoulder(2.6, 7.7)],
+  o: [10.2, round(5.1, -4.4, 3.05, 3.55)],
+  p: [10.3, stem(2.6, -8.6, 3.6), round(5.6, -4.4, 2.95, 3.55)],
+  q: [10.3, stem(7.8, -8.6, 3.6), round(4.8, -4.4, 2.95, 3.55)],
+  r: [6.4, stem(2.6, -8.6), bend([2.6, -5], [2.8, -6.9], [4, -7.9], [6.2, -7.8])],
+  s: [7.5, bend([6.2, -7.4], [5.5, -7.8], [4.9, -7.95], [4.2, -7.95], [2.9, -7.95], [2.1, -7.2], [2.1, -6.3], [2.1, -5.2], [3.1, -4.8], [4.1, -4.4], [5.2, -3.95], [6, -3.5], [6, -2.5], [6, -1.4], [5.1, -0.85], [3.8, -0.85], [2.9, -0.85], [2.1, -1.05], [1.3, -1.5])],
+  t: [6.4, [[3.2, -10.6], ...bend([3.2, -2.9], [3.2, -1.4], [3.8, -0.85], [4.8, -0.85], [5.2, -0.85], [5.5, -0.9], [5.9, -1])], bar(-7.75, 0.8, 6.1)],
+  u: [10.2, bend([2.6, -8.6], [2.6, -7], [2.6, -5], [2.6, -3.6], [2.6, -1.8], [3.3, -0.85], [4.8, -0.85], [6.2, -0.85], [7.3, -1.7], [7.7, -3]), stem(7.7, -8.6)],
+  v: [9, [[1.3, -8.6], [4.4, 0]], [[7.7, -8.6], [4.6, 0]]],
+  w: [13.8, [[1.3, -8.6], [3.9, 0]], [[6.9, -8.6], [4.2, 0]], [[6.9, -8.6], [9.6, 0]], [[12.5, -8.6], [9.9, 0]]],
+  x: [8.8, [[1.4, -8.6], [7.4, 0]], [[7.4, -8.6], [1.4, 0]]],
+  y: [9, [[1.3, -8.6], [4.6, -0.2]], [[7.7, -8.6], ...bend([4.8, -0.6], [4, 1.6], [3, 2.6], [1.1, 2.9])]],
+  z: [8.1, bar(-7.75, 1.1, 7.1), [[6.3, -7.75], [1.8, -0.85]], bar(-0.85, 0.9, 7.3)],
+  A: [11.4, [[1.3, 0], [5.4, -12]], [[5.9, -12], [10, 0]], bar(-4.1, 3, 8.3)],
+  B: [10.3, stem(2.6, -12), bend([2.6, -11.1], [7, -11.3], [7.9, -10.2], [7.9, -8.8], [7.9, -7], [6.4, -6.4], [2.6, -6.4]), bend([2.6, -6.4], [7, -6.4], [8.5, -5.3], [8.5, -3.6], [8.5, -1.5], [6.6, -0.7], [2.6, -0.9])],
+  C: [10.9, bend([10, -10.6], [9.1, -11], [8.3, -11.2], [7.4, -11.2], [4.2, -11.2], [2.2, -9.1], [2.2, -5.95], [2.2, -2.7], [4.1, -0.8], [7.2, -0.8], [8.3, -0.8], [9.3, -1], [10.1, -1.35])],
+  D: [12.6, stem(2.6, -12), bend([2.6, -11.1], [7.8, -11.4], [10.4, -9.6], [10.4, -6.1], [10.4, -2.4], [7.6, -0.6], [2.6, -0.9])],
+  E: [9.3, stem(2.6, -12), bar(-11.1, 2.6, 8.1), bar(-6.3, 2.6, 7.7), bar(-0.9, 2.6, 8.4)],
+  F: [9.1, stem(2.6, -12), bar(-11.1, 2.6, 8.2), bar(-6, 2.6, 7.8)],
+  G: [12.2, [...bend([10.4, -10.5], [9.5, -11], [8.6, -11.2], [7.6, -11.2], [4.2, -11.2], [2.2, -9.1], [2.2, -5.95], [2.2, -2.7], [4.2, -0.8], [7.2, -0.8], [8.4, -0.8], [9.4, -1], [10.1, -1.3]), [10.1, -6.1]], bar(-5.4, 6.8, 11.2)],
+  H: [12.3, stem(2.6, -12), stem(9.7, -12), bar(-6.3, 2.6, 9.7)],
+  I: [5.2, stem(2.6, -12)],
+  J: [7.4, [[5.1, -12], ...bend([5.1, -4], [5.1, -1.6], [4.3, -0.8], [2.3, -0.8], [1.7, -0.8], [1.1, -0.9], [0.6, -1])]],
+  K: [10.4, stem(2.6, -12), [[8.7, -12], [3, -5.4]], [[4.2, -7], [9.2, 0]]],
+  L: [9, stem(2.6, -12), bar(-0.9, 2.6, 8.4)],
+  M: [15.2, [[2.3, 0], [3, -12]], [[3.2, -12], [7.4, -1.6]], [[11.8, -12], [7.7, -1.6]], [[12.1, -12], [12.8, 0]]],
+  N: [12.5, stem(2.5, -12), [[2.9, -12], [9.5, 0]], stem(9.9, -12)],
+  O: [13, round(6.5, -6, 4.35, 5.2)],
+  P: [10.2, stem(2.6, -12), bend([2.6, -11.1], [7, -11.4], [8.4, -10.3], [8.4, -8.4], [8.4, -6.2], [6.6, -5], [2.6, -5.3])],
+  Q: [13, round(6.5, -6, 4.35, 5.2), bend([7, -1], [8.6, -0.1], [10, 0.6], [12, 0.9])],
+  R: [10.4, stem(2.6, -12), bend([2.6, -11.1], [7, -11.4], [8.2, -10.4], [8.2, -8.6], [8.2, -6.8], [6.8, -5.8], [2.6, -5.9]), bend([5, -5.8], [7.6, -5.8], [7.4, -3.2], [8.6, 0])],
+  S: [9.3, bend([8, -10.6], [7.1, -11], [6.3, -11.2], [5.4, -11.2], [3.4, -11.2], [2.2, -10.1], [2.2, -8.7], [2.2, -7.2], [3.5, -6.6], [5, -5.9], [6.6, -5.2], [7.6, -4.6], [7.6, -3.2], [7.6, -1.6], [6.3, -0.8], [4.3, -0.8], [3.2, -0.8], [2.2, -1.1], [1.4, -1.5])],
+  T: [9.6, bar(-11.1, 0.5, 9.1), stem(4.8, -12)],
+  U: [12.2, [...bend([2.6, -12], [2.6, -10], [2.6, -7], [2.6, -5], [2.6, -2.2], [3.8, -0.8], [6.1, -0.8], [8.4, -0.8], [9.6, -2.2], [9.6, -5]), [9.6, -12]]],
+  V: [10.7, [[1.3, -12], [5.2, 0]], [[9.4, -12], [5.5, 0]]],
+  W: [16, [[1.4, -12], [4.4, 0]], [[7.9, -12], [4.7, 0]], [[8.1, -12], [11.3, 0]], [[14.6, -12], [11.6, 0]]],
+  X: [10.7, [[1.6, -12], [9.2, 0]], [[9.2, -12], [1.5, 0]]],
+  Y: [10.3, [[1.4, -12], [5.2, -5.2]], [[9, -12], [5.2, -5.2]], stem(5.2, -5.6)],
+  Z: [10.2, bar(-11.1, 1.3, 9.2), [[8.3, -11.1], [1.9, -0.9]], bar(-0.9, 0.9, 9.4)],
+  0: [9.6, round(4.8, -5.75, 3.15, 4.95)],
+  1: [9.6, [[5.4, -11.5], [5.4, 0]], [[5.4, -10.8], [2.2, -9.2]]],
+  2: [9.6, bend([1.6, -10.1], [2.5, -10.8], [3.4, -11.1], [4.4, -11.1], [6.3, -11.1], [7.3, -10], [7.3, -8.4], [7.3, -6], [5, -3.7], [2.1, -0.95]), bar(-0.9, 1.2, 8.4)],
+  3: [9.6, bend([1.9, -10.5], [2.7, -10.9], [3.5, -11.1], [4.3, -11.1], [6.1, -11.1], [7.1, -10.1], [7.1, -8.7], [7.1, -7], [5.8, -6.1], [3.4, -6.1]), bend([3.4, -6.1], [6.2, -6.1], [7.5, -5], [7.5, -3.4], [7.5, -1.7], [6.1, -0.8], [4, -0.8], [3.1, -0.8], [2.2, -1], [1.4, -1.4])],
+  4: [9.6, [[6.6, -11.5], [6.6, 0]], [[6.2, -11.5], [1.6, -3.8]], bar(-3.6, 0.9, 8.9)],
+  5: [9.6, bar(-10.7, 3, 8), [[3.2, -11.5], [2.8, -6.6]], bend([2.5, -6.3], [6, -6.9], [7.5, -5.4], [7.5, -3.6], [7.5, -1.7], [6, -0.8], [4, -0.8], [3.1, -0.8], [2.3, -0.95], [1.5, -1.3])],
+  6: [9.6, bend([7.4, -11.1], [4.2, -11], [2.1, -8.8], [2, -4.4]), round(4.9, -3.95, 2.95, 3.15)],
+  7: [9.6, bar(-10.7, 1.3, 8.4), [[7.3, -10.9], [3.2, 0]]],
+  8: [9.6, round(4.8, -8.65, 2.6, 2.45), round(4.8, -3.6, 3.1, 2.85)],
+  9: [9.6, round(4.7, -7.75, 2.95, 3.3), bend([7.6, -7.2], [7.5, -3], [5.4, -0.7], [2.3, -0.65])],
+  '.': [4.6, dot(2.4, -1.2)],
+  ',': [4.6, [[3, -2.2], [1.6, 2.2]]],
+  ':': [4.6, dot(2.4, -1.2), dot(2.4, -7.2)],
+  ';': [4.6, [[3, -2.2], [1.6, 2.2]], dot(2.6, -7.2)],
+  '!': [5.2, stem(2.6, -12, -4), dot(2.6, -1.2)],
+  '?': [7.9, [...bend([1.5, -10.7], [2.3, -11.1], [3, -11.2], [3.7, -11.2], [5.4, -11.2], [6.3, -10.3], [6.3, -9], [6.3, -6.9], [3.7, -6.6], [3.8, -4.4]), [3.8, -3.9]], dot(3.7, -1.2)],
+  "'": [4.6, stem(2.3, -12.4, -8.2)],
+  '"': [7.9, stem(2.4, -12.4, -8.2), stem(5.6, -12.4, -8.2)],
+  '-': [6, bar(-4.3, 0.9, 5.2)],
+  '_': [9, bar(1.8, 0, 9)],
+  '+': [11, bar(-5.1, 1.2, 9.8), stem(5.5, -9.4, -0.8)],
+  '=': [11, bar(-6.8, 1.2, 9.8), bar(-3.4, 1.2, 9.8)],
+  '/': [6.4, [[5.6, -12.4], [1, 0.8]]],
+  '&': [11.7, bend([10.6, 0], [8.6, -2.2], [6.4, -4.6], [4.3, -7], [3.4, -8.1], [3, -8.7], [3, -9.4], [3, -10.6], [3.9, -11.3], [5.1, -11.3], [6.3, -11.3], [7, -10.5], [7, -9.5], [7, -8], [5.7, -7.2], [4.2, -6.3], [2.8, -5.5], [2, -4.6], [2, -3.3], [2, -1.8], [3.2, -0.8], [5, -0.8], [7.4, -0.8], [9, -2.8], [9.6, -6.2])],
+  '(': [5.6, bend([4.7, -12.8], [1.5, -8.6], [1.5, -1.6], [4.7, 2.6])],
+  ')': [5.6, bend([0.9, -12.8], [4.1, -8.6], [4.1, -1.6], [0.9, 2.6])],
+  '[': [5.6, stem(2.5, -12.6, 2.6), bar(-11.8, 2.5, 5), bar(1.8, 2.5, 5)],
+  ']': [5.6, stem(3.1, -12.6, 2.6), bar(-11.8, 0.6, 3.1), bar(1.8, 0.6, 3.1)],
+  '*': [8, stem(4, -12.2, -6.6), [[1.7, -10.8], [6.3, -8]], [[6.3, -10.8], [1.7, -8]]],
+  '#': [9.6, [[4, -11.4], [2.8, 0]], [[7.2, -11.4], [6, 0]], bar(-7.6, 1, 9), bar(-3.9, 0.7, 8.7)],
+  '%': [15, round(3.9, -8.5, 2.2, 2.7), round(11.1, -3.1, 2.2, 2.7), [[10.6, -11.6], [4.3, 0]]],
+  $: [9.6, bend([7.8, -9.4], [7, -9.8], [6.2, -9.9], [5.4, -9.9], [3.6, -9.9], [2.4, -9.1], [2.4, -7.9], [2.4, -6.7], [3.6, -6.2], [5, -5.6], [6.5, -5], [7.5, -4.4], [7.5, -3.2], [7.5, -1.9], [6.2, -1.2], [4.4, -1.2], [3.3, -1.2], [2.4, -1.4], [1.6, -1.8]), stem(4.9, -12.6, 1.4)],
+  '@': [13.8, round(6.8, -4.8, 2.1, 2.7), [[9, -7.6], [9, -3.2]], arc(6.9, -5, 5.3, 6, 40, -250)],
+  '°': [5.9, round(2.9, -9.7, 1.6, 1.7)],
 };
 
 const letter = (char) => LETTERS[char] ?? LETTERS['?'];
-const SPACED = 1.03; // the guide's lines are this much longer than the letters alone
-const advance = (char, size) => letter(char)[0] * SPACED * (size / DRAWN_AT);
-const pens = new Map();
-// The pixels that a letter covers: { left, top, wide, cover }, cover being how much of each, row by row. "shift" moves it right by a
-// part of a pixel, which keeps the spaces between letters even.
-function traced(char, size, weight, shift) {
-  const key = `${char} ${size} ${weight} ${shift}`;
-  if (pens.has(key)) return pens.get(key);
-  const scale = size / DRAWN_AT;
-  const strokes = letter(char).slice(1).map((line) => line.map(([x, y]) => [x * scale + shift, y * scale]));
-  const points = strokes.flat();
-  const edge = (weight * scale) / 2 + 1;
-  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
-  const [left, top] = [Math.floor(Math.min(...xs) - edge), Math.floor(Math.min(...ys) - edge)];
-  const [wide, high] = points.length ? [Math.ceil(Math.max(...xs) + edge) - left, Math.ceil(Math.max(...ys) + edge) - top] : [0, 0];
-  const cover = Float32Array.from({ length: wide * high }, (_, i) => {
-    const place = [left + (i % wide) + 0.5, top + Math.floor(i / wide) + 0.5];
-    const away = Math.min(...strokes.flatMap((line) => line.slice(1).map((end, j) => distance(place, line[j], end))));
-    return Math.min(Math.max((weight * scale) / 2 - away + 0.5, 0), 1);
+// Thinner letters stand closer, by this much on each side.
+const closer = (weight) => (BOLD - weight) * 0.2;
+const advance = (char, { size, weight }) => (letter(char)[0] - 2 * closer(weight)) * (size / DRAWN_AT);
+// Tells whether a place is within a stroke. The pen is an ellipse, wider than high. Where a straight piece ends, it is cut level or
+// upright, whichever is more across it; a curve is cut straight across.
+function inked(points, weight) {
+  const squash = weight / flat(weight);
+  if (points.length === 1) return (x, y) => Math.hypot(x - points[0][0], y - points[0][1]) < weight * 0.54;
+  const isLoop = Math.hypot(points[0][0] - points.at(-1)[0], points[0][1] - points.at(-1)[1]) < 0.01;
+  const cuts = isLoop ? [] : [[points[0], points[1]], [points.at(-1), points.at(-2)]].map(([[x, y], [px, py]]) => {
+    const [dx, dy] = [x - px, y - py];
+    const long = Math.hypot(dx, dy);
+    if (long < 1.3) return { x, y, across: [dx / long, dy / long], along: [dx / long, dy / long] };
+    return { x, y, across: Math.abs(dy) > 0.6 * Math.abs(dx) ? [0, Math.sign(dy)] : [Math.sign(dx), 0], along: [dx / long, dy / long] };
   });
-  const made = { left, top, wide, cover };
-  pens.set(key, made);
-  return made;
+  const past = ({ x, y, along }) => [x + along[0] * weight, y + along[1] * weight];
+  const line = (isLoop ? points : [past(cuts[0]), ...points, past(cuts[1])]).map(([x, y]) => [x, y * squash]);
+  return (x, y) => line.some((end, i) => {
+    if (!i || distance([x, y * squash], line[i - 1], end) >= weight / 2) return false;
+    // A cut only counts for the piece of the stroke beside it.
+    return cuts.every((cut) => (x - cut.x) * cut.across[0] + (y - cut.y) * cut.across[1] <= 0
+      || Math.hypot(((line[i - 1][0] + end[0]) / 2) - cut.x, ((line[i - 1][1] + end[1]) / 2) / squash - cut.y) > Math.max(weight, Math.hypot(end[0] - line[i - 1][0], (end[1] - line[i - 1][1]) / squash) / 2 + 0.1));
+  });
 }
 
-export const measure = (text, size = DRAWN_AT) => [...plain(text)].reduce((sum, char) => sum + advance(char, size), 0);
+const FINE = 4; // how many places are tried across a pixel, which is also how finely a letter can be placed
+const once = (make) => {
+  const made = new Map();
+  return (...key) => {
+    const name = key.join(' ');
+    if (!made.has(name)) made.set(name, make(...key));
+    return made.get(name);
+  };
+};
+// Where a letter has ink, tried FINE times across and down each pixel.
+const sampled = once((char, size, weight) => {
+  const scale = size / DRAWN_AT;
+  const strokes = letter(char).slice(1);
+  const points = strokes.flat();
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  const [left, top] = [Math.floor((Math.min(...xs) - weight) * scale), Math.floor((Math.min(...ys) - weight) * scale)];
+  const [wide, high] = points.length ? [Math.ceil((Math.max(...xs) + weight) * scale) + 1 - left, Math.ceil((Math.max(...ys) + weight) * scale) - top] : [0, 0];
+  const inks = strokes.map((line) => inked(line, weight));
+  const hits = Uint8Array.from({ length: wide * high * FINE * FINE }, (_, i) => {
+    const x = (left + ((i % (wide * FINE)) + 0.5) / FINE) / scale + closer(weight);
+    const y = (top + (Math.floor(i / (wide * FINE)) + 0.5) / FINE) / scale;
+    return inks.some((ink) => ink(x, y));
+  });
+  return { left, top, wide, high, hits };
+});
+// The pixels that a letter covers: { left, top, wide, cover }, cover being how much of each, row by row. "shift" moves it right by so
+// many parts of a pixel, which keeps the spaces between letters even.
+const traced = once((char, size, weight, shift) => {
+  const { left, top, wide, high, hits } = sampled(char, size, weight);
+  const cover = new Float32Array(wide * high);
+  hits.forEach((hit, i) => {
+    if (hit) cover[Math.floor(i / (wide * FINE * FINE)) * wide + Math.floor(((i % (wide * FINE)) + shift) / FINE)] += 1 / FINE ** 2;
+  });
+  return { left, top, wide, cover };
+});
+
+const ROW = { size: DRAWN_AT, weight: BOLD };
+export const measure = (text, style = ROW) => [...plain(text)].reduce((sum, char) => sum + advance(char, style), 0);
 
 // Calls plot(x, y, cover) for every pixel of a line of text, from the left end of its baseline.
-export function eachPixel(text, { size = DRAWN_AT, weight = BOLD }, plot) {
+export function eachPixel(text, style, plot) {
   let pen = 0;
   for (const char of plain(text)) {
-    const quarters = Math.round(pen * 4) / 4;
-    const { left, top, wide, cover } = traced(char, size, weight, quarters % 1);
-    const x = Math.floor(quarters) + left;
+    const place = Math.round(pen * FINE);
+    const { left, top, wide, cover } = traced(char, style.size, style.weight, place % FINE);
+    const x = Math.floor(place / FINE) + left;
     cover.forEach((part, i) => part && plot(x + (i % wide), top + Math.floor(i / wide), part));
-    pen += advance(char, size);
+    pen += advance(char, style);
   }
 }

@@ -1,11 +1,11 @@
 // Draws the iPod's state for the color screen of the fifth generation: 320 x 240 pixels, each one word with red in its lowest byte.
 // Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
-import { START_LOGO } from './brands.js?v=00fcb26a23';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=00fcb26a23';
-import { distance } from './clock.js?v=00fcb26a23';
-import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=00fcb26a23';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=00fcb26a23';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=00fcb26a23';
+import { START_LOGO } from './brands.js?v=6bfee2b972';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=6bfee2b972';
+import { distance } from './clock.js?v=6bfee2b972';
+import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=6bfee2b972';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=6bfee2b972';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=6bfee2b972';
 
 export const WIDTH = 320;
 export const HEIGHT = 240;
@@ -13,10 +13,11 @@ const BLACK = [0, 0, 0];
 const WHITE = [255, 255, 255];
 const INK = [36, 36, 38]; // the signs beside the song
 const GRAY = [140, 144, 150];
-const TITLE = { size: 16.2, weight: 1.85 };
+const TITLE = { size: 15.9, weight: REGULAR };
 const ROW = { size: 18, weight: BOLD };
 const LINE = { size: 18, weight: REGULAR };
 const SMALL = { size: 15, weight: REGULAR };
+const BIG = { size: 54, weight: BOLD };
 
 const BAR_HIGH = 23;
 const LIST_Y = 24;
@@ -119,15 +120,15 @@ export function draw(ipod) {
     }
   };
   const text = (string, x, y, color = BLACK, style = ROW) => eachPixel(string, style, (dx, dy, part) => plot(Math.round(x) + dx, y + dy, color, part));
-  const fit = (string, width, size) => {
-    if (measure(string, size) <= width) return string;
+  const fit = (string, width, style = ROW) => {
+    if (measure(string, style) <= width) return string;
     let cut = string;
-    while (cut && measure(`${cut}...`, size) > width) cut = cut.slice(0, -1);
+    while (cut && measure(`${cut}...`, style) > width) cut = cut.slice(0, -1);
     return `${cut.trimEnd()}...`;
   };
   const centered = (string, y, style = ROW, width = WIDTH - 2 * MARGIN, color = BLACK) => {
-    const fitted = fit(string, width, style.size);
-    text(fitted, (WIDTH - measure(fitted, style.size)) / 2, y, color, style);
+    const fitted = fit(string, width, style);
+    text(fitted, (WIDTH - measure(fitted, style)) / 2, y, color, style);
   };
 
   if (!ipod.on) return words.fill(0xff000000);
@@ -153,7 +154,7 @@ export function draw(ipod) {
   if (!message && screen.id === 'spotify') enlarged(SPOTIFY_LOGO, 100, 186, 1.5, BLACK);
   if (ipod.letter && !message) {
     shape([124, 84, 196, 156], rounded(124, 84, 72, 72, 10), [60, 64, 72], 0.8);
-    text(ipod.letter.text, (WIDTH - measure(ipod.letter.text, 54)) / 2, 138, WHITE, { size: 54, weight: BOLD });
+    text(ipod.letter.text, (WIDTH - measure(ipod.letter.text, BIG)) / 2, 138, WHITE, BIG);
   }
   return words;
 
@@ -163,7 +164,7 @@ export function draw(ipod) {
     const showsTime = ipod.settings.timeInTitle === 'On' && !screen.game;
     if (screen.game && !message) {
       text(screen.game.balls, 72, 18, BLACK, TITLE);
-      text(screen.game.score, 248 - measure(screen.game.score, TITLE.size), 18, BLACK, TITLE);
+      text(screen.game.score, 248 - measure(screen.game.score, TITLE), 18, BLACK, TITLE);
     } else centered(message ? titleOf({ id: 'main' }) : showsTime ? timeText(ipod.now()) : titleOf(screen), 18, TITLE, 210);
     if (ipod.queue && !message) {
       const blue = shaded([5, [112, 200, 250]], [17, [28, 128, 220]]);
@@ -225,7 +226,7 @@ export function draw(ipod) {
     const lines = [''];
     for (const word of note.split(' ')) {
       const longer = `${lines.at(-1)} ${word}`.trim();
-      if (measure(longer, SMALL.size) <= WIDTH - 2 * MARGIN) lines[lines.length - 1] = longer;
+      if (measure(longer, SMALL) <= WIDTH - 2 * MARGIN) lines[lines.length - 1] = longer;
       else lines.push(word);
     }
     lines.forEach((line, i) => text(line, MARGIN, y + i * 19, BLACK, SMALL));
@@ -239,7 +240,7 @@ export function draw(ipod) {
       if (space) y += 5;
       const style = bold ? ROW : LINE;
       text(label, MARGIN, y, BLACK, style);
-      if (value) text(value, right - measure(value), y, BLACK, LINE);
+      if (value) text(value, right - measure(value, LINE), y, BLACK, LINE);
       y += LINE_HEIGHT;
     }
     if (scrolls) drawScrollbar(top, VISIBLE_LINES, lines.length);
@@ -282,7 +283,8 @@ export function draw(ipod) {
 
   function drawCalendar(day) {
     const [left, top, wide, high] = [13, 48, 42, 32];
-    [...'SMTWTFS'].forEach((letter, i) => text(letter, left + i * wide + (wide - measure(letter, SMALL.size)) / 2, 42, GRAY, { ...SMALL, weight: BOLD }));
+    const DAYS = { ...SMALL, weight: BOLD };
+    [...'SMTWTFS'].forEach((letter, i) => text(letter, left + i * wide + (wide - measure(letter, DAYS)) / 2, 42, GRAY, DAYS));
     const month = [day.getFullYear(), day.getMonth()];
     const first = new Date(...month, 1).getDay();
     const days = new Date(month[0], month[1] + 1, 0).getDate();
@@ -292,7 +294,7 @@ export function draw(ipod) {
       const isSelected = date === day.getDate();
       fill(x, y, wide + 1, high + 1, [196, 202, 210]);
       fill(x + 1, y + 1, wide - 1, high - 1, isSelected ? shaded([y, [100, 160, 234]], [y + high, [36, 100, 212]]) : WHITE);
-      text(date, x + (wide - measure(date, SMALL.size)) / 2, y + 21, isSelected ? WHITE : BLACK, SMALL);
+      text(date, x + (wide - measure(date, SMALL)) / 2, y + 21, isSelected ? WHITE : BLACK, SMALL);
     }
   }
 
@@ -303,7 +305,7 @@ export function draw(ipod) {
 
   function scrolling(string, y) {
     const { x, wide } = SONG;
-    const long = measure(string);
+    const long = measure(string, LINE);
     if (ipod.simulator.underlined) fill(x, y + 3, Math.round(Math.min(long, wide)), 1, BLACK);
     if (long <= wide) return text(string, x, y, BLACK, LINE);
     const round = long + SCROLL_GAP;
@@ -336,7 +338,7 @@ export function draw(ipod) {
     drawBar(queue.seconds / song.seconds, PROGRESS.y, queue.scrubbing);
     const left = `-${clock(song.seconds - Math.floor(queue.seconds))}`;
     text(clock(queue.seconds), PROGRESS.x, TIMES_Y, BLACK, LINE);
-    text(left, PROGRESS.x + PROGRESS.wide - measure(left), TIMES_Y, BLACK, LINE);
+    text(left, PROGRESS.x + PROGRESS.wide - measure(left, LINE), TIMES_Y, BLACK, LINE);
   }
 
   function drawRepeat(x, y) {

@@ -1,9 +1,9 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=00fcb26a23';
-import { plugParts, portParts } from './ports.js?v=00fcb26a23';
-import { dockCable, dockPorts } from './ports3.js?v=00fcb26a23';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=00fcb26a23';
-import { BODY } from './view.js?v=00fcb26a23';
+import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=6bfee2b972';
+import { plugParts, portParts } from './ports.js?v=6bfee2b972';
+import { dockCable, dockPorts } from './ports3.js?v=6bfee2b972';
+import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=6bfee2b972';
+import { BODY } from './view.js?v=6bfee2b972';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.

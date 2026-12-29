@@ -143,8 +143,24 @@ test('every printable character has a letter of its own, no wider than it says',
   for (let code = 33; code < 127; code++) {
     const char = String.fromCharCode(code);
     let [ink, right] = [0, 0];
-    eachPixel(char, { size: 18, weight: 2 }, (x, y, part) => { ink += part; right = Math.max(right, x); });
+    eachPixel(char, { size: 18, weight: 2.45 }, (x, y, part) => { ink += part; right = Math.max(right, x); });
     assert.ok(ink > 2, char);
     assert.ok(right <= measure(char) + 2, `${char}: ${right}`);
   }
+});
+
+test('round letters are closed, uprights are thicker than crossbars, and both end square', () => {
+  const inkOf = (char) => {
+    const ink = new Map();
+    eachPixel(char, { size: 180, weight: 2.45 }, (x, y, part) => ink.set(`${x},${y}`, part));
+    return (x, y) => ink.get(`${x},${y}`) ?? 0;
+  };
+  const o = inkOf('o');
+  assert.equal(o(81, -44), 1); // the right side
+  assert.equal(o(51, -44), 0); // the middle
+  const H = inkOf('H');
+  const thick = Array.from({ length: 60 }, (_, x) => H(x, -20)).reduce((a, b) => a + b);
+  const thin = Array.from({ length: 60 }, (_, y) => H(60, -90 + y)).reduce((a, b) => a + b);
+  assert.ok(thick > thin * 1.25, `${thick} ${thin}`);
+  assert.deepEqual([H(16, -1), H(16, 1), H(16, -119), H(16, -121)], [1, 0, 1, 0]);
 });
