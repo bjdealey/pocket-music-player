@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=82f6a56aaa">
-<link rel="apple-touch-icon" href="icon.png?v=82f6a56aaa">
+<link rel="icon" href="icon.png?v=146357921c">
+<link rel="apple-touch-icon" href="icon.png?v=146357921c">
 <title>Music player</title>
-<script>try { document.documentElement.className = { 3: 'dock third', 4: 'dock fourth', 5: 'dock fifth', 6: 'dock fifth sixth' }[JSON.parse(localStorage.getItem('ipod-1g')).model] ?? ''; } catch { /* the first */ }</script>
+<script>try { document.documentElement.className = { 3: 'dock third', 4: 'dock fourth', 5: 'dock fifth', 6: 'dock fifth sixth', 7: 'dock fifth sixth seventh' }[JSON.parse(localStorage.getItem('ipod-1g')).model] ?? ''; } catch { /* the first */ }</script>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
   :root { color-scheme: light dark; -webkit-tap-highlight-color: transparent;
@@ -38,11 +38,12 @@
   .front { transform: translateZ(calc(var(--half) * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=82f6a56aaa) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
-  .third .front { background-image: url(front3.webp?v=82f6a56aaa); }
-  .fourth .front { background-image: url(front4.webp?v=82f6a56aaa); }
-  .fifth .front { background-image: url(front5.webp?v=82f6a56aaa); }
-  .sixth .front { background-image: url(front6.webp?v=82f6a56aaa); }
+  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=146357921c) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .third .front { background-image: url(front3.webp?v=146357921c); }
+  .fourth .front { background-image: url(front4.webp?v=146357921c); }
+  .fifth .front { background-image: url(front5.webp?v=146357921c); }
+  .sixth .front { background-image: url(front6.webp?v=146357921c); }
+  .seventh .front { background-image: url(front7.webp?v=146357921c); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -167,22 +168,22 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=82f6a56aaa';
-  import * as grayScreen from './screen.js?v=82f6a56aaa';
-  import * as colorScreen from './screen5.js?v=82f6a56aaa';
-  import { createBody, outOf, pluggedAt } from './body.js?v=82f6a56aaa';
-  import { createPress } from './press.js?v=82f6a56aaa';
-  import { createSound } from './sound.js?v=82f6a56aaa';
-  import { applyTuning, tuning } from './tuning.js?v=82f6a56aaa';
-  import { createTilt } from './tilt.js?v=82f6a56aaa';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=82f6a56aaa';
-  import { LAYOUT } from './model.js?v=82f6a56aaa';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=82f6a56aaa';
-  import { NAME } from './brands.js?v=82f6a56aaa';
-  import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=82f6a56aaa';
-  import { ASIDE, JACK_X } from './ports.js?v=82f6a56aaa';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=82f6a56aaa';
-  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=82f6a56aaa';
+  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=146357921c';
+  import * as grayScreen from './screen.js?v=146357921c';
+  import * as colorScreen from './screen5.js?v=146357921c';
+  import { createBody, outOf, pluggedAt } from './body.js?v=146357921c';
+  import { createPress } from './press.js?v=146357921c';
+  import { createSound } from './sound.js?v=146357921c';
+  import { applyTuning, tuning } from './tuning.js?v=146357921c';
+  import { createTilt } from './tilt.js?v=146357921c';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=146357921c';
+  import { LAYOUT } from './model.js?v=146357921c';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=146357921c';
+  import { NAME } from './brands.js?v=146357921c';
+  import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=146357921c';
+  import { ASIDE, JACK_X } from './ports.js?v=146357921c';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=146357921c';
+  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=146357921c';
 
   const { WIDTH, HEIGHT, draw } = HAS_COLOR ? colorScreen : grayScreen;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -197,8 +198,8 @@
     try { localStorage.setItem('ipod-1g', JSON.stringify(saved)); } catch { /* not saved */ }
   };
   applyTuning(saved.tuning);
-  const VERSION_KEY = ['version', 'version2', 'version3', 'version4', 'version5', 'version6'][GENERATION - 1]; // each model keeps its own
-  document.title = document.title.replace('first', ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][GENERATION - 1]);
+  const VERSION_KEY = ['version', 'version2', 'version3', 'version4', 'version5', 'version6', 'version7'][GENERATION - 1]; // each model keeps its own
+  document.title = document.title.replace('first', ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'][GENERATION - 1]);
   if (HAS_DOCK) { // its cable goes in at the bottom
     const port = document.querySelector('.port[data-plug=cable]');
     port.title = 'Dock connector';
@@ -568,6 +569,7 @@
       const volume = ipod.volumeBar ? `, volume ${Math.round(ipod.volume)}` : '';
       return `Now Playing, ${song.title}, ${song.artist}, ${ipod.queue.playing ? 'playing' : 'paused'}${volume}`;
     }
+    if (screen.typing) return `Search, ${screen.typed || 'nothing typed'}, ${SEARCH_KEYS[screen.at]}`;
     if (screen.id === 'tune') return [titleOf(screen), tuned(ipod).text, noteOf(ipod)].filter(Boolean).join(', ');
     if (isPlain(screen)) return [titleOf(screen), ...rowsOf(ipod).flatMap(({ label, value }) => [label, value])].filter(Boolean).join(', ');
     const row = rowsOf(ipod)[screen.selected];

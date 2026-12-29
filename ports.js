@@ -1,9 +1,9 @@
 // The top edge: FireWire socket, headphone jack and Hold switch, in a white plate, or on the second generation each in a white frame
 // of its own, with a cover over the socket. Sizes were measured from photos of real units' top edges; how deep things go is
 // estimated. See section 1 of docs/ipod-1g-spec.md and of docs/ipod-2g-spec.md. The parts of the models with a dock connector are in ports3.js.
-import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=82f6a56aaa';
-import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=82f6a56aaa';
-import { BODY } from './view.js?v=82f6a56aaa';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=146357921c';
+import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=146357921c';
+import { BODY } from './view.js?v=146357921c';
 
 const IS_SECOND = GENERATION === 2;
 export const TOP = BODY.height / 2 - 0.05; // from the body's center to the plate

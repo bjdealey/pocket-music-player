@@ -1,9 +1,10 @@
-// What only the sixth generation's screen shows: menus on its left half, tilted covers, Cover Flow, and gray-blue screens for messages.
+// What the sixth and seventh generations' screens show: menus on its left half, tilted covers, Cover Flow, and gray-blue screens for messages.
 // screen5.js draws the rest. Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-6g-spec.md.
-import { coverOf } from './covers.js?v=82f6a56aaa';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=82f6a56aaa';
-import { nowPlaying, rowsOf, songsWithCovers } from './ipod.js?v=82f6a56aaa';
-import { LIGHT, measure } from './smooth.js?v=82f6a56aaa';
+import { coverOf } from './covers.js?v=146357921c';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=146357921c';
+import { IS_SEVENTH } from './generation.js?v=146357921c';
+import { nowPlaying, rowsOf, songsWithCovers } from './ipod.js?v=146357921c';
+import { LIGHT, measure } from './smooth.js?v=146357921c';
 
 const BOLD = 2.4; // of the second set of letters
 const styled = (size, weight = BOLD) => ({ size, weight, face: 'plain' });
@@ -20,7 +21,7 @@ export const BAR_HIGH = 20;
 export const HALF = 160;
 export const isHalf = ({ id }) => ['main', 'music', 'videos', 'photos', 'extras', 'settings'].includes(id);
 
-const ROW_BLUE = [[0, [145, 199, 235]], [1, [78, 155, 209]], [2, [64, 154, 217]], [20, [36, 105, 198]], [21, [44, 104, 182]], [22, [36, 77, 129]]];
+const ROW_BLUE = IS_SEVENTH ? [[0, [139, 195, 216]], [2, [64, 171, 224]], [8, [60, 163, 224]], [21, [25, 133, 210]], [22, [24, 100, 160]]] : [[0, [145, 199, 235]], [1, [78, 155, 209]], [2, [64, 154, 217]], [20, [36, 105, 198]], [21, [44, 104, 182]], [22, [36, 77, 129]]];
 export const rowBlue = (y) => shaded(...ROW_BLUE.map(([at, color]) => [y + at, color]));
 
 // The bar along the top, whose signs keep their distance from its right end. "words" stand at the left.
@@ -59,11 +60,12 @@ function blank(size) {
   }
   return blanks.get(size);
 }
+export const pictureOf = (song, size) => (song && coverOf(song, size)) || blank(size);
 
 // A cover seen at a slant, with its reflection under it. "tops" and "highs" say where its left and right edges begin and how high they are.
 const slanted = new WeakMap(); // each cover as it was last drawn, because one that stands still is asked for in every frame
 function drawCover({ plot }, song, size, sides, tops, highs, reach = 50) {
-  const pixels = (song && coverOf(song, size)) || blank(size);
+  const pixels = pictureOf(song, size);
   const key = [sides, tops, highs].join();
   if (slanted.get(pixels)?.key !== key) {
     const dots = [];
@@ -201,11 +203,12 @@ export function drawNowPlaying(pen, ipod, clock, scrolling) {
     }
     return;
   }
-  if (queue.shuffling) {
-    // The guide names this step but does not show it.
-    ['Off', 'Songs', 'Albums'].forEach((choice, i) => {
-      const x = 58 + i * 70;
-      const isChosen = choice === ipod.settings.shuffle;
+  if (queue.shuffling || queue.genius) {
+    // The guide names these steps but does not show them.
+    const choices = queue.genius ? ['Genius', 'Start'] : ['Off', 'Songs', 'Albums'];
+    choices.forEach((choice, i) => {
+      const x = 160 - choices.length * 35 + 3 + i * 70;
+      const isChosen = choice === (queue.genius ? 'Genius' : ipod.settings.shuffle);
       if (isChosen) shape([x, 202, x + 64, 224], rounded(x, 202, 64, 21, 10), rowBlue(202));
       text(choice, x + (64 - measure(choice, TITLE)) / 2, 217, isChosen ? WHITE : DIM, TITLE);
     });

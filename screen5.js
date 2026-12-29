@@ -1,14 +1,15 @@
-// Draws the iPod's state for the color screens. What only the sixth generation shows is in screen6.js, and what this file does
+// Draws the iPod's state for the color screens. What only the later ones show is in screen6.js and screen7.js, and what this file does
 // otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
-import { START_LOGO } from './brands.js?v=82f6a56aaa';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=82f6a56aaa';
-import { coverOf } from './covers.js?v=82f6a56aaa';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=82f6a56aaa';
-import { HAS_METAL_FRONT } from './generation.js?v=82f6a56aaa';
-import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=82f6a56aaa';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=82f6a56aaa';
-import * as plain from './screen6.js?v=82f6a56aaa';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=82f6a56aaa';
+import { START_LOGO } from './brands.js?v=146357921c';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=146357921c';
+import { coverOf } from './covers.js?v=146357921c';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=146357921c';
+import { HAS_METAL_FRONT } from './generation.js?v=146357921c';
+import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=146357921c';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=146357921c';
+import * as plain from './screen6.js?v=146357921c';
+import { TYPING_ROWS, drawMixes, drawSign, drawTyping } from './screen7.js?v=146357921c';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=146357921c';
 export { HEIGHT, WIDTH };
 
 const INK = [36, 36, 38]; // the signs beside the song
@@ -60,7 +61,11 @@ export function draw(ipod) {
   else if (screen.game) drawBrick(screen.game);
   else if (screen.id === 'nowPlaying' && HAS_METAL_FRONT) plain.drawNowPlaying(pen, ipod, clock, scrolling);
   else if (screen.id === 'nowPlaying') drawNowPlaying();
-  else if (screen.id === 'coverFlow') plain.drawFlow(pen, ipod, screen);
+  else if (screen.id === 'geniusMixes') drawMixes(pen, ipod, screen);
+  else if (screen.typing) {
+    drawList(rowsOf(ipod).slice(0, TYPING_ROWS), { selected: -1, top: 0 });
+    drawTyping(pen, screen);
+  } else if (screen.id === 'coverFlow') plain.drawFlow(pen, ipod, screen);
   else if (screen.card) plain.drawCard(pen, ipod, screen, VISIBLE_ROWS);
   else if (screen.id === 'clock') drawClock(ipod.now());
   else if (screen.id === 'calendar') drawCalendar(screen.day);
@@ -134,7 +139,9 @@ export function draw(ipod) {
       else if (row.open) shape([right - 9, y + 4, right + 1, y + 19], stroke(2.4, [[right - 5, y + 6.3], [right - 0.7, y + 10.6], [right - 5, y + 14.9]]), color);
       else if (value) text(value, right - extra, y + BASELINE, color);
       if (isSelected && Math.floor(ipod.flash * 8) % 2) return; // just added to the On-The-Go playlist
-      text(fit(row.label, right - MARGIN - (extra && extra + 8)), MARGIN, y + BASELINE, color);
+      const left = MARGIN + (row.sign ? 19 : 0);
+      if (row.sign) drawSign(pen, row.sign, MARGIN, y + 1, isSelected ? WHITE : GRAY);
+      text(fit(row.label, right - left - (extra && extra + 8)), left, y + BASELINE, color);
     });
     if (scrolls) drawScrollbar(top, VISIBLE_ROWS, rows.length, wide);
   }

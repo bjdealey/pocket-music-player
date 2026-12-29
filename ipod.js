@@ -1,10 +1,10 @@
-// Menu model for the first six generations of the iPod. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=82f6a56aaa';
-import { MODEL, NAME, SERIAL } from './brands.js?v=82f6a56aaa';
-import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=82f6a56aaa';
-import { hasCover } from './covers.js?v=82f6a56aaa';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=82f6a56aaa';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=82f6a56aaa';
+// Menu model for the first seven generations of the iPod. No drawing and no browser code here.
+import { createGame, movePaddle, serve, step } from './brick.js?v=146357921c';
+import { MODEL, NAME, SERIAL } from './brands.js?v=146357921c';
+import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_SEVENTH } from './generation.js?v=146357921c';
+import { hasCover } from './covers.js?v=146357921c';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=146357921c';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=146357921c';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -136,9 +136,18 @@ if (HAS_METAL_FRONT) {
   };
   for (const version of ['1.0.1', '1.1', '1.1.1', '1.1.2']) RELEASES[version] = RELEASES['1.0'];
 }
+// The last model's software. Holding Select brings up a menu, where the earlier ones add to the On-The-Go playlist at once.
+if (IS_SEVENTH) {
+  const { music, musicChoices, menuChoices } = RELEASES['1.0'];
+  const withMixes = (ids) => ids.toSpliced(ids.indexOf('coverFlow') + 1, 0, 'geniusMixes');
+  RELEASES['2.0.2'] = { ...RELEASES['1.0'], music: [...music, 'search'], musicChoices: [...musicChoices, 'search'], menuChoices: menuChoices.toSpliced(menuChoices.indexOf('videos'), 0, 'search'), hasGenius: true };
+  RELEASES['2.0.3'] = { ...RELEASES['2.0.2'] };
+  for (const menu of ['music', 'musicChoices', 'menuChoices']) RELEASES['2.0.3'][menu] = withMixes(RELEASES['2.0.2'][menu]);
+  for (const version of ['2.0.4', '2.0.5']) RELEASES[version] = RELEASES['2.0.3'];
+}
 
 // What each generation came with, and what it could be updated to.
-export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'] }[GENERATION];
+export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'] }[GENERATION];
 // What Settings, then Main Menu can put on the main menu, in this order. Settings always stays there.
 const MENU_CHOICES = ['music', 'playlists', 'browse', 'artists', 'albums', 'songs', 'genres', 'composers', 'extras', 'clock', 'contacts', 'calendar', 'notes', 'games', 'settings', 'shuffleSongs', 'light'];
 const menuChoices = (version) => RELEASES[version].menuChoices ?? MENU_CHOICES;
@@ -159,6 +168,11 @@ const LETTER_ROWS = 20; // how long a list must be to show letters, and for how 
 const LETTER_SECONDS = 0.7;
 const FLIP_SECONDS = 0.4; // an album turning round in Cover Flow; this and the gliding are estimated
 const GLIDE_RATE = 9;
+const GENIUS_SONGS = 25; // in a list that Genius makes, the usual number in iTunes
+const GENIUS_LEAST = 10; // other songs it needs; the real one wants them to be alike
+const MOST_MIXES = 12;
+export const SEARCH_KEYS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'];
+const MOST_TYPED = 20;
 
 // The disk spins up to fill the memory, then stops. Waits come from reviews of the launch model.
 const BUFFERED_SONGS = 7;
@@ -177,6 +191,12 @@ const link = (id) => ({ label: SCREENS[id].title, open: { id } });
 // Built once: with a full iPod these lists are too long to rebuild for every frame.
 const groups = (lists) => lists.map(([name, list]) => ({ label: name, open: { id: 'list', title: name, songs: list }, play: list }));
 const songRows = (list) => list.map((song) => ({ label: song.title, start: { list, song } }));
+// The largest genres. Songs from elsewhere may come without any; then each mix is four albums.
+function mixesOf(byAlbum) {
+  const genres = groupBy(albumOrder, 'genre').sort(([, a], [, b]) => b.length - a.length);
+  const byFour = Array.from({ length: Math.ceil(byAlbum.length / 4) }, (_, i) => [`Mix ${i + 1}`, byAlbum.slice(i * 4, i * 4 + 4).flatMap(([, list]) => list)]);
+  return (genres.length ? genres : byFour).slice(0, MOST_MIXES).map(([label, play]) => ({ label, play }));
+}
 const buildLists = () => {
   const byAlbum = groupBy(albumOrder, 'album');
   return {
@@ -184,6 +204,7 @@ const buildLists = () => {
     ...Object.fromEntries(['genre', 'composer'].map((field) => [`${field}s`, groups(groupBy(albumOrder, field))])),
     coverFlow: byAlbum.map(([name, list]) => ({ label: name, open: { id: 'list', title: 'Cover Flow', songs: list, card: name, turned: 0 }, play: list })),
     compilations: groups(byAlbum.filter(([, list]) => list.some(({ artist }) => artist !== list[0].artist))),
+    mixes: mixesOf(byAlbum),
     withCovers: byAlbum.map(([, [song]]) => song).filter(hasCover),
   };
 };
@@ -195,6 +216,21 @@ export function changeLibrary(ipod, library) {
   lists = buildLists();
   Object.assign(ipod, { queue: null, buffer: [], onTheGo: [], savedLists: [], stack: [entry({ id: 'main' })] });
 }
+
+// What Search finds, kept until something else is typed: a full iPod has too many songs to look through for every frame.
+const folded = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase();
+let found = {};
+function find(typed, saved) {
+  if (found.typed !== typed || found.lists !== lists || found.saved !== saved) {
+    const kinds = { artist: lists.artists, album: lists.albums, song: lists.songs, playlist: [...lists.playlists, ...savedRows(saved)] };
+    const rows = typed ? Object.entries(kinds).flatMap(([sign, all]) => all.filter(({ label }) => folded(label).includes(typed)).map((row) => ({ ...row, sign }))) : [];
+    found = { typed, lists, saved, rows };
+  }
+  return found.rows;
+}
+
+// Playlists made on the iPod. One made by Genius keeps the song it came from, so that it can be made anew.
+const savedRows = (saved) => saved.map(([name, list, seed]) => (seed ? { label: name, open: { id: 'genius', title: name, songs: list, seed, saved: true }, play: list } : groups([[name, list]])[0]));
 
 // One song of every album that has a cover, for the pictures beside the menus.
 export const songsWithCovers = () => lists.withCovers;
@@ -260,7 +296,7 @@ const SCREENS = {
       ...(ipod.queue ? [{ label: 'Now Playing', open: { id: 'nowPlaying' } }] : []),
     ],
   },
-  playlists: { title: 'Playlists', rows: ({ version, savedLists }) => (RELEASES[version].queuesSongs ? [...lists.playlists, ...groups(savedLists), link('onTheGo')] : lists.playlists) },
+  playlists: { title: 'Playlists', rows: ({ version, savedLists }) => (RELEASES[version].queuesSongs ? [...lists.playlists, ...savedRows(savedLists), link('onTheGo')] : lists.playlists) },
   onTheGo: { title: 'On-The-Go', rows: ({ version, onTheGo }) => [...songRows(onTheGo), ...(RELEASES[version].savesPlaylists ? [link('savePlaylist')] : []), { label: 'Clear Playlist', clear: true }] },
   savePlaylist: { title: 'Save Playlist', rows: () => [{ label: 'Cancel', back: true }, { label: 'Save Playlist', save: true }] },
   music: {
@@ -271,6 +307,20 @@ const SCREENS = {
   artists: { title: 'Artists', rows: () => lists.artists },
   albums: { title: 'Albums', rows: () => lists.albums },
   coverFlow: { title: 'Cover Flow', rows: () => lists.coverFlow },
+  geniusMixes: { title: 'Genius Mixes', rows: () => lists.mixes },
+  genius: { title: 'Genius', rows: (ipod, { songs: list, saved }) => [...(saved ? [] : [{ label: 'Save Playlist', keep: true }]), { label: 'Refresh', refresh: true }, ...songRows(list)] },
+  // Typing: the results so far, and no selected row. Then the results as a list, whose first row goes back to typing.
+  search: { title: 'Search', rows: ({ savedLists }, { typed, typing }) => [...(typing ? [] : [{ label: 'Search', type: true }]), ...find(typed ?? '', savedLists)] },
+  // What holding Select on a row or on Now Playing offers.
+  commands: {
+    title: 'Options',
+    rows: (ipod, { songs: list, song, isPlaying }) => [
+      ...(song && canGenius() ? [{ label: 'Start Genius', genius: song }] : []),
+      { label: `${ipod.stack.at(-2)?.id === 'onTheGo' ? 'Remove from' : 'Add to'} On-The-Go`, queue: list },
+      ...(isPlaying ? ['album', 'artist'].map((field) => ({ label: `Browse ${field === 'album' ? 'Album' : 'Artist'}`, open: { id: 'list', title: song[field], songs: like(ipod, song, field) } })) : []),
+      { label: 'Cancel' },
+    ],
+  },
   compilations: { title: 'Compilations', rows: () => lists.compilations },
   audiobooks: { title: 'Audiobooks', rows: () => [] },
   genres: { title: 'Genres', rows: () => lists.genres },
@@ -353,7 +403,7 @@ const ABOUT = (ipod) => [
   { label: NAME, centered: true },
   { label: 'Songs', value: String(songs.length) },
   ...(HAS_COLOR ? [{ label: 'Videos', value: '0' }, { label: 'Photos', value: '0' }] : []),
-  { label: 'Capacity', value: ['4.6 GB', '9.2 GB', '13.9 GB', '18.6 GB', '27.9 GB', '74.4 GB'][GENERATION - 1] },
+  { label: 'Capacity', value: ['4.6 GB', '9.2 GB', '13.9 GB', '18.6 GB', '27.9 GB', '74.4 GB', '148.8 GB'][GENERATION - 1] },
   { label: 'Available', value: available },
   { label: 'Version', value: ipod.version },
   { label: 'S/N', value: SERIAL },
@@ -394,6 +444,7 @@ function open(ipod, screen) {
   screen.songs?.load?.();
   if (screen.id === 'brick') current(ipod).game = createGame();
   if (screen.id === 'coverFlow') current(ipod).at = 0; // the album in the middle, which glides to the selected one
+  if (screen.id === 'search') Object.assign(current(ipod), { typed: '', typing: true, at: 0 }); // "at" is the letter it is on
   if (screen.id === 'calendar') showDay(current(ipod), ipod.now());
   if (screen.setting) select(current(ipod), valuesOf(ipod, screen.setting).indexOf(ipod.settings[screen.setting]));
   if (screen.option) select(current(ipod), Math.max(OPTIONS[screen.option].values.indexOf(OPTIONS[screen.option].now(ipod)), 0));
@@ -584,7 +635,10 @@ function tickHolds(ipod, seconds) {
     const secret = button === 'select' && current(ipod).id === 'about' && RELEASES[ipod.version].holdSelectOnAbout;
     if (button === 'select' && !secret && !songs) continue;
     hold.used = true;
-    if (songs) queueSongs(ipod, songs);
+    if (songs && RELEASES[ipod.version].hasGenius) {
+      const isPlaying = current(ipod).id === 'nowPlaying';
+      open(ipod, { id: 'commands', songs, song: isPlaying ? songs[0] : rowsOf(ipod)[current(ipod).selected].start?.song, isPlaying });
+    } else if (songs) queueSongs(ipod, songs);
     else if (secret) open(ipod, { id: secret });
     else if (button === 'play') powerOff(ipod);
     else if (RELEASES[ipod.version].menuHoldGoesHome) ipod.stack = [entry({ id: 'main' })];
@@ -602,8 +656,28 @@ function queueSongs(ipod, songs) {
 // The songs that holding Select on this row adds to the On-The-Go playlist.
 function queueable(ipod) {
   if (!RELEASES[ipod.version].queuesSongs) return null;
-  const row = rowsOf(ipod)[current(ipod).selected];
+  const screen = current(ipod);
+  if (RELEASES[ipod.version].hasGenius && screen.id === 'nowPlaying') return [nowPlaying(ipod)];
+  if (screen.typing || screen.id === 'geniusMixes') return null;
+  const row = rowsOf(ipod)[screen.selected];
   return row?.start ? [row.start.song] : row?.play ?? null;
+}
+
+// Songs of the same album or artist, from the whole iPod, or from the list that plays when the song is only there.
+const like = ({ queue }, song, field) => (albumOrder.includes(song) ? albumOrder : queue.list).filter((other) => other[field] === song[field]);
+
+const canGenius = () => songs.length > GENIUS_LEAST;
+// Our stand-in for Genius: the song, then others of its artist and genre first, and any others after them.
+function geniusSongs(ipod, song) {
+  const likeness = (other) => (other.artist === song.artist) + Boolean(song.genre && other.genre === song.genre);
+  const others = shuffled(ipod, songs.filter((other) => other !== song)).sort((a, b) => likeness(b) - likeness(a));
+  return [song, ...shuffled(ipod, others.slice(0, GENIUS_SONGS - 1))];
+}
+const openGenius = (ipod, seed) => open(ipod, { id: 'genius', seed, songs: geniusSongs(ipod, seed) });
+
+function startMix(ipod, { label, play }) {
+  start(ipod, shuffled(ipod, play));
+  ipod.queue.mix = label;
 }
 
 function seekDirection({ held, queue, booting }) {
@@ -617,7 +691,7 @@ function seekDirection({ held, queue, booting }) {
   return active('next') - active('previous');
 }
 
-const showTime = (queue) => Object.assign(queue, { scrubbing: false, art: false, rating: false, shuffling: false });
+const showTime = (queue) => Object.assign(queue, { scrubbing: false, genius: false, art: false, rating: false, shuffling: false });
 
 function skip(ipod, direction) {
   const { queue } = ipod;
@@ -660,6 +734,8 @@ export function press(ipod, button) {
   if (ipod.booting) return;
   const screen = current(ipod);
 
+  if (screen.typing) return type(ipod, screen, button);
+
   if (button === 'menu') {
     if (ipod.queue) showTime(ipod.queue);
     if (ipod.stack.length > 1) ipod.stack.pop();
@@ -668,11 +744,12 @@ export function press(ipod, button) {
 
   if (button === 'next' || button === 'previous') {
     const direction = button === 'next' ? 1 : -1;
-    if (screen.id === 'coverFlow') return turn(ipod, direction);
+    if (['coverFlow', 'geniusMixes'].includes(screen.id)) return turn(ipod, direction);
     return screen.day ? turnMonth(screen, direction) : skip(ipod, direction);
   }
 
   const row = rowsOf(ipod)[screen.selected];
+  if (screen.id === 'geniusMixes') return row && startMix(ipod, row);
   if (button === 'play') {
     if (row?.play) start(ipod, row.play);
     else if (ipod.queue) {
@@ -689,13 +766,28 @@ export function press(ipod, button) {
     const { queue } = ipod;
     if (RELEASES[ipod.version].ratesSongs) {
       // Each press shows the next of these, and one more brings back the time.
-      const steps = ['scrubbing', ...(RELEASES[ipod.version].showsArt && hasCover(nowPlaying(ipod)) ? ['art'] : []), 'rating', ...(RELEASES[ipod.version].choosesShuffle ? ['shuffling'] : [])];
+      const steps = RELEASES[ipod.version].hasGenius ? ['scrubbing', ...(canGenius() ? ['genius'] : []), 'shuffling', 'rating'] : ['scrubbing', ...(RELEASES[ipod.version].showsArt && hasCover(nowPlaying(ipod)) ? ['art'] : []), 'rating', ...(RELEASES[ipod.version].choosesShuffle ? ['shuffling'] : [])];
       const next = steps.findIndex((name) => queue[name]) + 1;
       steps.forEach((name, i) => { queue[name] = i === next; });
     }
     else queue[field] = !queue[field];
   } else if (screen.id === 'tune') {
     ipod.stack.pop();
+  } else if (screen.id === 'commands') {
+    ipod.stack.pop();
+    if (row.genius) openGenius(ipod, row.genius);
+    else if (row.queue) queueSongs(ipod, row.queue);
+    else if (row.open) open(ipod, row.open);
+  } else if (row?.keep) {
+    const { title, artist } = screen.seed;
+    Object.assign(screen, { title: `${title} - ${artist}`, saved: true });
+    ipod.savedLists = [...ipod.savedLists, [screen.title, screen.songs, screen.seed]];
+  } else if (row?.refresh) {
+    const made = geniusSongs(ipod, screen.seed);
+    ipod.savedLists = ipod.savedLists.map((list) => (list[1] === screen.songs ? list.with(1, made) : list));
+    screen.songs = made;
+  } else if (row?.type) {
+    screen.typing = true;
   } else if (row?.pick) {
     pick(ipod, screen.option, row.pick);
   } else if (row?.tune) {
@@ -716,7 +808,7 @@ export function press(ipod, button) {
     select(screen, 0);
   } else if (row?.save) {
     // Saving nothing would leave an empty playlist behind.
-    if (ipod.onTheGo.length) ipod.savedLists = [...ipod.savedLists, [`New Playlist ${ipod.savedLists.length + 1}`, ipod.onTheGo]];
+    if (ipod.onTheGo.length) ipod.savedLists = [...ipod.savedLists, [`New Playlist ${ipod.savedLists.filter(([, , seed]) => !seed).length + 1}`, ipod.onTheGo]];
     ipod.onTheGo = [];
     ipod.stack.pop();
     select(current(ipod), 0);
@@ -753,6 +845,17 @@ export function press(ipod, button) {
   }
 }
 
+// The buttons while Search takes letters: Next adds a space, Previous takes the last letter back, and Menu goes to the results.
+function type(ipod, screen, button) {
+  if (button === 'menu') {
+    if (!screen.typed) return ipod.stack.pop();
+    screen.typing = false;
+    return select(screen, Math.min(1, rowsOf(ipod).length - 1));
+  }
+  if (button === 'previous') screen.typed = screen.typed.slice(0, -1);
+  else if (button !== 'play' && screen.typed.length < MOST_TYPED) screen.typed += button === 'next' ? ' ' : SEARCH_KEYS[screen.at];
+}
+
 function pick(ipod, option, value) {
   ipod.stack.pop();
   if (option !== 'software') ipod.simulator.request = { [option]: value };
@@ -767,11 +870,16 @@ export function turn(ipod, steps) {
   if (screen.id === 'brick') return movePaddle(screen.game, steps);
   if (screen.id === 'nowPlaying') {
     const { queue } = ipod;
-    if (queue.rating || queue.shuffling) {
+    if (queue.rating || queue.shuffling || queue.genius) {
       ipod.carry += steps;
       const rows = Math.trunc(ipod.carry / tuning.countsPerRow);
       ipod.carry -= rows * tuning.countsPerRow;
       if (!rows) return;
+      if (queue.genius) {
+        if (rows < 0) return;
+        queue.genius = false;
+        return openGenius(ipod, nowPlaying(ipod));
+      }
       if (queue.shuffling) {
         const values = valuesOf(ipod, 'shuffle');
         ipod.settings.shuffle = values[clamp(values.indexOf(ipod.settings.shuffle) + rows, values.length - 1)];
@@ -796,6 +904,10 @@ export function turn(ipod, steps) {
   if (screen.day) {
     const { day } = screen;
     return showDay(screen, new Date(day.getFullYear(), day.getMonth(), day.getDate() + steps));
+  }
+  if (screen.typing) {
+    screen.at = clamp(screen.at + steps, SEARCH_KEYS.length - 1);
+    return;
   }
   if (isPlain(screen)) {
     screen.top = clamp(screen.top + steps, Math.max(rowsOf(ipod).length - (screen.id === 'contact' ? VISIBLE_LINES : VISIBLE_ROWS), 0));
@@ -833,7 +945,7 @@ export function rotate(ipod, counts, speed = 0) {
 function showLetter(ipod) {
   const row = rowsOf(ipod)[current(ipod).selected];
   const rows = rowsOf(ipod).length;
-  if (rows < LETTER_ROWS || !(row?.start || row?.play)) return;
+  if (current(ipod).typing || rows < LETTER_ROWS || !(row?.start || row?.play)) return;
   const [first] = sortKey(row.label);
   ipod.letter = { text: first === '~' ? '#' : first.toUpperCase(), seconds: LETTER_SECONDS };
 }

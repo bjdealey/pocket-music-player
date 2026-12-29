@@ -1,9 +1,9 @@
 // The openings of the models with a dock connector: on the top edge the remote's socket, which the last two lack, the headphone jack and the
 // Hold slot, each set straight into the steel, and on the bottom edge the dock connector with its cable. See section 1 of docs/ipod-3g-spec.md
 // and of the later ones.
-import { HAS_CLICK_WHEEL, HAS_COLOR } from './generation.js?v=82f6a56aaa';
-import { CORD, DARK, GOLD, JACK_X, KNOB, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, TOP, WHITE, distanceTo, shapeOf, slab, stand } from './ports.js?v=82f6a56aaa';
-import { cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=82f6a56aaa';
+import { HAS_CLICK_WHEEL, HAS_COLOR } from './generation.js?v=146357921c';
+import { CORD, DARK, GOLD, JACK_X, KNOB, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, TOP, WHITE, distanceTo, shapeOf, slab, stand } from './ports.js?v=146357921c';
+import { cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=146357921c';
 
 const GRAY = [0.6, 0.61, 0.635, 0];
 export const REMOTE = { middle: [-6.65, LINE], wide: 6.8, high: 3.5, rim: 0.75 };

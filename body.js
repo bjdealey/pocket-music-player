@@ -1,13 +1,13 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=82f6a56aaa';
-import { BODY, EYE, LCD, axes } from './view.js?v=82f6a56aaa';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=82f6a56aaa';
-import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=82f6a56aaa';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=82f6a56aaa';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=82f6a56aaa';
-import { DOCK, JACK, REMOTE } from './ports3.js?v=82f6a56aaa';
-import { paintRoom } from './room.js?v=82f6a56aaa';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=82f6a56aaa';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=146357921c';
+import { BODY, EYE, LCD, axes } from './view.js?v=146357921c';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=146357921c';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_SEVENTH } from './generation.js?v=146357921c';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=146357921c';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=146357921c';
+import { DOCK, JACK, REMOTE } from './ports3.js?v=146357921c';
+import { paintRoom } from './room.js?v=146357921c';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=146357921c';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
@@ -169,7 +169,7 @@ const ALUMINIUM = !HAS_METAL_FRONT ? '' : `
     float shown = 1. - smoothstep(.35, 1.1, max(fwidth(bead.x), fwidth(bead.y)));
     vec2 speck = vec2(grain(bead), grain(bead + 57.)) - .5;
     n = normalize(n + turn * vec3(speck, 0.) * .05 * shown);
-    color = vec3(.885, .893, .905) * (1. + .22 * shown * speck.x);
+    color = ${IS_SEVENTH ? 'vec3(.44, .434, .428)' : 'vec3(.885, .893, .905)'} * (1. + .22 * shown * speck.x);
     metal = 1.;
     rough = .82;
     blasted = true;`;
@@ -199,8 +199,8 @@ const PANEL = HAS_CLICK_WHEEL ? `${ALUMINIUM}
     } else if (beside < .2) open = mix(OUTER_GAP, 1., smoothstep(-.2, 0., own.z - ${float(LAYOUT.front)}));
     if (ownNormal.y < -.9) color *= (1. - .4 * printShadow()) * besidePlugs(own.xz);`;
 const WHEEL = HAS_CLICK_WHEEL ? `  } else if (kind == 5) {
-    // Flat plastic with a dull surface: gray with white print, or on the sixth white with gray print.
-    color = mix(${HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : HAS_COLOR ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)'}, ${HAS_METAL_FRONT ? 'vec3(.50, .525, .55)' : 'vec3(.95)'}, ${inked('ring', 'own.xy')});
+    // Flat plastic with a dull surface: gray with white print, on the sixth white with gray print, or on the seventh black with white print.
+    color = mix(${IS_SEVENTH ? 'vec3(.06, .06, .062)' : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : HAS_COLOR ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)'}, ${HAS_METAL_FRONT && !IS_SEVENTH ? 'vec3(.50, .525, .55)' : 'vec3(.95)'}, ${inked('ring', 'own.xy')});
     rough = .55;
 ${HAS_METAL_FRONT ? `  } else if (kind == 4) {${ALUMINIUM}
 ` : ''}` : HAS_DOCK ? '' : `  } else if (kind == 4) {
@@ -496,7 +496,7 @@ void main() {
     return;
   }
   // Light enters the gap around the ring through the clear front, so it is gray where the others are nearly black.
-  if (kind == 6) { gl_FragColor = vec4(vec3(length(fromWheel) > 25. ? OUTER_GAP : ${HAS_CLICK_WHEEL ? '.42' : '.13'}), 1.); return; }
+  if (kind == 6) { gl_FragColor = vec4(vec3(length(fromWheel) > 25. ? OUTER_GAP : ${IS_SEVENTH ? '.03' : HAS_CLICK_WHEEL ? '.42' : '.13'}), 1.); return; }
 
   vec3 color = vec3(.955, .957, .955);
   float metal = 0., rough = .05, open = 1., glow = 0.;

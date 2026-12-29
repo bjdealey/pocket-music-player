@@ -1,9 +1,9 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=82f6a56aaa';
-import { plugParts, portParts } from './ports.js?v=82f6a56aaa';
-import { dockCable, dockPorts } from './ports3.js?v=82f6a56aaa';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=82f6a56aaa';
-import { BODY } from './view.js?v=82f6a56aaa';
+import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=146357921c';
+import { plugParts, portParts } from './ports.js?v=146357921c';
+import { dockCable, dockPorts } from './ports3.js?v=146357921c';
+import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=146357921c';
+import { BODY } from './view.js?v=146357921c';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
@@ -42,7 +42,7 @@ export const LAYOUT = HAS_METAL_FRONT ? {
 };
 // Heights of the wheel and buttons, from the body's middle. Estimates. The shader in body.js works out shadows from the same numbers.
 // The third generation has none of these: its front is one piece, and the shader draws the shallow hollows in it. On the fourth
-// to sixth, the wheel and Select are flat.
+// to seventh, the wheel and Select are flat.
 export const HEIGHTS = {
   ring: { edge: 9.3, bulge: 1.25 },
   dish: { from: LAYOUT.wheel.select + 0.16, to: LAYOUT.wheel.inner - 0.28, low: 8.9 }, // rises 1 mm on the way out
@@ -103,7 +103,7 @@ function clickWheel(front) {
   };
 }
 
-// The models with a dock connector: a white front on a steel back. It is rounded all the way to its edges, or on the fifth and sixth flat.
+// The models with a dock connector: a white front on a steel back. It is rounded all the way to its edges, or on the later ones flat.
 function dockParts() {
   const { window: glass, front, screenZ } = LAYOUT;
   const [seam, lip, bend] = [HAS_METAL_FRONT ? 3.15 : HAS_COLOR ? 3.05 : HAS_CLICK_WHEEL ? 2.55 : 2.95, front - 0.18, HAS_METAL_FRONT ? 2.2 : HAS_CLICK_WHEEL ? 3 : 3.95];

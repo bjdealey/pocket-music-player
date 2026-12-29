@@ -1,9 +1,9 @@
 // The smooth lettering of the color screens. The fifth generation's is drawn from scratch after the lettering in Apple's guide: a
 // humanist sans serif with thick uprights, thinner crossbars and ends cut square. The sixth's is in grotesque.js. Places are in pixels
 // at size 18, from the left end of the baseline, with y going down.
-import { distance } from './clock.js?v=82f6a56aaa';
-import { plain } from './font.js?v=82f6a56aaa';
-import { grotesque } from './grotesque.js?v=82f6a56aaa';
+import { distance } from './clock.js?v=146357921c';
+import { plain } from './font.js?v=146357921c';
+import { grotesque } from './grotesque.js?v=146357921c';
 
 const DRAWN_AT = 18;
 export const BOLD = 2.45; // how wide an upright is
