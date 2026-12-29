@@ -1,10 +1,10 @@
 // Everything printed or etched on the body, drawn from photos of real units. One picture holds all of it; only its
 // opacity is used. Places are in millimetres from the body's center. See section 1 of docs/ipod-1g-spec.md.
-import { etching, fireWireSymbol } from './brands.js?v=a37ae22280';
-import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=a37ae22280';
-import { LAYOUT } from './model.js?v=a37ae22280';
-import { ASIDE, LINE, RIDGE } from './ports.js?v=a37ae22280';
-import { BOLD, eachPixel, measure } from './smooth.js?v=a37ae22280';
+import { etching, fireWireSymbol } from './brands.js?v=63505fb653';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_PHOTO } from './generation.js?v=63505fb653';
+import { LAYOUT } from './model.js?v=63505fb653';
+import { ASIDE, LINE, RIDGE } from './ports.js?v=63505fb653';
+import { BOLD, eachPixel, measure } from './smooth.js?v=63505fb653';
 
 export const MARKS_SIZE = [4096, 2048];
 export const MARKS_SCALE = 32; // pixels per millimetre
@@ -15,7 +15,7 @@ export const AREAS = {
   ...(HAS_DOCK && !HAS_CLICK_WHEEL ? {} : { ring: { low: [-26, wheelY - 26], high: [26, wheelY + 26], corner: [1216, 0] } }),
   ...(HAS_DOCK ? {
     ...(HAS_CLICK_WHEEL ? {} : { buttons: { low: [-26, -8], high: [26, 4], corner: [1216, 0] } }),
-    top: { low: [-19, -4], high: [22, HAS_COLOR ? 2.5 : 1.5], corner: [1216, 1728] },
+    top: { low: [-19, IS_PHOTO ? LINE - 2.5 : -4], high: [22, IS_PHOTO ? LINE + 3 : IS_FLAT ? 2.5 : 1.5], corner: [1216, 1728] },
   } : {
     top: { low: [-19, 4.5], high: [22, 8.5], corner: [1216, 1728] },
   }),
@@ -69,11 +69,11 @@ export function paintMarks() {
       c.setTransform(1, 0, 0, 1, Math.round(e - measure('MENU', style) / 2), Math.round(f + 0.95 * MARKS_SCALE));
       eachPixel('MENU', style, (x, y, part) => { c.globalAlpha = part; c.fillRect(x, y, 1, 1); });
     };
-    const menu = () => (HAS_COLOR ? smoothMenu() : HAS_CLICK_WHEEL
+    const menu = () => (IS_FLAT ? smoothMenu() : HAS_CLICK_WHEEL
       ? line('M-3.63 .7V-.7L-2.85 .3L-2.07-.7V.7 M-.27-.7H-1.13V.7H-.27 M-1.13-.03H-.36 M.57 .7V-.7L1.73 .7V-.7 M2.62-.7V.17A.5 .53 0 0 0 3.62 .17V-.7', 0.34)
       : line('M-2.86 .65V-.65L-2.18 .3L-1.5-.65V.65 M-.02-.57H-.78V.57H-.02 M-.78-.02H-.12 M.72 .65V-.57L1.6 .57V-.65 M2.12-.65V.17A.4 .4 0 0 0 2.94 .17V-.65', 0.26));
     if (HAS_CLICK_WHEEL) area(AREAS.ring, () => {
-      const [far, aside] = HAS_METAL_FRONT ? [16.05, 15.15] : HAS_COLOR ? [15.6, 15.5] : [18.35, 17.65];
+      const [far, aside] = HAS_METAL_FRONT ? [16.05, 15.15] : IS_FLAT ? [15.6, 15.5] : [18.35, 17.65];
       at(0, wheelY - far, menu);
       at(0.04, wheelY + far, () => symbol(play), 1.2);
       at(aside, wheelY, () => symbol(skip), 1.2);
@@ -88,7 +88,7 @@ export function paintMarks() {
     });
     // Etched into the steel beside the openings.
     area(AREAS.top, () => {
-      const [phones, word] = HAS_METAL_FRONT ? [18.2, -7.2] : HAS_COLOR ? [17.63, -6.9] : [-12.57, 8];
+      const [phones, word] = HAS_METAL_FRONT ? [18.2, -7.2] : IS_FLAT ? [17.63, -6.9] : [-12.57, 8];
       at(phones, LINE, () => headphones(0));
       at(word, LINE, () => { c.translate(-15.1, -6.435); hold(); }, 1.04);
     });

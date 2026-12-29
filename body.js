@@ -1,20 +1,20 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=a37ae22280';
-import { BODY, EYE, LCD, axes } from './view.js?v=a37ae22280';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=a37ae22280';
-import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_BLACK, IS_RED, IS_SEVENTH } from './generation.js?v=a37ae22280';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=a37ae22280';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=a37ae22280';
-import { DOCK, JACK, REMOTE } from './ports3.js?v=a37ae22280';
-import { paintRoom } from './room.js?v=a37ae22280';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=a37ae22280';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=63505fb653';
+import { BODY, EYE, LCD, axes } from './view.js?v=63505fb653';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=63505fb653';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_RED, IS_SEVENTH } from './generation.js?v=63505fb653';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=63505fb653';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=63505fb653';
+import { DOCK, JACK, REMOTE } from './ports3.js?v=63505fb653';
+import { paintRoom } from './room.js?v=63505fb653';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=63505fb653';
 
 // What each color is made of, measured in photos: the front with Select, the wheel, its print and the dark around it.
 const FACE = !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.885, .893, .905)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.44, .434, .428)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.03, .03, .033)';
-const WHEEL_FACE = IS_RED ? 'vec3(.80, .115, .13)' : IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.06, .06, .062)' : 'vec3(.17, .17, .175)') : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : HAS_COLOR ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)';
+const WHEEL_FACE = IS_RED ? 'vec3(.80, .115, .13)' : IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.06, .06, .062)' : 'vec3(.17, .17, .175)') : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : IS_FLAT ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)';
 const WHEEL_PRINT = HAS_METAL_FRONT && !IS_BLACK ? 'vec3(.50, .525, .55)' : 'vec3(.95)';
 const GAP_SHADE = IS_BLACK ? '.03' : HAS_CLICK_WHEEL ? '.42' : '.13';
-const BACK = IS_RED && HAS_COLOR ? 'vec3(.17, .17, .18)' : 'vec3(.80, .80, .795)'; // the fifth's Black/Red has a black back too
+const BACK = IS_RED && IS_FLAT ? 'vec3(.17, .17, .18)' : 'vec3(.80, .80, .795)'; // the fifth's Black/Red has a black back too
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
 const LEAN_MM = 0.15; // how much lower Select goes on the side under the finger
@@ -67,7 +67,7 @@ const boxed = ({ middle: [x, y], wide, high, corner = high / 2 }) => [x - wide /
 const TOP_EDGE = HAS_DOCK ? `
 const float TOP_STEEL = .68;
 float besideCable(vec2 p) { return 1.; } // the cable is at the other end
-float fromPorts(vec2 p) { return min(${HAS_COLOR ? '' : `min(${within(boxed(REMOTE), 'p')}, `}length(p - ${pair([JACK_X, LINE])}) - ${float(JACK.radius)}${HAS_COLOR ? '' : ')'}, ${within(SLOT, 'p')}); }
+float fromPorts(vec2 p) { return min(${IS_FLAT ? '' : `min(${within(boxed(REMOTE), 'p')}, `}length(p - ${pair([JACK_X, LINE])}) - ${float(JACK.radius)}${IS_FLAT ? '' : ')'}, ${within(SLOT, 'p')}); }
 float rimHeight(float away) { return 0.; }
 bool isRim(float away) { return away > 0.; }
 float besideJack(vec2 p) { return fromPorts(p) > ${float(-REMOTE.rim)} ? .05 : -3.; }

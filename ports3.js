@@ -1,15 +1,15 @@
 // The openings of the models with a dock connector: on the top edge the remote's socket, which the last two lack, the headphone jack and the
 // Hold slot, each set straight into the steel, and on the bottom edge the dock connector with its cable. See section 1 of docs/ipod-3g-spec.md
 // and of the later ones.
-import { HAS_CLICK_WHEEL, HAS_COLOR, IS_BLACK } from './generation.js?v=a37ae22280';
-import { CORD, DARK, GOLD, JACK_X, KNOB, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, TOP, WHITE, distanceTo, shapeOf, slab, stand } from './ports.js?v=a37ae22280';
-import { cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=a37ae22280';
+import { HAS_CLICK_WHEEL, IS_BLACK, IS_FLAT } from './generation.js?v=63505fb653';
+import { CORD, DARK, GOLD, JACK_X, KNOB, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, TOP, WHITE, distanceTo, shapeOf, slab, stand } from './ports.js?v=63505fb653';
+import { cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=63505fb653';
 
 // From the fifth on, black ones have black frames and a black Hold switch. The fourth's stay white.
-const [FRAME, SWITCH] = HAS_COLOR && IS_BLACK ? [[0.07, 0.07, 0.072, 0], [0.09, 0.09, 0.092, 0]] : [WHITE, [0.6, 0.61, 0.635, 0]];
+const [FRAME, SWITCH] = IS_FLAT && IS_BLACK ? [[0.07, 0.07, 0.072, 0], [0.09, 0.09, 0.092, 0]] : [WHITE, [0.6, 0.61, 0.635, 0]];
 export const REMOTE = { middle: [-6.65, LINE], wide: 6.8, high: 3.5, rim: 0.75 };
-export const JACK = HAS_COLOR ? { radius: 2.4, bore: 1.85 } : { radius: 2.6, bore: 1.8 };
-export const DOCK = HAS_COLOR ? { middle: [0, LINE], wide: 23, high: 4, corner: 1.2, rim: 0.7 } : { middle: [0, HAS_CLICK_WHEEL ? -1.35 : -0.9], wide: 24.2, high: 4.4, corner: 1.5, rim: 0.95 };
+export const JACK = IS_FLAT ? { radius: 2.4, bore: 1.85 } : { radius: 2.6, bore: 1.8 };
+export const DOCK = IS_FLAT ? { middle: [0, LINE], wide: 23, high: 4, corner: 1.2, rim: 0.7 } : { middle: [0, HAS_CLICK_WHEEL ? LINE + 0.15 : -0.9], wide: 24.2, high: 4.4, corner: 1.5, rim: 0.95 };
 // The plug of Apple's dock connector to FireWire cable, as CABLE in ports.js: how far each part reaches, and half its width.
 export const DOCK_CABLE = { shell: 5.5, wide: 13, high: 3.1, corner: 1.4, body: 17.5, sleeve: 27, sleeveWidth: 2.5, cord: 1.6 };
 const DEEP = 6.5; // estimated
@@ -35,9 +35,9 @@ export function dockPorts() {
     ...dye(face(REMOTE.middle, null, (x, y) => remote(x, y) + REMOTE.rim, -3), SHADE),
     ...[-1.1, 1.1].flatMap((x) => [-0.55, 0.55].flatMap((y) => slab([remoteX + x - 0.55, remoteX + x + 0.55], [LINE + y - 0.22, LINE + y + 0.22], [-3, -1.6], GOLD, 0.05))),
   ];
-  const end = HAS_COLOR ? [SLOT[0] + 1.2, (x) => x - SLOT[0] - 2.6] : [SLOT[1] - 1.2, (x) => SLOT[1] - 2.6 - x];
+  const end = IS_FLAT ? [SLOT[0] + 1.2, (x) => x - SLOT[0] - 2.6] : [SLOT[1] - 1.2, (x) => SLOT[1] - 2.6 - x];
   const top = [
-    ...(HAS_COLOR ? [] : remoteParts()),
+    ...(IS_FLAT ? [] : remoteParts()),
     // The Hold slot: steel sides, and an orange end that shows when the switch is on.
     ...dye(collar(slotShape.middle, slot, [[0, -1.2], [0, -0.1], [0.1, 0]]), STEEL),
     ...dye(face(slotShape.middle, null, slot, -1.2), SHADE),

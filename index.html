@@ -6,12 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=a37ae22280">
-<link rel="apple-touch-icon" href="icon.png?v=a37ae22280">
+<link rel="icon" href="icon.png?v=63505fb653">
+<link rel="apple-touch-icon" href="icon.png?v=63505fb653">
 <title>Music player</title>
 <script>try {
   const saved = JSON.parse(localStorage.getItem('ipod-1g')), root = document.documentElement;
-  root.className = { 3: 'dock third', 4: 'dock fourth', 5: 'dock fifth', 6: 'dock fifth sixth', 7: 'dock fifth sixth seventh' }[saved.model] ?? '';
+  root.className = { 3: 'dock third', 4: 'dock fourth', photo: 'dock fourth photo', 5: 'dock fifth', 6: 'dock fifth sixth', 7: 'dock fifth sixth seventh' }[saved.model] ?? '';
   root.dataset.color = saved[`color${saved.model}`] ?? '';
 } catch { /* the first */ }</script>
 <style>
@@ -20,6 +20,8 @@
     --wide: 61.8; --high: 102; --half: 9.95; } /* the body's size, as in view.js */
   .dock { --wide: 61; --high: 104.1; --half: 7.85; }
   .fourth { --half: 7.25; }
+  .photo { --half: 9.525; }
+  .photo[data-color="Black/Red"] { --half: 8; }
   .fifth { --high: 103.5; --half: 5.45; }
   .sixth { --wide: 61.8; --half: 5.25; } /* the sixth is a fifth in all but this, its front and the places below */
   body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } /* holding a button must not select text or bring up a magnifier */
@@ -42,18 +44,20 @@
   .front { transform: translateZ(calc(var(--half) * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=a37ae22280) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
-  .third .front { background-image: url(front3.webp?v=a37ae22280); }
-  .fourth .front { background-image: url(front4.webp?v=a37ae22280); }
-  .fifth .front { background-image: url(front5.webp?v=a37ae22280); }
-  .sixth .front { background-image: url(front6.webp?v=a37ae22280); }
-  .seventh .front { background-image: url(front7.webp?v=a37ae22280); }
+  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=63505fb653) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .third .front { background-image: url(front3.webp?v=63505fb653); }
+  .fourth .front { background-image: url(front4.webp?v=63505fb653); }
+  .photo .front { background-image: url(front-photo.webp?v=63505fb653); }
+  .fifth .front { background-image: url(front5.webp?v=63505fb653); }
+  .sixth .front { background-image: url(front6.webp?v=63505fb653); }
+  .seventh .front { background-image: url(front7.webp?v=63505fb653); }
   /* :where keeps these no stronger than the rule below that takes the picture away. */
-  .fourth:where([data-color="Black/Red"]) .front { background-image: url(front4-red.webp?v=a37ae22280); }
-  .fifth:where([data-color="Black"]) .front { background-image: url(front5-black.webp?v=a37ae22280); }
-  .fifth:where([data-color="Black/Red"]) .front { background-image: url(front5-red.webp?v=a37ae22280); }
-  .sixth:where([data-color="Black"]:not(.seventh)) .front { background-image: url(front6-black.webp?v=a37ae22280); }
-  .seventh:where([data-color="Silver"]) .front { background-image: url(front6.webp?v=a37ae22280); } /* they look the same */
+  .fourth:where([data-color="Black/Red"]) .front { background-image: url(front4-red.webp?v=63505fb653); }
+  .photo:where([data-color="Black/Red"]) .front { background-image: url(front-photo-red.webp?v=63505fb653); }
+  .fifth:where([data-color="Black"]) .front { background-image: url(front5-black.webp?v=63505fb653); }
+  .fifth:where([data-color="Black/Red"]) .front { background-image: url(front5-red.webp?v=63505fb653); }
+  .sixth:where([data-color="Black"]:not(.seventh)) .front { background-image: url(front6-black.webp?v=63505fb653); }
+  .seventh:where([data-color="Silver"]) .front { background-image: url(front6.webp?v=63505fb653); } /* they look the same */
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -87,7 +91,9 @@
   .third .ring [data-button=select] { inset: calc(12.65 * var(--mm)); width: auto; height: auto; }
   /* The fourth and fifth have them under the one wheel. A finger that stays presses, one that moves scrolls. */
   .fourth #lcd { top: calc(8.09 * var(--mm)); left: calc(11.3 * var(--mm)); }
+  .photo #lcd { top: calc(7.58 * var(--mm)); left: calc(10.67 * var(--mm)); width: calc(39.67 * var(--mm)); }
   .fourth #song { top: calc(17 * var(--mm)); left: calc(12.5 * var(--mm)); }
+  .photo #song { top: calc(18.9 * var(--mm)); left: calc(23.8 * var(--mm)); width: calc(25 * var(--mm)); height: calc(11 * var(--mm)); }
   .fourth .ring { top: calc(50.7 * var(--mm)); left: calc(8.85 * var(--mm)); width: calc(43.3 * var(--mm)); height: calc(43.3 * var(--mm)); }
   .fourth .ring [data-button=select] { inset: calc(14.7 * var(--mm)); }
   .fifth #lcd { top: calc(5.83 * var(--mm)); left: calc(5.54 * var(--mm)); width: calc(49.92 * var(--mm)); }
@@ -178,22 +184,22 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=a37ae22280';
-  import * as grayScreen from './screen.js?v=a37ae22280';
-  import * as colorScreen from './screen5.js?v=a37ae22280';
-  import { createBody, outOf, pluggedAt } from './body.js?v=a37ae22280';
-  import { createPress } from './press.js?v=a37ae22280';
-  import { createSound } from './sound.js?v=a37ae22280';
-  import { applyTuning, tuning } from './tuning.js?v=a37ae22280';
-  import { createTilt } from './tilt.js?v=a37ae22280';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=a37ae22280';
-  import { LAYOUT } from './model.js?v=a37ae22280';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=a37ae22280';
-  import { NAME } from './brands.js?v=a37ae22280';
-  import { COLOR, COLOR_KEY, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=a37ae22280';
-  import { ASIDE, JACK_X } from './ports.js?v=a37ae22280';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=a37ae22280';
-  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=a37ae22280';
+  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=63505fb653';
+  import * as grayScreen from './screen.js?v=63505fb653';
+  import * as colorScreen from './screen5.js?v=63505fb653';
+  import { createBody, outOf, pluggedAt } from './body.js?v=63505fb653';
+  import { createPress } from './press.js?v=63505fb653';
+  import { createSound } from './sound.js?v=63505fb653';
+  import { applyTuning, tuning } from './tuning.js?v=63505fb653';
+  import { createTilt } from './tilt.js?v=63505fb653';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=63505fb653';
+  import { LAYOUT } from './model.js?v=63505fb653';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=63505fb653';
+  import { NAME } from './brands.js?v=63505fb653';
+  import { COLOR, COLOR_KEY, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, IS_PHOTO, MODELS, SHOWN } from './generation.js?v=63505fb653';
+  import { ASIDE, JACK_X } from './ports.js?v=63505fb653';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=63505fb653';
+  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=63505fb653';
 
   const { WIDTH, HEIGHT, draw } = HAS_COLOR ? colorScreen : grayScreen;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -208,8 +214,8 @@
     try { localStorage.setItem('ipod-1g', JSON.stringify(saved)); } catch { /* not saved */ }
   };
   applyTuning(saved.tuning);
-  const VERSION_KEY = ['version', 'version2', 'version3', 'version4', 'version5', 'version6', 'version7'][GENERATION - 1]; // each model keeps its own
-  document.title = document.title.replace('first', ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'][GENERATION - 1]);
+  const VERSION_KEY = SHOWN === 1 ? 'version' : `version${SHOWN}`; // each model keeps its own
+  document.title = IS_PHOTO ? document.title.replace('first generation', 'photo') : document.title.replace('first', ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'][GENERATION - 1]);
   if (HAS_DOCK) { // its cable goes in at the bottom
     const port = document.querySelector('.port[data-plug=cable]');
     port.title = 'Dock connector';
@@ -591,8 +597,8 @@
     const { request } = simulator;
     simulator.request = null;
     if (request?.view) show(request.view);
-    if (request?.model && request.model !== GENERATIONS[GENERATION - 1]) {
-      save({ model: GENERATIONS.indexOf(request.model) + 1 });
+    if (request?.model && request.model !== GENERATIONS[MODELS.indexOf(SHOWN)]) {
+      save({ model: MODELS[GENERATIONS.indexOf(request.model)] });
       location.reload();
     }
     if (request?.color && request.color !== COLOR) {

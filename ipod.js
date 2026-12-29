@@ -1,10 +1,11 @@
-// Menu model for the first seven generations of the iPod. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=a37ae22280';
-import { MODEL, NAME, SERIAL } from './brands.js?v=a37ae22280';
-import { COLOR, COLORS, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_SEVENTH } from './generation.js?v=a37ae22280';
-import { hasCover } from './covers.js?v=a37ae22280';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=a37ae22280';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=a37ae22280';
+// Menu model for the first seven generations of the iPod and the iPod photo. No drawing and no browser code here.
+import { createGame, movePaddle, serve, step } from './brick.js?v=63505fb653';
+import { MODEL, NAME, SERIAL } from './brands.js?v=63505fb653';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=63505fb653';
+import { hasCover } from './covers.js?v=63505fb653';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=63505fb653';
+import { ALBUMS, PHOTOS } from './photos.js?v=63505fb653';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=63505fb653';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -27,14 +28,18 @@ const SETTINGS = {
   time: { label: 'Time', inline: true, values: ['12-hour', '24-hour'] },
   timeInTitle: { label: 'Time in Title', inline: true, values: ['Off', 'On'] },
   slideTime: { label: 'Time Per Slide', values: ['3 Seconds', '5 Seconds', '10 Seconds', '20 Seconds', 'Manual'] },
+  slideMusic: { label: 'Music', get values() { return ['Now Playing', ...playlists.map(([name]) => name)]; } },
   slideRepeat: { label: 'Repeat', inline: true, values: ['Off', 'On'] },
   slideShuffle: { label: 'Shuffle Photos', inline: true, values: ['Off', 'On'] },
-  transitions: { label: 'Transitions', inline: true, values: ['On', 'Off'] },
+  transitions: { label: 'Transitions', inline: !IS_PHOTO, values: ['On', 'Off'] },
   tvOut: { label: 'TV Out', inline: true, values: ['Off', 'Ask', 'On'] },
   tvSignal: { label: 'TV Signal', inline: true, values: ['NTSC', 'PAL'] },
   widescreen: { label: 'Widescreen', inline: true, values: ['Off', 'On'] },
   sortBy: { label: 'Sort By', inline: true, values: ['Last', 'First'] },
 };
+// Between two slides. The photo's first software only turned them on or off.
+const TRANSITIONS = ['Dissolve', 'Push Across', 'Push Down', 'Wipe Across', 'Wipe Down', 'Wipe From Center'];
+export const TRANSITION_SECONDS = 0.6; // estimated
 const MORE_LANGUAGES = [...SETTINGS.language.values, 'Korean', 'Simplified Chinese', 'Traditional Chinese'];
 
 // Everything that differs between software versions. Sources and gaps: docs/ipod-1g-spec.md, section 10, and in the same section of the later specs.
@@ -103,8 +108,21 @@ RELEASES['3.0'] = {
 };
 RELEASES['3.1.1'] = { ...RELEASES['3.0'], hasPodcasts: true };
 
-// The color screen's own software. Its version numbers start again from 1.0, so on that model these take the place of the first ones.
-if (HAS_COLOR) {
+// The photo's own software: the click wheel's, in color, with photos. Its version numbers start again from 1.0, so on that model these
+// take the place of the first ones. The later color models do the same below.
+if (IS_PHOTO) {
+  RELEASES['1.0'] = {
+    ...RELEASES['3.0'],
+    main: ['music', 'photos', 'extras', 'settings', 'shuffleSongs', 'light'],
+    menuChoices: ['music', 'playlists', 'artists', 'albums', 'songs', 'genres', 'composers', 'photos', 'extras', 'clock', 'contacts', 'calendar', 'notes', 'games', 'settings', 'shuffleSongs', 'light'],
+    settings: ['about', 'mainMenu', 'shuffle', 'repeat', 'backlight', 'readingSpeed', 'equalizer', 'soundCheck', 'clicker', 'dateTime', 'language'],
+    subSettings: ['time', 'timeInTitle', 'slideTime', 'slideMusic', 'slideRepeat', 'slideShuffle', 'transitions', 'tvOut', 'tvSignal'],
+    showsArt: true,
+    artFirst: true,
+  };
+  RELEASES['1.1'] = { ...RELEASES['1.0'], transitions: ['Off', 'Random', ...TRANSITIONS], chosen: { transitions: 'Random' } };
+  RELEASES['1.2.1'] = { ...RELEASES['1.1'], hasPodcasts: true };
+} else if (HAS_COLOR) {
   RELEASES['1.0'] = {
     ...RELEASES['3.1.1'],
     main: ['music', 'photos', 'videos', 'extras', 'settings', 'shuffleSongs'],
@@ -147,14 +165,15 @@ if (IS_SEVENTH) {
 }
 
 // What each generation came with, and what it could be updated to.
-export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'] }[GENERATION];
+export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'] }[SHOWN];
 // What Settings, then Main Menu can put on the main menu, in this order. Settings always stays there.
 const MENU_CHOICES = ['music', 'playlists', 'browse', 'artists', 'albums', 'songs', 'genres', 'composers', 'extras', 'clock', 'contacts', 'calendar', 'notes', 'games', 'settings', 'shuffleSongs', 'light'];
 const menuChoices = (version) => RELEASES[version].menuChoices ?? MENU_CHOICES;
 
+export const PHOTOS_ACROSS = 5; // small ones in a row
 const BOOT_SECONDS = 2;
 const UPDATE_SECONDS = 4;
-export const VISIBLE_ROWS = HAS_METAL_FRONT ? 8 : HAS_COLOR ? 9 : 6;
+export const VISIBLE_ROWS = IS_PHOTO ? 7 : HAS_METAL_FRONT ? 8 : HAS_COLOR ? 9 : 6;
 
 // From Rockbox. The rest of the wheel's feel is in tuning.js.
 export const COUNTS_PER_TURN = 96;
@@ -243,7 +262,7 @@ const ACTIONS = { light: { label: 'Backlight', light: true }, shuffleSongs: { la
 export const SIZES = ['Fit Window', 'Large', 'Actual Size', 'Fill Screen'];
 export const VIEWS = ['Front', 'Angle', 'Side', 'Top', 'Back', ...(HAS_DOCK ? ['Bottom'] : [])];
 const OPTIONS = {
-  model: { title: 'Model', values: GENERATIONS, now: () => GENERATIONS[GENERATION - 1] },
+  model: { title: 'Model', values: GENERATIONS, now: () => GENERATIONS[MODELS.indexOf(SHOWN)] },
   color: { title: 'Color', values: COLORS, now: () => COLOR },
   software: { title: 'Software', values: VERSIONS, now: (ipod) => ipod.version },
   size: { title: 'Size', values: SIZES, now: ({ simulator }) => simulator.size },
@@ -276,7 +295,7 @@ const NOTES = {
   Instructions: ['Your player can show', 'plain text files.', 'Turn on disk use, then', 'drag the files into its', 'Notes folder.', 'Eject it, and read them', 'on this screen.'].map((label) => ({ label })),
 };
 const textRows = (title, texts) => Object.keys(texts).map((label) => ({ label, open: { id: 'contact', title, lines: texts[label] } }));
-export const VISIBLE_LINES = HAS_COLOR ? 10 : 8;
+export const VISIBLE_LINES = HAS_COLOR && !IS_PHOTO ? 10 : 8;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const dateText = (date) => `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 
@@ -288,6 +307,7 @@ const settingRows = (ipod, keys) => keys.map((key) => {
   if (inline) return { label, value, cycle: key };
   return { label: valueInLabel ? `${label} - ${value}` : label, open: { id: 'choice', title: label, setting: key } };
 });
+const photoRows = (ipod, { photos }) => photos.map((photo) => ({ label: photo.name }));
 const emptyList = (label) => ({ label, open: { id: 'list', title: label, songs: [] } });
 const SCREENS = {
   main: {
@@ -349,8 +369,11 @@ const SCREENS = {
       link('simulator'),
     ],
   },
-  photos: { title: 'Photos', rows: () => [link('slideshow'), emptyList('Photo Library')] },
-  slideshow: { title: 'Slideshow Settings', rows: (ipod) => settingRows(ipod, ['slideTime', 'slideRepeat', 'slideShuffle', 'transitions', 'tvOut', 'tvSignal']) },
+  photos: { title: 'Photos', rows: () => [link('slideshow'), ...(IS_PHOTO ? [['Photo Library', PHOTOS], ...ALBUMS].map(([label, photos]) => ({ label, photos, open: { id: 'thumbs', title: label, photos } })) : [emptyList('Photo Library')])] },
+  thumbs: { rows: photoRows }, // small, in rows of five
+  photo: { rows: photoRows }, // one alone
+  slides: { rows: photoRows },
+  slideshow: { title: 'Slideshow Settings', rows: (ipod) => settingRows(ipod, ['slideTime', ...(IS_PHOTO ? ['slideMusic'] : []), 'slideRepeat', 'slideShuffle', 'transitions', 'tvOut', 'tvSignal']) },
   videos: { title: 'Videos', rows: () => [...['Video Playlists', 'Movies', 'Music Videos', 'TV Shows', 'Video Podcasts'].map(emptyList), link('videoSettings')] },
   videoSettings: { title: 'Video Settings', rows: (ipod) => settingRows(ipod, ['tvOut', 'tvSignal', 'widescreen']) },
   dateTime: { title: 'Date & Time', rows: (ipod) => settingRows(ipod, ['time', 'timeInTitle']) },
@@ -404,12 +427,13 @@ const SCREENS = {
 const ABOUT = (ipod) => [
   { label: NAME, centered: true },
   { label: 'Songs', value: String(songs.length) },
-  ...(HAS_COLOR ? [{ label: 'Videos', value: '0' }, { label: 'Photos', value: '0' }] : []),
-  { label: 'Capacity', value: ['4.6 GB', '9.2 GB', '13.9 GB', '18.6 GB', '27.9 GB', '74.4 GB', '148.8 GB'][GENERATION - 1] },
+  ...(IS_PHOTO ? [{ label: 'Photos', value: String(PHOTOS.length) }] : HAS_COLOR ? [{ label: 'Videos', value: '0' }, { label: 'Photos', value: '0' }] : []),
+  { label: 'Capacity', value: { 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB' }[SHOWN] },
   { label: 'Available', value: available },
   { label: 'Version', value: ipod.version },
   { label: 'S/N', value: SERIAL },
   ...(HAS_DOCK ? [{ label: 'Model', value: MODEL }] : []),
+  ...(IS_PHOTO ? [{ label: 'Format', value: 'Windows' }] : []),
 ];
 
 export function createIpod(version = VERSIONS[0], random = Math.random) {
@@ -438,6 +462,11 @@ export const nowPlaying = ({ queue }) => queue.list[queue.index];
 
 function select(screen, index) {
   screen.selected = index;
+  if (screen.id === 'thumbs') {
+    const row = index - (index % PHOTOS_ACROSS);
+    screen.top = Math.min(Math.max(screen.top, row - 4 * PHOTOS_ACROSS), row); // five rows show
+    return;
+  }
   screen.top = Math.min(Math.max(screen.top, index - VISIBLE_ROWS + 1), index);
 }
 
@@ -448,8 +477,51 @@ function open(ipod, screen) {
   if (screen.id === 'coverFlow') current(ipod).at = 0; // the album in the middle, which glides to the selected one
   if (screen.id === 'search') Object.assign(current(ipod), { typed: '', typing: true, at: 0 }); // "at" is the letter it is on
   if (screen.id === 'calendar') showDay(current(ipod), ipod.now());
-  if (screen.setting) select(current(ipod), valuesOf(ipod, screen.setting).indexOf(ipod.settings[screen.setting]));
+  if (screen.setting) select(current(ipod), Math.max(valuesOf(ipod, screen.setting).indexOf(ipod.settings[screen.setting]), 0));
   if (screen.option) select(current(ipod), Math.max(OPTIONS[screen.option].values.indexOf(OPTIONS[screen.option].now(ipod)), 0));
+}
+
+// Shows a list of photos one after the other, from this one on.
+function startSlides(ipod, photos, from = 0) {
+  if (ipod.settings.slideShuffle === 'On') {
+    const others = shuffled(ipod, photos.filter((photo, i) => i !== from));
+    [photos, from] = [[photos[from], ...others], 0];
+  }
+  const music = playlists.find(([name]) => name === ipod.settings.slideMusic)?.[1];
+  if (music?.length) {
+    start(ipod, music);
+    ipod.stack.pop(); // Now Playing, which that opened
+  } else music?.load?.();
+  open(ipod, { id: 'slides', title: 'Slideshow', photos, seconds: 0, playing: true });
+  current(ipod).selected = from;
+}
+
+function nextSlide(ipod, screen, direction) {
+  const { photos, selected } = screen;
+  const last = photos.length - 1;
+  const next = selected + direction;
+  if (next > last && ipod.settings.slideRepeat === 'Off') return ipod.stack.pop();
+  const kind = ipod.settings.transitions;
+  Object.assign(screen, {
+    selected: next > last ? 0 : Math.max(next, 0), seconds: 0, before: kind === 'Off' || !screen.playing ? null : photos[selected],
+    transition: kind === 'Random' ? TRANSITIONS[Math.floor(ipod.random() * TRANSITIONS.length)] : kind === 'On' ? 'Wipe Across' : kind,
+  });
+}
+
+function pressOnPhotos(ipod, screen, button) {
+  const { photos, selected } = screen;
+  const direction = { next: 1, previous: -1 }[button];
+  if (screen.id === 'slides') {
+    if (direction) nextSlide(ipod, screen, direction);
+    else if (button === 'play') {
+      screen.playing = !screen.playing;
+      if (ipod.queue && ipod.queue.playing !== screen.playing) ipod.queue.playing = screen.playing;
+    }
+  } else if (direction) select(screen, clamp(selected + direction * (screen.id === 'thumbs' ? 5 * PHOTOS_ACROSS : 1), photos.length - 1));
+  else if (button === 'select' && screen.id === 'thumbs') {
+    open(ipod, { id: 'photo', title: screen.title, photos });
+    current(ipod).selected = selected;
+  } else startSlides(ipod, photos, selected);
 }
 
 function showDay(screen, day) {
@@ -741,9 +813,11 @@ export function press(ipod, button) {
   if (button === 'menu') {
     if (ipod.queue) showTime(ipod.queue);
     if (ipod.stack.length > 1) ipod.stack.pop();
+    if (screen.id === 'photo') select(current(ipod), screen.selected);
     return;
   }
 
+  if (screen.photos) return pressOnPhotos(ipod, screen, button);
   if (button === 'next' || button === 'previous') {
     const direction = button === 'next' ? 1 : -1;
     if (['coverFlow', 'geniusMixes'].includes(screen.id)) return turn(ipod, direction);
@@ -754,6 +828,7 @@ export function press(ipod, button) {
   if (screen.id === 'geniusMixes') return row && startMix(ipod, row);
   if (button === 'play') {
     if (row?.play) start(ipod, row.play);
+    else if (row?.photos) startSlides(ipod, row.photos);
     else if (ipod.queue) {
       ipod.queue.playing = !ipod.queue.playing;
       if (ipod.queue.playing) readDisk(ipod);
@@ -768,7 +843,9 @@ export function press(ipod, button) {
     const { queue } = ipod;
     if (RELEASES[ipod.version].ratesSongs) {
       // Each press shows the next of these, and one more brings back the time.
-      const steps = RELEASES[ipod.version].hasGenius ? ['scrubbing', ...(canGenius() ? ['genius'] : []), 'shuffling', 'rating'] : ['scrubbing', ...(RELEASES[ipod.version].showsArt && hasCover(nowPlaying(ipod)) ? ['art'] : []), 'rating', ...(RELEASES[ipod.version].choosesShuffle ? ['shuffling'] : [])];
+      const { showsArt, artFirst } = RELEASES[ipod.version];
+      const art = showsArt && hasCover(nowPlaying(ipod)) ? ['art'] : [];
+      const steps = RELEASES[ipod.version].hasGenius ? ['scrubbing', ...(canGenius() ? ['genius'] : []), 'shuffling', 'rating'] : [...(artFirst ? art : []), 'scrubbing', ...(artFirst ? [] : art), 'rating', ...(RELEASES[ipod.version].choosesShuffle ? ['shuffling'] : [])];
       const next = steps.findIndex((name) => queue[name]) + 1;
       steps.forEach((name, i) => { queue[name] = i === next; });
     }
@@ -870,6 +947,7 @@ export function turn(ipod, steps) {
   if (ipod.booting) return;
   const screen = current(ipod);
   if (screen.id === 'brick') return movePaddle(screen.game, steps);
+  if (screen.id === 'slides') return;
   if (screen.id === 'nowPlaying') {
     const { queue } = ipod;
     if (queue.rating || queue.shuffling || queue.genius) {
@@ -970,6 +1048,11 @@ export function tick(ipod, seconds) {
   const screen = current(ipod);
   const { game } = screen;
   if (game) step(game, seconds);
+  if (screen.id === 'slides' && screen.playing) {
+    screen.seconds += seconds;
+    if (ipod.lit) ipod.litSeconds = Math.max(ipod.litSeconds, 1); // it stays lit; estimated
+    if (screen.seconds >= parseInt(ipod.settings.slideTime, 10)) nextSlide(ipod, screen, 1); // never when set to Manual
+  }
   if (screen.id === 'coverFlow') {
     const gap = Math.min(Math.max(screen.selected - screen.at, -6), 6); // from further away it starts nearer
     screen.at = Math.abs(gap) < 0.004 ? screen.selected : screen.selected - gap * Math.exp(-GLIDE_RATE * seconds);
@@ -978,7 +1061,7 @@ export function tick(ipod, seconds) {
   if (ipod.lit) ipod.artSeconds += seconds; // the pictures beside the menus keep still in the dark
 
   if (ipod.sleepLeft && (ipod.sleepLeft -= seconds) <= 0) return powerOff(ipod);
-  ipod.idle = ipod.queue?.playing || game?.moving ? 0 : ipod.idle + seconds;
+  ipod.idle = ipod.queue?.playing || game?.moving || screen.playing ? 0 : ipod.idle + seconds;
   if (ipod.idle >= IDLE_OFF_SECONDS) return powerOff(ipod);
 
   tickSong(ipod, seconds);

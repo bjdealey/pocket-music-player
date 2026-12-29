@@ -1,9 +1,9 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=a37ae22280';
-import { plugParts, portParts } from './ports.js?v=a37ae22280';
-import { dockCable, dockPorts } from './ports3.js?v=a37ae22280';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=a37ae22280';
-import { BODY } from './view.js?v=a37ae22280';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT } from './generation.js?v=63505fb653';
+import { plugParts, portParts } from './ports.js?v=63505fb653';
+import { dockCable, dockPorts } from './ports3.js?v=63505fb653';
+import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=63505fb653';
+import { BODY } from './view.js?v=63505fb653';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
@@ -14,7 +14,7 @@ export const LAYOUT = HAS_METAL_FRONT ? {
   screenZ: 3.8,
   screenBorder: 0.8,
   front: BODY.front,
-} : HAS_COLOR ? {
+} : IS_FLAT ? {
   window: { width: 52, height: 39.7, y: -27.2, corner: 1 },
   wheel: { y: 21.3, ring: 19.05, select: 6.75 },
   screenZ: 3.8,
@@ -23,7 +23,7 @@ export const LAYOUT = HAS_METAL_FRONT ? {
 } : HAS_CLICK_WHEEL ? {
   window: { width: 41.8, height: 34.4, y: -28.6, corner: 1.5 },
   wheel: { y: 20.3, ring: 21.65, select: 6.95 }, // as far from the window as from the bottom edge
-  screenZ: 4.9,
+  screenZ: BODY.front - 2.35,
   screenBorder: 0.9,
   front: BODY.front,
 } : HAS_DOCK ? {
@@ -54,7 +54,7 @@ const SEAM = 4.2; // where the steel meets the white and clear front
 // A flat front with the window and wheel holes really cut out, so their edges stay smooth.
 function plate(shape, z, alsoAt = []) {
   const { window: glass, wheel } = LAYOUT;
-  const split = HAS_COLOR ? -2.5 : -9.5;
+  const split = IS_FLAT ? -2.5 : -9.5;
   const outer = boxDistance(shape);
   const hole = boxDistance({ halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner });
   const reach = (inside, y, angle) => {
@@ -106,8 +106,8 @@ function clickWheel(front) {
 // The models with a dock connector: a white front on a steel back. It is rounded all the way to its edges, or on the later ones flat.
 function dockParts() {
   const { window: glass, front, screenZ } = LAYOUT;
-  const [seam, lip, bend] = [HAS_METAL_FRONT ? 3.15 : HAS_COLOR ? 3.05 : HAS_CLICK_WHEEL ? 2.55 : 2.95, front - 0.18, HAS_METAL_FRONT ? 2.2 : HAS_CLICK_WHEEL ? 3 : 3.95];
-  const [inset, round] = HAS_METAL_FRONT ? [3.7, 0.99] : HAS_COLOR ? [0.6, 0.6] : [3.2, 4]; // how far in and how far back the front's edges curve
+  const [seam, lip, bend] = [HAS_METAL_FRONT ? 3.15 : IS_FLAT ? 3.05 : HAS_CLICK_WHEEL ? front - 4.7 : 2.95, front - 0.18, HAS_METAL_FRONT ? 2.2 : HAS_CLICK_WHEEL ? 3 : 3.95];
+  const [inset, round] = HAS_METAL_FRONT ? [3.7, 0.99] : IS_FLAT ? [0.6, 0.6] : [3.2, 4]; // how far in and how far back the front's edges curve
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };
   const shell = { halfWidth: box.halfWidth - 0.08, halfHeight: box.halfHeight - 0.08, corner: CORNER - 0.08 };
   const flat = { halfWidth: shell.halfWidth - inset + 0.03, halfHeight: shell.halfHeight - inset + 0.03, corner: shell.corner - inset + 0.03 };

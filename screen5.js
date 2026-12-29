@@ -1,20 +1,29 @@
 // Draws the iPod's state for the color screens. What only the later ones show is in screen6.js and screen7.js, and what this file does
 // otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
-import { START_LOGO } from './brands.js?v=a37ae22280';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=a37ae22280';
-import { coverOf } from './covers.js?v=a37ae22280';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=a37ae22280';
-import { HAS_METAL_FRONT } from './generation.js?v=a37ae22280';
-import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=a37ae22280';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=a37ae22280';
-import * as plain from './screen6.js?v=a37ae22280';
-import { TYPING_ROWS, drawMixes, drawSign, drawTyping } from './screen7.js?v=a37ae22280';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=a37ae22280';
+// The iPod photo has the same look on a smaller screen, with places of its own; see section 3 of docs/ipod-photo-spec.md.
+import { START_LOGO } from './brands.js?v=63505fb653';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=63505fb653';
+import { coverOf } from './covers.js?v=63505fb653';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=63505fb653';
+import { HAS_METAL_FRONT, IS_PHOTO } from './generation.js?v=63505fb653';
+import { PHOTOS_ACROSS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=63505fb653';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=63505fb653';
+import * as plain from './screen6.js?v=63505fb653';
+import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=63505fb653';
+import { TYPING_ROWS, drawMixes, drawSign, drawTyping } from './screen7.js?v=63505fb653';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=63505fb653';
 export { HEIGHT, WIDTH };
 
+const THUMBS = 5 * PHOTOS_ACROSS; // small photos on one screen
 const INK = [36, 36, 38]; // the signs beside the song
 const GRAY = [140, 144, 150];
-const { TITLE, ROW, LINE, SMALL, BIG } = HAS_METAL_FRONT ? plain : {
+const { TITLE, ROW, LINE, SMALL, BIG } = HAS_METAL_FRONT ? plain : IS_PHOTO ? {
+  TITLE: { size: 15.9, weight: REGULAR },
+  ROW: { size: 15, weight: BOLD },
+  LINE: { size: 15, weight: BOLD },
+  SMALL: { size: 13.5, weight: REGULAR },
+  BIG: { size: 54, weight: BOLD },
+} : {
   TITLE: { size: 15.9, weight: REGULAR },
   ROW: { size: 18, weight: BOLD },
   LINE: { size: 18, weight: REGULAR },
@@ -22,18 +31,34 @@ const { TITLE, ROW, LINE, SMALL, BIG } = HAS_METAL_FRONT ? plain : {
   BIG: { size: 54, weight: BOLD },
 };
 
-const BAR_HIGH = 23;
-const LIST_Y = HAS_METAL_FRONT ? plain.BAR_HIGH : 24;
-const ROW_HEIGHT = HAS_METAL_FRONT ? 24.8 : 24;
-const LINE_HEIGHT = 21;
-const BASELINE = HAS_METAL_FRONT ? 16 : 18; // within a row
-const MARGIN = HAS_METAL_FRONT ? 6 : 12;
-const SCROLLBAR = { x: 308, wide: 12 };
-const ART = { x: 14, y: 60, size: 96 };
-const BARE = { x: 13, wide: 294 };
-const SONG = { x: 119, wide: 191, lines: [87, 116, 145] };
-const PROGRESS = { x: 19, y: 182, wide: 281, high: 14 };
-const TIMES_Y = 218;
+const PROSE = IS_PHOTO ? { ...LINE, weight: REGULAR } : LINE; // contacts and notes
+
+const BAR_HIGH = IS_PHOTO ? 21 : 23;
+const LIST_Y = HAS_METAL_FRONT ? plain.BAR_HIGH : BAR_HIGH + 1;
+const ROW_HEIGHT = IS_PHOTO ? 22 : HAS_METAL_FRONT ? 24.8 : 24;
+const LINE_HEIGHT = IS_PHOTO ? 19 : 21;
+const BASELINE = HAS_METAL_FRONT || IS_PHOTO ? 16 : 18; // within a row
+const MARGIN = HAS_METAL_FRONT || IS_PHOTO ? 6 : 12;
+const SCROLLBAR = IS_PHOTO ? { x: 210, wide: 10 } : { x: 308, wide: 12 };
+// In the title: how much nearer its signs are to the corner than on the fifth, where the battery lies, how much room the
+// title has, and where a game's two numbers are.
+const BAR = IS_PHOTO ? { left: 6, up: 1, baseline: 16, wide: 150, battery: 191, balls: 40, score: 180 } : { left: 0, up: 0, baseline: 18, wide: 210, battery: 286, balls: 72, score: 248 };
+// Now Playing: the song's place in the list, the signs, the cover alone and small, the three lines beside it or without it, and the time.
+const PLACE = IS_PHOTO ? [9, 43] : [13, 47];
+const SIGNS = IS_PHOTO ? { repeat: 179, shuffle: 196, y: 33, scale: 0.7 } : { repeat: 252, shuffle: 280, y: 33, scale: 1 };
+const LARGE = IS_PHOTO ? { size: 146, y: 26 } : { size: 200, y: 32 };
+const ART = IS_PHOTO ? { x: 9, y: 60, size: 55 } : { x: 14, y: 60, size: 96 };
+const BARE = IS_PHOTO ? { x: 9, wide: 202 } : { x: 13, wide: 294 };
+const SONG = IS_PHOTO ? { x: 73, wide: 139, lines: [76, 98, 119] } : { x: 119, wide: 191, lines: [87, 116, 145] };
+const PROGRESS = IS_PHOTO ? { x: 9, y: 140, wide: 203, high: 11 } : { x: 19, y: 182, wide: 281, high: 14 };
+const TIMES_Y = IS_PHOTO ? 170 : 218;
+const STARS = IS_PHOTO ? { x: 46, y: 139, apart: 26 } : { x: 88, y: 178, apart: 30 };
+// The other screens.
+const TUNE = IS_PHOTO ? { value: 56, bar: 72, note: 108 } : { value: 74, bar: 96, note: 146 };
+const BARRED = IS_PHOTO ? { x: 110, y: 82, text: 160 } : { x: 161, y: 107, text: 192 };
+const DIAL = IS_PHOTO ? { y: 74, radius: 44, date: 138 } : { y: 98, radius: 62, date: 190 };
+const MONTH = IS_PHOTO ? { left: 5, top: 42, wide: 30, high: 22, letters: 37, number: 16 } : { left: 13, top: 48, wide: 42, high: 32, letters: 42, number: 21 };
+const LOGO_Y = IS_PHOTO ? 47 : 72;
 // Names too long for the screen wait, then move left, and come round again.
 const SCROLL_WAIT = 2;
 const SCROLL_SPEED = 45;
@@ -44,11 +69,16 @@ export function draw(ipod) {
   const { words, plot, fill, shape, enlarged, text, fit, centered } = pen;
   if (!ipod.on) return words.fill(0xff000000);
   if (ipod.booting) {
-    enlarged(START_LOGO, (WIDTH - START_LOGO[0].length * 1.5) / 2, 72, 1.5, [70, 72, 76]);
+    enlarged(START_LOGO, (WIDTH - START_LOGO[0].length * 1.5) / 2, LOGO_Y, 1.5, [70, 72, 76]);
     return words;
   }
 
   const screen = current(ipod);
+  if (['photo', 'slides'].includes(screen.id) && !cableMessage(ipod)) {
+    drawPhoto(pen, screen);
+    if (screen.playing === false) drawPause(pen);
+    return words;
+  }
   const message = cableMessage(ipod);
   if (HAS_METAL_FRONT && !message) {
     const half = plain.isHalf(screen);
@@ -71,11 +101,14 @@ export function draw(ipod) {
   else if (screen.id === 'calendar') drawCalendar(screen.day);
   else if (screen.id === 'contact') drawText(rowsOf(ipod), screen.top);
   else if (screen.id === 'tune') {
-    centered(tuned(ipod).text, 74);
-    drawBar(tuned(ipod).part, 96);
+    centered(tuned(ipod).text, TUNE.value);
+    drawBar(tuned(ipod).part, TUNE.bar);
+  } else if (screen.id === 'thumbs') {
+    drawThumbs(pen, screen, LIST_Y);
+    drawScrollbar(Math.min(screen.top, Math.max(screen.photos.length - THUMBS, 0)), THUMBS, Math.max(screen.photos.length, THUMBS + 1));
   } else drawList(rowsOf(ipod), screen);
-  if (!message && noteOf(ipod)) drawNote(noteOf(ipod), screen.id === 'tune' ? 146 : LIST_Y + rowsOf(ipod).length * ROW_HEIGHT + 24);
-  if (!message && screen.id === 'spotify') enlarged(SPOTIFY_LOGO, 100, 186, 1.5, BLACK);
+  if (!message && noteOf(ipod)) drawNote(noteOf(ipod), screen.id === 'tune' ? TUNE.note : LIST_Y + rowsOf(ipod).length * ROW_HEIGHT + 24);
+  if (!message && screen.id === 'spotify') enlarged(SPOTIFY_LOGO, WIDTH / 2 - 60, HEIGHT - 54, 1.5, BLACK);
   if (ipod.letter && !message) {
     shape([124, 84, 196, 156], rounded(124, 84, 72, 72, 10), [60, 64, 72], 0.8);
     text(ipod.letter.text, (WIDTH - measure(ipod.letter.text, BIG)) / 2, 138, WHITE, BIG);
@@ -87,15 +120,16 @@ export function draw(ipod) {
     fill(0, BAR_HIGH, WIDTH, 1, [104, 124, 146]);
     const showsTime = ipod.settings.timeInTitle === 'On' && !screen.game;
     if (screen.game && !message) {
-      text(screen.game.balls, 72, 18, BLACK, TITLE);
-      text(screen.game.score, 248 - measure(screen.game.score, TITLE), 18, BLACK, TITLE);
-    } else centered(message ? titleOf({ id: 'main' }) : showsTime ? timeText(ipod.now()) : titleOf(screen), 18, TITLE, 210);
+      text(screen.game.balls, BAR.balls, BAR.baseline, BLACK, TITLE);
+      text(screen.game.score, BAR.score - measure(screen.game.score, TITLE), BAR.baseline, BLACK, TITLE);
+    } else centered(message ? titleOf({ id: 'main' }) : showsTime ? timeText(ipod.now()) : titleOf(screen), BAR.baseline, TITLE, BAR.wide);
     if (ipod.queue && !message) {
       const blue = shaded([5, [112, 200, 250]], [17, [28, 128, 220]]);
-      if (ipod.queue.playing) shape([12, 4, 27, 19], polygon([[13, 5], [26, 11.5], [13, 18]]), blue);
-      else for (const x of [14, 20]) shape([x, 5, x + 5, 18], rounded(x, 5, 4, 13, 0.6), blue);
+      const [left, up] = [BAR.left, BAR.up];
+      if (ipod.queue.playing) shape([12 - left, 4 - up, 27 - left, 19 - up], polygon([[13 - left, 5 - up], [26 - left, 11.5 - up], [13 - left, 18 - up]]), blue);
+      else for (const x of [14 - left, 20 - left]) shape([x, 5 - up, x + 5, 18 - up], rounded(x, 5 - up, 4, 13, 0.6), blue);
     }
-    if (ipod.locked) enlarged(LOCK, 35, 4, 1.4, shaded([0, [112, 114, 120]], [14, [44, 46, 50]]));
+    if (ipod.locked) enlarged(LOCK, 35 - 1.5 * BAR.left, 4 - BAR.up, 1.4, shaded([0, [112, 114, 120]], [14, [44, 46, 50]]));
     drawBattery();
   }
 
@@ -107,7 +141,7 @@ export function draw(ipod) {
 
   function drawBattery() {
     const charging = (ipod.battery.charging || ipod.cable !== null) && ipod.battery.level < 1 || message;
-    const [x, y, wide, high] = [286, 6, 23, 12];
+    const [x, y, wide, high] = [BAR.battery, 6 - BAR.up, 23, 12];
     shape([x + wide, y + 2, x + wide + 3, y + 10], rounded(x + wide - 1, y + 3, 3, 6, 1), [120, 128, 120]);
     shape([x, y, x + wide, y + high], rounded(x, y, wide, high, 1.5), [104, 122, 98]);
     fill(x + 1, y + 1, wide - 2, high - 2, [226, 230, 226]);
@@ -122,7 +156,7 @@ export function draw(ipod) {
     const isHalf = HAS_METAL_FRONT && plain.isHalf(screen);
     const edge = isHalf ? plain.HALF : WIDTH;
     const wide = scrolls ? edge - SCROLLBAR.wide : edge;
-    const right = wide - (scrolls ? 5 : 7);
+    const right = wide - (scrolls ? 5 : 7) - (IS_PHOTO ? 2 : 0);
     rows.slice(top, top + VISIBLE_ROWS).forEach((row, i) => {
       const y = Math.round(listY + 0.2 + i * ROW_HEIGHT);
       if (row.centered) return centered(row.label, y + BASELINE);
@@ -171,9 +205,9 @@ export function draw(ipod) {
     let y = LIST_Y + 18;
     for (const { label, value, bold, space } of lines.slice(top, top + VISIBLE_LINES)) {
       if (space) y += 5;
-      const style = bold ? ROW : LINE;
+      const style = bold ? ROW : PROSE;
       text(label, MARGIN, y, BLACK, style);
-      if (value) text(value, right - measure(value, LINE), y, BLACK, LINE);
+      if (value) text(value, right - measure(value, PROSE), y, BLACK, PROSE);
       y += LINE_HEIGHT;
     }
     if (scrolls) drawScrollbar(top, VISIBLE_LINES, lines.length);
@@ -181,7 +215,7 @@ export function draw(ipod) {
 
   // A red barred circle, 87 px across, with the message under it.
   function drawCable({ text: words_ }) {
-    const [x, y] = [161, 107];
+    const { x, y } = BARRED;
     const barred = (px, py) => {
       const far = Math.hypot(px - x, py - y);
       return Math.min(Math.abs(far - 37.5) - 6, Math.max(Math.abs((px - x) - (py - y)) * Math.SQRT1_2 - 5, far - 36));
@@ -189,12 +223,12 @@ export function draw(ipod) {
     const box = [x - 50, y - 48, x + 50, y + 54];
     shape(box, (px, py) => barred(px, py - 2), BLACK, 0.35, 5);
     shape(box, barred, shaded([y - 44, [250, 34, 72]], [y, [214, 18, 48]], [y + 44, [158, 4, 14]]));
-    centered(words_, 192);
+    centered(words_, BARRED.text);
   }
 
   // A plain dial: the guide names the clock but shows no picture of it.
   function drawClock(now) {
-    const [x, y, radius] = [WIDTH / 2, 98, 62];
+    const [x, y, radius] = [WIDTH / 2, DIAL.y, DIAL.radius];
     const isNight = now.getHours() < 6 || now.getHours() >= 18;
     const [face, ink] = isNight ? [[34, 36, 42], WHITE] : [[250, 250, 250], [30, 32, 36]];
     const box = [x - 70, y - 68, x + 70, y + 72];
@@ -202,7 +236,7 @@ export function draw(ipod) {
     shape(box, (px, py) => disc(radius)(px, py - 2), BLACK, 0.4, 6);
     shape(box, disc(radius), shaded([y - radius, [214, 218, 224]], [y + radius, [128, 134, 144]]));
     shape(box, disc(radius - 4), face);
-    const reach = (turns, length) => [x + length * Math.sin(turns * 2 * Math.PI), y - length * Math.cos(turns * 2 * Math.PI)];
+    const reach = (turns, long, length = (long * radius) / 62) => [x + length * Math.sin(turns * 2 * Math.PI), y - length * Math.cos(turns * 2 * Math.PI)];
     const hand = (width, from, to, color) => shape([[from, to].map(([at]) => at), [from, to].map(([, at]) => at)].flatMap((ends, i, all) => (i ? [] : [Math.min(...ends), Math.min(...all[1]), Math.max(...ends), Math.max(...all[1])])).map((at, i) => Math.round(at) + (i < 2 ? -4 : 4)), stroke(width, [from, to]), color);
     for (let hour = 0; hour < 12; hour++) hand(hour % 3 ? 1.5 : 3, reach(hour / 12, 48), reach(hour / 12, 54), ink);
     const [seconds, minutes] = [now.getSeconds() / 60, now.getMinutes() / 60];
@@ -210,14 +244,14 @@ export function draw(ipod) {
     hand(3.2, reach(minutes + 0.5, 8), reach(minutes, 47), ink);
     hand(1.4, reach(seconds + 0.5, 12), reach(seconds, 50), [220, 40, 30]);
     shape(box, disc(3), [220, 40, 30]);
-    centered(`${timeText(now)}, ${dateText(now)}`, 190, LINE);
+    centered(`${timeText(now)}, ${dateText(now)}`, DIAL.date, LINE);
     drawList(rowsOf(ipod), screen, HEIGHT - ROW_HEIGHT * rowsOf(ipod).length - 4);
   }
 
   function drawCalendar(day) {
-    const [left, top, wide, high] = [13, 48, 42, 32];
+    const { left, top, wide, high } = MONTH;
     const DAYS = { ...SMALL, weight: BOLD };
-    [...'SMTWTFS'].forEach((letter, i) => text(letter, left + i * wide + (wide - measure(letter, DAYS)) / 2, 42, GRAY, DAYS));
+    [...'SMTWTFS'].forEach((letter, i) => text(letter, left + i * wide + (wide - measure(letter, DAYS)) / 2, MONTH.letters, GRAY, DAYS));
     const month = [day.getFullYear(), day.getMonth()];
     const first = new Date(...month, 1).getDay();
     const days = new Date(month[0], month[1] + 1, 0).getDate();
@@ -227,12 +261,12 @@ export function draw(ipod) {
       const isSelected = date === day.getDate();
       fill(x, y, wide + 1, high + 1, [196, 202, 210]);
       fill(x + 1, y + 1, wide - 1, high - 1, isSelected ? shaded([y, [100, 160, 234]], [y + high, [36, 100, 212]]) : WHITE);
-      text(date, x + (wide - measure(date, SMALL)) / 2, y + 21, isSelected ? WHITE : BLACK, SMALL);
+      text(date, x + (wide - measure(date, SMALL)) / 2, y + MONTH.number, isSelected ? WHITE : BLACK, SMALL);
     }
   }
 
   function drawArt(pixels, left, top, size) {
-    shape([left - 6, top - 4, left + size + 6, top + size + 9], rounded(left, top + 3, size, size, 2), BLACK, 0.4, 7);
+    if (!IS_PHOTO) shape([left - 6, top - 4, left + size + 6, top + size + 9], rounded(left, top + 3, size, size, 2), BLACK, 0.4, 7);
     pixels.forEach((color, i) => plot(left + (i % size), top + Math.floor(i / size), color));
   }
 
@@ -252,22 +286,22 @@ export function draw(ipod) {
   function drawNowPlaying() {
     const { queue } = ipod;
     const song = nowPlaying(ipod);
-    const large = queue.art && coverOf(song, 200);
-    if (large) return drawArt(large, (WIDTH - 200) / 2, 32, 200);
+    const large = queue.art && coverOf(song, LARGE.size);
+    if (large) return drawArt(large, (WIDTH - LARGE.size) / 2, LARGE.y, LARGE.size);
     const small = coverOf(song, ART.size);
-    text(`${queue.index + 1} of ${queue.list.length}`, 13, 47, BLACK, LINE);
+    text(`${queue.index + 1} of ${queue.list.length}`, ...PLACE, BLACK, LINE);
     if (small) drawArt(small, ART.x, ART.y, ART.size);
     [song.title, song.artist, song.album].forEach((line, i) => line && scrolling(line, SONG.lines[i], small === undefined ? undefined : SONG));
-    if (ipod.settings.repeat !== 'Off') drawRepeat(252, 33);
-    if (ipod.settings.shuffle !== 'Off') drawShuffle(280, 33);
+    if (ipod.settings.repeat !== 'Off') drawRepeat(SIGNS.repeat, SIGNS.y);
+    if (ipod.settings.shuffle !== 'Off') drawShuffle(SIGNS.shuffle, SIGNS.y);
 
     if (ipod.volumeBar) return drawBar(ipod.volume / 100, PROGRESS.y);
     if (queue.rating) {
       const stars = ipod.ratings.get(song) ?? 0;
       for (let i = 0; i < 5; i++) {
-        const x = 88 + i * 30;
-        if (i < stars) shape([x, 178, x + 23, 201], star(x + 11.5, 190, 11), shaded([179, [100, 160, 234]], [200, [36, 100, 212]]));
-        else shape([x + 6, 187, x + 17, 198], (px, py) => Math.hypot(px - x - 11, py - 192) - 3, GRAY);
+        const [x, y] = [STARS.x + i * STARS.apart, STARS.y];
+        if (i < stars) shape([x, y, x + 23, y + 23], star(x + 11.5, y + 12, 11), shaded([y + 1, [100, 160, 234]], [y + 22, [36, 100, 212]]));
+        else shape([x + 6, y + 9, x + 17, y + 20], (px, py) => Math.hypot(px - x - 11, py - y - 14) - 3, GRAY);
       }
       return;
     }
@@ -277,18 +311,23 @@ export function draw(ipod) {
     text(left, PROGRESS.x + PROGRESS.wide - measure(left, LINE), TIMES_Y, BLACK, LINE);
   }
 
+  // The two signs beside the song, given at the fifth's size.
+  function sign(x, y, box, away) {
+    shape(box.map((at, i) => (i < 2 ? Math.floor : Math.ceil)([x, y][i % 2] + at * SIGNS.scale)), (px, py) => SIGNS.scale * away((px - x) / SIGNS.scale, (py - y) / SIGNS.scale), INK);
+  }
+
   function drawRepeat(x, y) {
-    const box = [x - 1, y - 2, x + 23, y + 17];
-    shape(box, stroke(3, [[x + 2.5, y + 9], [x + 2.5, y + 6], [x + 5, y + 3.5], [x + 15, y + 3.5]], [[x + 18.5, y + 6], [x + 18.5, y + 9], [x + 16, y + 11.5], [x + 6, y + 11.5]]), INK);
-    shape(box, polygon([[x + 14, y - 1], [x + 20, y + 3.5], [x + 14, y + 8]]), INK);
-    shape(box, polygon([[x + 7, y + 7], [x + 7, y + 16], [x + 1, y + 11.5]]), INK);
-    if (ipod.settings.repeat === 'One') text('1', x + 7, y + 13, [36, 100, 212], { size: 14, weight: BOLD });
+    const box = [-1, -2, 23, 17];
+    sign(x, y, box, stroke(3, [[2.5, 9], [2.5, 6], [5, 3.5], [15, 3.5]], [[18.5, 6], [18.5, 9], [16, 11.5], [6, 11.5]]));
+    sign(x, y, box, polygon([[14, -1], [20, 3.5], [14, 8]]));
+    sign(x, y, box, polygon([[7, 7], [7, 16], [1, 11.5]]));
+    if (ipod.settings.repeat === 'One') text('1', x + 7 * SIGNS.scale, y + 13 * SIGNS.scale, [36, 100, 212], { size: 14 * SIGNS.scale, weight: BOLD });
   }
 
   function drawShuffle(x, y) {
-    const box = [x - 1, y - 2, x + 24, y + 17];
-    shape(box, stroke(2.8, [[x + 1.4, y + 3.5], [x + 5, y + 3.5], [x + 13, y + 11.5], [x + 16, y + 11.5]], [[x + 1.4, y + 11.5], [x + 5, y + 11.5], [x + 13, y + 3.5], [x + 16, y + 3.5]]), INK);
-    for (const middle of [y + 3.5, y + 11.5]) shape(box, polygon([[x + 15, middle - 4.5], [x + 21.5, middle], [x + 15, middle + 4.5]]), INK);
+    const box = [-1, -2, 24, 17];
+    sign(x, y, box, stroke(2.8, [[1.4, 3.5], [5, 3.5], [13, 11.5], [16, 11.5]], [[1.4, 11.5], [5, 11.5], [13, 3.5], [16, 3.5]]));
+    for (const middle of [3.5, 11.5]) sign(x, y, box, polygon([[15, middle - 4.5], [21.5, middle], [15, middle + 4.5]]));
   }
 
   // How far along something is: a song, the volume or one of the simulator's values.
@@ -316,6 +355,6 @@ export function draw(ipod) {
     });
     block(paddle, PADDLE.y, PADDLE.width, PADDLE.height, [40, 90, 190]);
     if (balls) block(ball.x, ball.y, BALL, BALL, [40, 44, 50]);
-    else centered('Game Over', 140);
+    else centered('Game Over', IS_PHOTO ? 105 : 140);
   }
 }
