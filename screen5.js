@@ -1,19 +1,21 @@
 // Draws the iPod's state for the color screens. What only the later ones show is in screen6.js and screen7.js, and what this file does
 // otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
 // The iPod photo and the nano have the same look on smaller screens, with places of their own; see section 3 of docs/ipod-photo-spec.md and
-// of docs/ipod-nano-spec.md. What only the nanos show is in screennano.js.
-import { START_LOGO } from './brands.js?v=16ae935e43';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=16ae935e43';
-import { coverOf } from './covers.js?v=16ae935e43';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=16ae935e43';
-import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_PHOTO } from './generation.js?v=16ae935e43';
-import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=16ae935e43';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=16ae935e43';
-import * as plain from './screen6.js?v=16ae935e43';
-import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=16ae935e43';
-import * as nano from './screennano.js?v=16ae935e43';
-import * as last from './screen7.js?v=16ae935e43';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=16ae935e43';
+// of docs/ipod-nano-spec.md. What only the nanos show is in screennano.js,
+// and what only the third one shows in screennano3.js.
+import { START_LOGO } from './brands.js?v=8e6499c8f8';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=8e6499c8f8';
+import { coverOf } from './covers.js?v=8e6499c8f8';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=8e6499c8f8';
+import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_PHOTO } from './generation.js?v=8e6499c8f8';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=8e6499c8f8';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=8e6499c8f8';
+import * as plain from './screen6.js?v=8e6499c8f8';
+import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=8e6499c8f8';
+import * as nano from './screennano.js?v=8e6499c8f8';
+import * as short from './screennano3.js?v=8e6499c8f8';
+import * as last from './screen7.js?v=8e6499c8f8';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=8e6499c8f8';
 export { HEIGHT, WIDTH };
 
 const THUMBS = PHOTOS_DOWN * PHOTOS_ACROSS; // small photos on one screen
@@ -39,11 +41,11 @@ const { TITLE, ROW, LINE, SMALL, BIG } = HAS_METAL_FRONT ? plain : IS_NANO ? {
   BIG: { size: 54, weight: BOLD },
 };
 
-const PROSE = HAS_PHOTOS ? { ...LINE, weight: REGULAR } : LINE; // contacts and notes
+const PROSE = HAS_PHOTOS && !HAS_METAL_FRONT ? { ...LINE, weight: REGULAR } : LINE; // contacts and notes
 
 const BAR_HIGH = IS_NANO ? 17 : IS_PHOTO ? 21 : 23;
 const LIST_Y = HAS_METAL_FRONT ? plain.BAR_HIGH : BAR_HIGH + 1;
-const ROW_HEIGHT = IS_NANO ? 19 : IS_PHOTO ? 22 : HAS_METAL_FRONT ? 24.8 : 24;
+const ROW_HEIGHT = IS_NANO ? 19 : IS_PHOTO ? 22 : IS_NANO_3 ? 24.4 : HAS_METAL_FRONT ? 24.8 : 24;
 const LINE_HEIGHT = IS_NANO ? 17 : IS_PHOTO ? 19 : 21;
 const BASELINE = IS_NANO ? 14 : HAS_METAL_FRONT || IS_PHOTO ? 16 : 18; // within a row
 const MARGIN = IS_NANO ? 5 : HAS_METAL_FRONT || IS_PHOTO ? 6 : 12;
@@ -93,9 +95,13 @@ export function draw(ipod) {
     return words;
   }
   const message = cableMessage(ipod);
+  if (IS_NANO_3 && screen.id === 'about' && !message) {
+    short.drawAbout(pen, ipod);
+    return words;
+  }
   if (HAS_METAL_FRONT && !message) {
     const half = plain.isHalf(screen);
-    if (half) plain.drawHalf(pen, ipod, screen);
+    if (half && !(IS_NANO_3 && short.drawPanel(pen, ipod, screen))) plain.drawHalf(pen, ipod, screen);
     const title = screen.game ? `${screen.game.balls}    ${screen.game.score}` : ipod.settings.timeInTitle === 'On' ? timeText(ipod, ipod.now()) : titleOf(screen);
     plain.drawTitle(pen, ipod, half ? plain.HALF : WIDTH, title, (x, y) => enlarged(LOCK, x, y, 1.1, [56, 58, 62]));
   } else if (!HAS_METAL_FRONT) drawTitle();
@@ -182,14 +188,15 @@ export function draw(ipod) {
       const color = isSelected ? WHITE : BLACK;
       if (isSelected && HAS_METAL_FRONT) fill(0, y, wide, 23, plain.rowBlue(y));
       else if (isSelected) fill(0, y, wide, ROW_HEIGHT, shaded([y, [100, 160, 234]], [y + ROW_HEIGHT - 2, [36, 100, 212]], [y + ROW_HEIGHT - 1, [44, 92, 176]]));
-      const value = isHalf ? undefined : row.value; // the right half tells it
+      const value = isHalf && !IS_NANO_3 ? undefined : row.value; // the right half tells it
+      const small = isHalf ? TITLE : ROW;
       const isCheck = HAS_METAL_FRONT && (row.onMenu || row.onMusicMenu);
-      const extra = row.open ? 8 : isCheck ? 12 : value ? measure(value, ROW) : 0;
+      const extra = row.open ? 8 : isCheck ? 12 : value ? measure(value, small) : 0;
       if (isCheck) {
         if (value === 'On') shape([right - 14, y + 4, right + 1, y + 19], stroke(2.6, [[right - 11, y + 11.5], [right - 7.5, y + 15.5], [right - 1.5, y + 6.5]]), color);
       } else if (row.open && HAS_METAL_FRONT) isSelected && shape([right - 9, y + 4, right + 4, y + 19], stroke(3, [[right - 4, y + 7.4], [right + 0.7, y + 12], [right - 4, y + 16.6]]), color);
       else if (row.open) drawArrow(right, y + ARROW.y, color);
-      else if (value) text(value, right - extra, y + BASELINE, color);
+      else if (value) text(value, right - extra, y + BASELINE, isHalf && !isSelected ? [36, 100, 212] : color, small);
       if (isSelected && Math.floor(ipod.flash * 8) % 2) return; // just added to the On-The-Go playlist
       if (row.apart) fill(0, y, wide, 1, [176, 184, 194]);
       const left = MARGIN + (row.sign ? 19 : 0);

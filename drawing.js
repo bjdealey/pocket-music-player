@@ -1,7 +1,7 @@
 // Tools for drawing on the color screens: 320 x 240 pixels, 220 x 176 on the photo or 176 x 132 on the nano, each one word with red in its lowest byte.
-import { distance } from './clock.js?v=16ae935e43';
-import { eachPixel, measure } from './smooth.js?v=16ae935e43';
-import { LCD } from './view.js?v=16ae935e43';
+import { distance } from './clock.js?v=8e6499c8f8';
+import { eachPixel, measure } from './smooth.js?v=8e6499c8f8';
+import { LCD } from './view.js?v=8e6499c8f8';
 
 export const { across: WIDTH, down: HEIGHT } = LCD;
 export const BLACK = [0, 0, 0];

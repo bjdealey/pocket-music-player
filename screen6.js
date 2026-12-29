@@ -1,10 +1,10 @@
 // What the sixth and seventh generations' screens show: menus on its left half, tilted covers, Cover Flow, and gray-blue screens for messages.
 // screen5.js draws the rest. Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-6g-spec.md.
-import { coverOf } from './covers.js?v=16ae935e43';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=16ae935e43';
-import { IS_SEVENTH } from './generation.js?v=16ae935e43';
-import { nowPlaying, rowsOf, songsWithCovers } from './ipod.js?v=16ae935e43';
-import { LIGHT, measure } from './smooth.js?v=16ae935e43';
+import { coverOf } from './covers.js?v=8e6499c8f8';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=8e6499c8f8';
+import { IS_NANO_3, IS_SEVENTH } from './generation.js?v=8e6499c8f8';
+import { nowPlaying, rowsOf, songsWithCovers } from './ipod.js?v=8e6499c8f8';
+import { LIGHT, measure } from './smooth.js?v=8e6499c8f8';
 
 const BOLD = 2.4; // of the second set of letters
 const styled = (size, weight = BOLD) => ({ size, weight, face: 'plain' });
@@ -106,7 +106,7 @@ function slant(plot, pixels, size, [left, right], tops, highs, reach) {
 
 const SHOWN_SECONDS = 9; // how long each picture beside the menus stays, and how long the next takes to come: estimated
 const FADE_SECONDS = 1;
-const backdrop = (x, y) => mix(mix([136, 152, 168], [70, 79, 86], y / HEIGHT), [84, 95, 106], 0.35 * Math.abs(x / WIDTH - 0.5) * 2);
+export const backdrop = (x, y) => mix(mix([136, 152, 168], [70, 79, 86], y / HEIGHT), [84, 95, 106], 0.35 * Math.abs(x / WIDTH - 0.5) * 2);
 
 // The right half beside a menu: covers that drift past, or in Settings what the selected one is set to.
 export function drawHalf(pen, ipod, screen) {
@@ -138,6 +138,10 @@ export function drawHalf(pen, ipod, screen) {
     if (isFading) show(turn - 1, rest + SHOWN_SECONDS, 1);
     show(turn, rest, isFading ? rest / FADE_SECONDS : 1);
   }
+  drawSeam(pen);
+}
+// The menu's shadow on the right half.
+export function drawSeam({ fill }) {
   for (let x = 0; x < 6; x++) fill(HALF + x, 0, 1, HEIGHT, BLACK, 0.4 * (1 - x / 6) ** 2);
 }
 
@@ -248,7 +252,7 @@ export function drawFlow(pen, ipod, { at }, hidden) {
   pen.centered(row.play[0].artist, 230, TITLE, 288, DIM);
 }
 
-const CARD = { x: 40, y: 28, wide: 240, head: 34, row: 20 };
+const CARD = { x: 40, y: 28, wide: 240, head: 34, row: IS_NANO_3 ? 18 : 20 };
 // The back of an album in Cover Flow: its songs. It turns round while "turned" goes from 0 to 1.
 export function drawCard(pen, ipod, screen, visible) {
   const { shape, fill, text, fit } = pen;
@@ -275,15 +279,30 @@ export function drawCard(pen, ipod, screen, visible) {
     const isSelected = screen.top + i === screen.selected;
     if (isSelected) fill(CARD.x, y, CARD.wide, CARD.row, shaded([y, [78, 155, 209]], [y + CARD.row - 1, [36, 105, 198]]));
     if (isSelected && Math.floor(ipod.flash * 8) % 2) return;
-    text(fit(row.label, CARD.wide - 16, TITLE), CARD.x + 8, y + 15, isSelected ? WHITE : BLACK, TITLE);
+    text(fit(row.label, CARD.wide - 16, TITLE), CARD.x + 8, y + CARD.row - 5, isSelected ? WHITE : BLACK, TITLE);
   });
 }
 
+export const DARK_BAR = 22;
+// The bar over gray-blue screens. With an iPod, it shows its signs too, in white.
+export function drawDarkBar({ fill, shape, text }, name, ipod) {
+  fill(0, 0, WIDTH, DARK_BAR, shaded([0, [54, 58, 61]], [11, [34, 38, 41]], [12, [24, 27, 30]], [21, [18, 20, 22]]));
+  const light = [206, 208, 210];
+  text(name, (WIDTH - measure(name, TITLE)) / 2, 15, light, TITLE);
+  if (!ipod) return;
+  if (ipod.queue?.playing) shape([272, 4, 284, 18], polygon([[273, 5], [283, 11], [273, 17]]), light);
+  else if (ipod.queue) for (const x of [273, 279]) fill(x, 6, 3, 10, light);
+  const outline = rounded(291, 6, 20, 10, 1.5);
+  shape([290, 5, 312, 17], (x, y) => Math.abs(outline(x, y) + 0.7) - 0.7, light);
+  fill(311, 9, 2, 4, light);
+  fill(293, 8, Math.max(Math.round(ipod.battery.level * 16), 1), 6, light);
+}
+
 // While the computer fills it: two arrows chasing each other on a golden disc.
-export function drawMessage({ fill, shape, text, centered }, name, { heading, text: words }) {
-  fill(0, 22, WIDTH, HEIGHT - 22, backdrop);
-  fill(0, 0, WIDTH, 22, shaded([0, [54, 58, 61]], [11, [34, 38, 41]], [12, [24, 27, 30]], [21, [18, 20, 22]]));
-  text(name, (WIDTH - measure(name, TITLE)) / 2, 15, [206, 208, 210], TITLE);
+export function drawMessage(pen, name, { heading, text: words }) {
+  const { fill, shape, centered } = pen;
+  fill(0, DARK_BAR, WIDTH, HEIGHT - DARK_BAR, backdrop);
+  drawDarkBar(pen, name);
   const [x, y] = [160, 100];
   const box = [x - 56, y - 54, x + 56, y + 60];
   const disc = (px, py) => Math.hypot(px - x, py - y) - 47.5;

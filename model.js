@@ -1,13 +1,13 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_TUBE } from './generation.js?v=16ae935e43';
-import { TOP, plugParts, portParts, stand } from './ports.js?v=16ae935e43';
-import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=16ae935e43';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=16ae935e43';
-import { BODY } from './view.js?v=16ae935e43';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_TUBE } from './generation.js?v=8e6499c8f8';
+import { TOP, plugParts, portParts, stand } from './ports.js?v=8e6499c8f8';
+import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=8e6499c8f8';
+import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=8e6499c8f8';
+import { BODY } from './view.js?v=8e6499c8f8';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
-export const CORNER = IS_TUBE ? 0 : IS_NANO ? 4.3 : HAS_METAL_FRONT ? 6.7 : 6;
+export const CORNER = IS_TUBE ? 0 : IS_NANO ? 4.3 : IS_NANO_3 ? 4.6 : HAS_METAL_FRONT ? 6.7 : 6;
 // For the tubes, the size across and the depth give the shape: how round the sides are, and how thick the metal is.
 export const TUBE = IS_NANO_2 ? { corner: 3.1, thick: 0.45 } : { corner: 5.9, thick: 0.5 };
 export const LAYOUT = IS_MINI ? {
@@ -27,6 +27,12 @@ export const LAYOUT = IS_MINI ? {
   wheel: { y: 13.6, ring: 15.3, select: 6.7 },
   screenZ: BODY.front - 1.2,
   screenBorder: 0.95,
+  front: BODY.front,
+} : IS_NANO_3 ? {
+  window: { width: 44.3, height: 32.4, y: -14.7, corner: 1 }, // 4 mm from the top and from each side
+  wheel: { y: 17.4, ring: 13.45, select: 6.65 },
+  screenZ: BODY.front - 1.2,
+  screenBorder: 1.1,
   front: BODY.front,
 } : HAS_METAL_FRONT ? {
   window: { width: 52.6, height: 40.3, y: -27.4, corner: 1.1 },
@@ -74,7 +80,7 @@ const SEAM = 4.2; // where the steel meets the white and clear front
 // A flat front with the window and wheel holes really cut out, so their edges stay smooth.
 function plate(shape, z, alsoAt = []) {
   const { window: glass, wheel } = LAYOUT;
-  const split = IS_MINI ? -7.9 : IS_NANO ? -9 : IS_FLAT ? -2.5 : -9.5;
+  const split = IS_MINI ? -7.9 : IS_NANO ? -9 : IS_NANO_3 ? 2.7 : IS_FLAT ? -2.5 : -9.5;
   const outer = boxDistance(shape);
   const hole = boxDistance({ halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner });
   const reach = (inside, y, angle) => {
@@ -126,8 +132,8 @@ function clickWheel(front) {
 // The models with a dock connector: a white front on a steel back. It is rounded all the way to its edges, or on the later ones flat.
 function dockParts() {
   const { window: glass, front, screenZ } = LAYOUT;
-  const [seam, lip, bend] = IS_NANO ? [0.5, front - 0.18, 1.5] : [HAS_METAL_FRONT ? 3.15 : IS_FLAT ? 3.05 : HAS_CLICK_WHEEL ? front - 4.7 : 2.95, front - 0.18, HAS_METAL_FRONT ? 2.2 : HAS_CLICK_WHEEL ? 3 : 3.95];
-  const [inset, round] = HAS_METAL_FRONT ? [3.7, 0.99] : IS_FLAT ? [0.6, 0.6] : [3.2, 4]; // how far in and how far back the front's edges curve
+  const [seam, lip, bend] = IS_NANO ? [0.5, front - 0.18, 1.5] : IS_NANO_3 ? [1.75, front - 0.18, 2] : [HAS_METAL_FRONT ? 3.15 : IS_FLAT ? 3.05 : HAS_CLICK_WHEEL ? front - 4.7 : 2.95, front - 0.18, HAS_METAL_FRONT ? 2.2 : HAS_CLICK_WHEEL ? 3 : 3.95];
+  const [inset, round] = IS_NANO_3 ? [3.2, 1.7] : HAS_METAL_FRONT ? [3.7, 0.99] : IS_FLAT ? [0.6, 0.6] : [3.2, 4]; // how far in and how far back the front's edges curve
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };
   const shell = { halfWidth: box.halfWidth - 0.08, halfHeight: box.halfHeight - 0.08, corner: CORNER - 0.08 };
   const flat = { halfWidth: shell.halfWidth - inset + 0.03, halfHeight: shell.halfHeight - inset + 0.03, corner: shell.corner - inset + 0.03 };
@@ -136,14 +142,14 @@ function dockParts() {
   const top = HAS_CLICK_WHEEL ? plate(flat, front, corners) : face([0, glass.y], boxDistance(hole), boxDistance(flat), front, corners);
   const pane = (z) => cap({ ...hole, y: 0 }, 0, z, 1).map((v) => v.with(1, v[1] + glass.y));
   return {
-    panel: { kind: 'panel', vertices: [...wall(shell, [...straight(seam, front - round), ...curve(inset, front - round, round, 1, HAS_METAL_FRONT ? 2 / 3 : 0)]), ...top, ...wall(hole, straight(lip, front), -1)] },
+    panel: { kind: 'panel', vertices: [...wall(shell, [...straight(seam, front - round), ...curve(inset, front - round, round, 1, IS_NANO_3 ? 1 / 3 : HAS_METAL_FRONT ? 2 / 3 : 0)]), ...top, ...wall(hole, straight(lip, front), -1)] },
     surround: { kind: 'fitting', vertices: dye([...wall(hole, straight(screenZ, lip), -1)], [0.065, 0.06, 0.058, 0]) },
     screen: { kind: 'screen', vertices: pane(screenZ) },
     ...(HAS_CLICK_WHEEL ? clickWheel(front) : {}),
     ...dockPorts(),
     ...plugParts(),
     cable: dockCable(),
-    steel: { kind: 'steel', vertices: [...wall(box, straight(seam, bend - BODY.back)), ...dome(box, bend - BODY.back, bend), ...band(box, { halfWidth: IS_NANO ? box.halfWidth - 1.2 : 29.3, halfHeight: box.halfHeight - 1.2, corner: IS_NANO ? CORNER - 1.2 : 4.8 }, seam - 0.02)] },
+    steel: { kind: 'steel', vertices: [...wall(box, straight(seam, bend - BODY.back)), ...dome(box, bend - BODY.back, bend, IS_NANO_3 ? 3.5 : 7), ...band(box, { halfWidth: HAS_JACK_BELOW ? box.halfWidth - 1.2 : 29.3, halfHeight: box.halfHeight - 1.2, corner: HAS_JACK_BELOW ? CORNER - 1.2 : 4.8 }, seam - 0.02)] },
     clear: { kind: 'clear', vertices: pane(front) },
   };
 }

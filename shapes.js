@@ -70,10 +70,10 @@ export function spin(profile, { x = 0, y = 0, from = 0, to = 360, gap = 0 } = {}
   return [...top, ...ends];
 }
 
-// The steel's back: it leaves the sides steeply and flattens out over `reach`, as the photos of real units show, without a crease
+// The steel's back: it leaves the sides steeply and flattens out over "reach", as the photos of real units show, without a crease
 // anywhere, so reflections flow around it.
-export function dome({ halfWidth, halfHeight, corner }, from, depth) {
-  const [reach, rounder, power] = [7, -0.45, 3];
+export function dome({ halfWidth, halfHeight, corner }, from, depth, reach = 7) {
+  const [rounder, power] = [-0.45, 3];
   const at = (part, o) => {
     const inset = reach * part ** 2;
     const grown = corner + rounder * inset;
