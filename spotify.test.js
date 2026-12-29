@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFollower, songsOf } from './spotify.js?v=6bfee2b972';
+import { createFollower, songsOf } from './spotify.js?v=723420de59';
 
 const settle = () => new Promise((done) => setImmediate(done));
 
@@ -102,4 +102,7 @@ test('only songs that Spotify can play are listed', () => {
   const entries = [{ track }, { item: track }, { item: null }, null, { item: { ...track, is_local: true } }, { item: { ...track, type: 'episode' } }, { item: { ...track, is_playable: false } }];
   const song = { title: 'Song', artist: 'A, B', mainArtist: 'A', album: 'L', seconds: 61.5, uri: 'u', link: 'https://x' };
   assert.deepEqual(songsOf(entries), [song, song]);
+  const images = [640, 300, 64].map((width) => ({ width, url: `${width}` }));
+  assert.equal(songsOf([{ item: { ...track, album: { name: 'L', images } } }])[0].cover, '300');
+  assert.equal(songsOf([{ item: { ...track, album: { name: 'L', images: images.slice(2) } } }])[0].cover, '64');
 });

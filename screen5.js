@@ -1,11 +1,12 @@
 // Draws the iPod's state for the color screen of the fifth generation: 320 x 240 pixels, each one word with red in its lowest byte.
 // Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
-import { START_LOGO } from './brands.js?v=6bfee2b972';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=6bfee2b972';
-import { distance } from './clock.js?v=6bfee2b972';
-import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=6bfee2b972';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=6bfee2b972';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=6bfee2b972';
+import { START_LOGO } from './brands.js?v=723420de59';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=723420de59';
+import { distance } from './clock.js?v=723420de59';
+import { coverOf } from './covers.js?v=723420de59';
+import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=723420de59';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=723420de59';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=723420de59';
 
 export const WIDTH = 320;
 export const HEIGHT = 240;
@@ -27,6 +28,7 @@ const BASELINE = 18; // within a row
 const MARGIN = 12;
 const SCROLLBAR = { x: 308, wide: 12 };
 const ART = { x: 14, y: 60, size: 96 };
+const BARE = { x: 13, wide: 294 };
 const SONG = { x: 119, wide: 191, lines: [87, 116, 145] };
 const PROGRESS = { x: 19, y: 182, wide: 281, high: 14 };
 const TIMES_Y = 218;
@@ -62,29 +64,6 @@ const star = (x, y, size) => {
   const pieces = [polygon([1, 3, 5, 7, 9].map(inner)), ...[0, 2, 4, 6, 8].map((i) => polygon([corner(i, size), inner(i + 1), inner(i - 1)]))];
   return (px, py) => Math.min(...pieces.map((away) => away(px, py)));
 };
-
-// The same picture for the same album, every time.
-function artOf(album) {
-  let seed = [...album].reduce((sum, char) => (sum * 31 + char.codePointAt(0)) >>> 0, 7);
-  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 2 ** 32; };
-  const color = (light) => { const hue = random() * 6; return [0, 4, 2].map((turn) => 255 * light * (0.45 + 0.55 * Math.min(Math.max(Math.abs(((hue + turn) % 6) - 3) - 1, 0), 1))); };
-  const [above, below] = [color(0.95), color(0.45)];
-  const discs = Array.from({ length: 5 }, () => ({ x: random(), y: random(), radius: 0.1 + random() * 0.3, ring: random() < 0.5, color: color(0.9) }));
-  return (x, y) => discs.reduce((under, disc) => {
-    const away = Math.hypot(x - disc.x, y - disc.y) - disc.radius;
-    return mix(under, disc.color, 0.85 * Math.min(Math.max(0.5 - (disc.ring ? Math.abs(away) - 0.02 : away) * 96, 0), 1));
-  }, mix(above, below, y));
-}
-const pictures = new Map();
-function artPixels(album, size) {
-  const key = `${size} ${album}`;
-  if (pictures.has(key)) return pictures.get(key);
-  if (pictures.size > 20) pictures.clear();
-  const art = artOf(album);
-  const pixels = Array.from({ length: size * size }, (_, i) => art(((i % size) + 0.5) / size, (Math.floor(i / size) + 0.5) / size));
-  pictures.set(key, pixels);
-  return pixels;
-}
 
 export function draw(ipod) {
   const words = new Uint32Array(WIDTH * HEIGHT).fill(0xffffffff);
@@ -298,14 +277,14 @@ export function draw(ipod) {
     }
   }
 
-  function drawArt(album, left, top, size) {
+  function drawArt(pixels, left, top, size) {
     shape([left - 6, top - 4, left + size + 6, top + size + 9], rounded(left, top + 3, size, size, 2), BLACK, 0.4, 7);
-    artPixels(album, size).forEach((color, i) => plot(left + (i % size), top + Math.floor(i / size), color));
+    pixels.forEach((color, i) => plot(left + (i % size), top + Math.floor(i / size), color));
   }
 
-  function scrolling(string, y) {
-    const { x, wide } = SONG;
+  function scrolling(string, y, hasArt) {
     const long = measure(string, LINE);
+    const { x, wide } = hasArt ? SONG : long < BARE.wide ? { x: (WIDTH - long) / 2, wide: long } : BARE; // without a cover, in the middle
     if (ipod.simulator.underlined) fill(x, y + 3, Math.round(Math.min(long, wide)), 1, BLACK);
     if (long <= wide) return text(string, x, y, BLACK, LINE);
     const round = long + SCROLL_GAP;
@@ -318,10 +297,12 @@ export function draw(ipod) {
   function drawNowPlaying() {
     const { queue } = ipod;
     const song = nowPlaying(ipod);
-    if (queue.art) return drawArt(song.album ?? song.title, (WIDTH - 200) / 2, 32, 200);
+    const large = queue.art && coverOf(song, 200);
+    if (large) return drawArt(large, (WIDTH - 200) / 2, 32, 200);
+    const small = coverOf(song, ART.size);
     text(`${queue.index + 1} of ${queue.list.length}`, 13, 47, BLACK, LINE);
-    drawArt(song.album ?? song.title, ART.x, ART.y, ART.size);
-    [song.title, song.artist, song.album].forEach((line, i) => line && scrolling(line, SONG.lines[i]));
+    if (small) drawArt(small, ART.x, ART.y, ART.size);
+    [song.title, song.artist, song.album].forEach((line, i) => line && scrolling(line, SONG.lines[i], small !== undefined));
     if (ipod.settings.repeat !== 'Off') drawRepeat(252, 33);
     if (ipod.settings.shuffle !== 'Off') drawShuffle(280, 33);
 

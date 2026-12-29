@@ -1,7 +1,7 @@
 // The smooth lettering of the color screen, drawn from scratch after the lettering in Apple's guide: a humanist sans serif with thick
 // uprights, thinner crossbars and ends cut square. Places are in pixels at size 18, from the left end of the baseline, with y going down.
-import { distance } from './clock.js?v=6bfee2b972';
-import { plain } from './font.js?v=6bfee2b972';
+import { distance } from './clock.js?v=723420de59';
+import { plain } from './font.js?v=723420de59';
 
 const DRAWN_AT = 18;
 export const BOLD = 2.45; // how wide an upright is

@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=6bfee2b972">
-<link rel="apple-touch-icon" href="icon.png?v=6bfee2b972">
+<link rel="icon" href="icon.png?v=723420de59">
+<link rel="apple-touch-icon" href="icon.png?v=723420de59">
 <title>Music player</title>
 <script>try { document.documentElement.className = { 3: 'dock third', 4: 'dock fourth', 5: 'dock fifth' }[JSON.parse(localStorage.getItem('ipod-1g')).model] ?? ''; } catch { /* the first */ }</script>
 <style>
@@ -37,10 +37,10 @@
   .front { transform: translateZ(calc(var(--half) * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=6bfee2b972) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
-  .third .front { background-image: url(front3.webp?v=6bfee2b972); }
-  .fourth .front { background-image: url(front4.webp?v=6bfee2b972); }
-  .fifth .front { background-image: url(front5.webp?v=6bfee2b972); }
+  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=723420de59) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .third .front { background-image: url(front3.webp?v=723420de59); }
+  .fourth .front { background-image: url(front4.webp?v=723420de59); }
+  .fifth .front { background-image: url(front5.webp?v=723420de59); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -161,22 +161,22 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=6bfee2b972';
-  import * as grayScreen from './screen.js?v=6bfee2b972';
-  import * as colorScreen from './screen5.js?v=6bfee2b972';
-  import { createBody, outOf, pluggedAt } from './body.js?v=6bfee2b972';
-  import { createPress } from './press.js?v=6bfee2b972';
-  import { createSound } from './sound.js?v=6bfee2b972';
-  import { applyTuning, tuning } from './tuning.js?v=6bfee2b972';
-  import { createTilt } from './tilt.js?v=6bfee2b972';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=6bfee2b972';
-  import { LAYOUT } from './model.js?v=6bfee2b972';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=6bfee2b972';
-  import { NAME } from './brands.js?v=6bfee2b972';
-  import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=6bfee2b972';
-  import { ASIDE, JACK_X } from './ports.js?v=6bfee2b972';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=6bfee2b972';
-  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=6bfee2b972';
+  import { VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=723420de59';
+  import * as grayScreen from './screen.js?v=723420de59';
+  import * as colorScreen from './screen5.js?v=723420de59';
+  import { createBody, outOf, pluggedAt } from './body.js?v=723420de59';
+  import { createPress } from './press.js?v=723420de59';
+  import { createSound } from './sound.js?v=723420de59';
+  import { applyTuning, tuning } from './tuning.js?v=723420de59';
+  import { createTilt } from './tilt.js?v=723420de59';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=723420de59';
+  import { LAYOUT } from './model.js?v=723420de59';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=723420de59';
+  import { NAME } from './brands.js?v=723420de59';
+  import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=723420de59';
+  import { ASIDE, JACK_X } from './ports.js?v=723420de59';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=723420de59';
+  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=723420de59';
 
   const { WIDTH, HEIGHT, draw } = HAS_COLOR ? colorScreen : grayScreen;
   const PIXELS_PER_SCROLL_COUNT = 12;

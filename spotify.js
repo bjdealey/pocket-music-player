@@ -1,7 +1,7 @@
 // Plays the listener's own Spotify songs. Needs Spotify Premium, and a listener whom the app's owner has added on Spotify's
 // site. Anyone else can use a Spotify app of their own: own-app.html.
 // Spotify's audio may not be mixed with other sound, so sound.js stays silent while it plays.
-import { groupBy, sortedByTitle } from './library.js?v=6bfee2b972';
+import { groupBy, sortedByTitle } from './library.js?v=723420de59';
 
 // From developer.spotify.com/dashboard. Not a secret: every visitor's browser sends it. Empty hides everything about Spotify.
 export const CLIENT_ID = 'b3cba2a6e8994eec849cd17ead0592b0';
@@ -15,6 +15,7 @@ const LONGEST_WAIT_SECONDS = 10;
 const DRIFT_SECONDS = 1.5;
 const END_SECONDS = 3;
 const START_MS = 15000; // longer than this, and the song will not play at all
+const COVER_PIXELS = 200;
 const SETTLE_MS = 1500; // Spotify's reports lag behind our commands
 
 const read = (store, key = STORED) => { try { return JSON.parse(store.getItem(key)); } catch { return null; } };
@@ -107,6 +108,7 @@ export const songsOf = (entries) => entries.map((entry) => entry?.item ?? entry?
   .filter((track) => track?.type === 'track' && !track.is_local && track.is_playable !== false)
   .map(({ name, artists, album, duration_ms, uri, external_urls }) => ({
     title: name, artist: artists.map((artist) => artist.name).join(', '), mainArtist: artists[0]?.name, album: album.name, seconds: duration_ms / 1000, uri, link: external_urls.spotify,
+    ...(album.images?.length && { cover: (album.images.findLast(({ width }) => width >= COVER_PIXELS) ?? album.images[0]).url }), // widest first
   }));
 
 // A playlist's songs are fetched when it is first opened or played, so that a page load does not cost hundreds of requests.
