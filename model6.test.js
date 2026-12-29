@@ -1,0 +1,161 @@
+// The checks for the sixth generation. Which one a page shows is read when its modules load, so this needs a file of its own.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":6}' }, configurable: true });
+const { LAYOUT, buildParts } = await import('./model.js');
+const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js');
+const { VERSIONS, buttonDown, buttonUp, createIpod, current, press, rotate, rowsOf, switchVersion, tick } = await import('./ipod.js');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js');
+const { LIGHT, eachPixel, measure } = await import('./smooth.js');
+const { BODY, LCD } = await import('./view.js');
+
+const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
+const bounds = (...names) => [0, 1, 2].map((axis) => {
+  const values = names.flatMap((name) => [...parts[name].filter((_, i) => i % FLOATS_PER_VERTEX === axis)]);
+  return values.reduce(([low, high], value) => [Math.min(low, value), Math.max(high, value)], [Infinity, -Infinity]);
+});
+const near = (actual, expected, within = 0.02) => actual.flat().forEach((value, i) => assert.ok(Math.abs(value - expected.flat()[i]) < within, `${actual} is not ${expected}`));
+const labels = (ipod) => rowsOf(ipod).map(({ label }) => label);
+// Opens rows by their labels, one after the other, from the main menu.
+const open = (ipod, ...names) => {
+  while (current(ipod).id !== 'main') press(ipod, 'menu');
+  for (const name of names) {
+    current(ipod).selected = labels(ipod).indexOf(name);
+    assert.ok(current(ipod).selected >= 0, `${name} is not on ${current(ipod).id}`);
+    press(ipod, 'select');
+  }
+};
+const colorAt = (words, x, y) => [0, 8, 16].map((shift) => (words[y * WIDTH + x] >>> shift) & 255);
+
+const PLAIN = { size: 17.3, weight: 2.4, face: 'plain' };
+
+test('the shell has the published size, in aluminium in front of steel', () => {
+  near(bounds('steel', 'panel'), [[-30.9, 30.9], [-51.75, 51.75], [-5.25, 5.25]]);
+  near([bounds('steel')[2][1]], [bounds('panel')[2][0]]);
+});
+
+test('window, wheel and Select are centered, and the pixels fit in the window', () => {
+  const { window: glass, wheel } = LAYOUT;
+  near(bounds('wheel').slice(0, 2), [[-19.05, 19.05], [wheel.y - 19.05, wheel.y + 19.05]]);
+  near(bounds('select').slice(0, 2), [[-6.95, 6.95], [wheel.y - 6.95, wheel.y + 6.95]]);
+  assert.ok(LCD.mm < glass.width && (LCD.mm * LCD.down) / LCD.across < glass.height);
+  assert.deepEqual([LCD.across, LCD.down], [WIDTH, HEIGHT]);
+});
+
+test('every opening lies in the flat part of the steel, the jack at the right and Hold in its slot at the left', () => {
+  for (const name of ['ports', 'jack', 'dock']) {
+    const [, , z] = bounds(name);
+    assert.ok(z[0] > 2.2 - BODY.back && z[1] < bounds('steel')[2][1], `${name}: ${z}`);
+  }
+  near([bounds('jack')[0].reduce((a, b) => (a + b) / 2)], [JACK_X]);
+  const [x] = bounds('hold');
+  assert.ok(x[1] <= SLOT[1] && x[0] + HOLD_TRAVEL_MM >= SLOT[0], `${x}`);
+});
+
+test('every vertex is a real number with a unit normal', () => {
+  for (const [name, vertices] of Object.entries(parts)) {
+    assert.ok(vertices.every(Number.isFinite), name);
+    for (let i = 0; i < vertices.length; i += FLOATS_PER_VERTEX) assert.ok(Math.abs(Math.hypot(...vertices.subarray(i + 3, i + 6)) - 1) < 0.35, name);
+  }
+});
+
+test('every row on every screen opens, and every screen can be drawn', () => {
+  assert.deepEqual(VERSIONS, ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2']);
+  const ipod = createIpod();
+  const seen = new Set();
+  const visit = (screen) => {
+    const name = screen.id + (screen.title ?? '') + (screen.card ?? '');
+    if (seen.has(name) || screen.id === 'brick') return;
+    seen.add(name);
+    const shown = { selected: 0, top: 0, at: 0, ...screen };
+    if (screen.id !== 'nowPlaying') {
+      ipod.stack = [shown];
+      assert.equal(draw(ipod).length, WIDTH * HEIGHT);
+    }
+    for (const row of rowsOf(ipod, shown)) {
+      assert.ok(row.label ?? row.value !== undefined, name);
+      if (row.open) visit({ day: new Date(2007, 8, 5), ...row.open });
+    }
+  };
+  visit({ id: 'main' });
+  assert.ok(seen.size > 30, `${seen.size}`);
+});
+
+test('Cover Flow glides to the album that the wheel or Next chooses, and Select turns it round to its songs', () => {
+  const ipod = createIpod();
+  open(ipod, 'Music', 'Cover Flow');
+  rotate(ipod, 96 / 4);
+  press(ipod, 'next');
+  const { selected } = current(ipod);
+  assert.ok(selected >= 2, `${selected}`);
+  tick(ipod, 0.05);
+  assert.ok(current(ipod).at > 0 && current(ipod).at < selected);
+  for (let i = 0; i < 40; i++) tick(ipod, 0.1);
+  assert.equal(current(ipod).at, selected);
+  const album = rowsOf(ipod)[selected].label;
+  press(ipod, 'select');
+  assert.equal(current(ipod).card, album);
+  tick(ipod, 1);
+  assert.equal(current(ipod).turned, 1);
+  press(ipod, 'select');
+  for (let i = 0; i < 10; i++) tick(ipod, 0.1);
+  assert.equal(current(ipod).id, 'nowPlaying');
+  assert.equal(ipod.queue.list[ipod.queue.index].album, album);
+});
+
+test('Select on Now Playing goes from the time to the place, the stars and shuffle, which the wheel changes', () => {
+  const ipod = createIpod();
+  open(ipod, 'Shuffle Songs');
+  const song = ipod.queue.list[ipod.queue.index];
+  const before = ipod.settings.shuffle;
+  const steps = [];
+  for (let i = 0; i < 4; i++) {
+    press(ipod, 'select');
+    steps.push(['scrubbing', 'art', 'rating', 'shuffling'].filter((name) => ipod.queue[name]).join());
+    if (ipod.queue.shuffling) rotate(ipod, before === 'Off' ? 96 : -96);
+  }
+  assert.deepEqual(steps, ['scrubbing', 'rating', 'shuffling', '']);
+  assert.notEqual(ipod.settings.shuffle, before);
+  assert.equal(ipod.queue.list[ipod.queue.index], song);
+});
+
+test('the Music menu shows what Music Menu has on', () => {
+  const ipod = createIpod();
+  open(ipod, 'Settings', 'Music Menu', 'Genres');
+  open(ipod, 'Music');
+  assert.ok(!labels(ipod).includes('Genres') && labels(ipod).includes('Composers'));
+});
+
+test('Select turns the page of About, which keeps every line', () => {
+  const ipod = createIpod();
+  open(ipod, 'Settings', 'About');
+  const first = labels(ipod);
+  press(ipod, 'select');
+  assert.ok(first.includes('Songs') && !labels(ipod).includes('Songs') && labels(ipod).includes('Capacity'));
+});
+
+test('menus fill the left half only, and other lists the whole width', () => {
+  const ipod = createIpod();
+  const isBlue = (words, x) => { const [red, , blue] = colorAt(words, x, 32); return blue > 180 && red < 90; };
+  assert.deepEqual([130, 250].map((x) => isBlue(draw(ipod), x)), [true, false]);
+  open(ipod, 'Music', 'Songs');
+  assert.deepEqual([130, 250].map((x) => isBlue(draw(ipod), x)), [true, true]);
+  ipod.on = false;
+  assert.ok(draw(ipod).every((word) => word === 0xff000000));
+});
+
+test('every letter of the second set has ink of its own, no wider than it says, and accents do not move the next', () => {
+  for (const style of [PLAIN, { ...PLAIN, weight: LIGHT }]) {
+    for (let code = 33; code < 127; code++) {
+      const char = String.fromCharCode(code);
+      let [ink, right] = [0, 0];
+      eachPixel(char, style, (x, y, part) => { ink += part; right = Math.max(right, x); });
+      assert.ok(ink > 1, char);
+      assert.ok(right <= measure(char, style) + 2, `${char}: ${right}`);
+    }
+    for (const char of 'éóñÉÅçş') assert.equal(measure(char, style), measure(char.normalize('NFD')[0], style), char);
+  }
+  assert.notEqual(measure('Shuffle Songs', PLAIN), measure('Shuffle Songs', { ...PLAIN, face: undefined }));
+});

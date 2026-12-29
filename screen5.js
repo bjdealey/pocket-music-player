@@ -1,31 +1,32 @@
-// Draws the iPod's state for the color screen of the fifth generation: 320 x 240 pixels, each one word with red in its lowest byte.
-// Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
-import { START_LOGO } from './brands.js?v=ec0ea17a16';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=ec0ea17a16';
-import { distance } from './clock.js?v=ec0ea17a16';
-import { coverOf } from './covers.js?v=ec0ea17a16';
-import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=ec0ea17a16';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=ec0ea17a16';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=ec0ea17a16';
+// Draws the iPod's state for the color screens. What only the sixth generation shows is in screen6.js, and what this file does
+// otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
+import { START_LOGO } from './brands.js?v=088b0a33b9';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=088b0a33b9';
+import { coverOf } from './covers.js?v=088b0a33b9';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=088b0a33b9';
+import { HAS_METAL_FRONT } from './generation.js?v=088b0a33b9';
+import { VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=088b0a33b9';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=088b0a33b9';
+import * as plain from './screen6.js?v=088b0a33b9';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=088b0a33b9';
+export { HEIGHT, WIDTH };
 
-export const WIDTH = 320;
-export const HEIGHT = 240;
-const BLACK = [0, 0, 0];
-const WHITE = [255, 255, 255];
 const INK = [36, 36, 38]; // the signs beside the song
 const GRAY = [140, 144, 150];
-const TITLE = { size: 15.9, weight: REGULAR };
-const ROW = { size: 18, weight: BOLD };
-const LINE = { size: 18, weight: REGULAR };
-const SMALL = { size: 15, weight: REGULAR };
-const BIG = { size: 54, weight: BOLD };
+const { TITLE, ROW, LINE, SMALL, BIG } = HAS_METAL_FRONT ? plain : {
+  TITLE: { size: 15.9, weight: REGULAR },
+  ROW: { size: 18, weight: BOLD },
+  LINE: { size: 18, weight: REGULAR },
+  SMALL: { size: 15, weight: REGULAR },
+  BIG: { size: 54, weight: BOLD },
+};
 
 const BAR_HIGH = 23;
-const LIST_Y = 24;
-const ROW_HEIGHT = 24;
+const LIST_Y = HAS_METAL_FRONT ? plain.BAR_HIGH : 24;
+const ROW_HEIGHT = HAS_METAL_FRONT ? 24.8 : 24;
 const LINE_HEIGHT = 21;
-const BASELINE = 18; // within a row
-const MARGIN = 12;
+const BASELINE = HAS_METAL_FRONT ? 16 : 18; // within a row
+const MARGIN = HAS_METAL_FRONT ? 6 : 12;
 const SCROLLBAR = { x: 308, wide: 12 };
 const ART = { x: 14, y: 60, size: 96 };
 const BARE = { x: 13, wide: 294 };
@@ -37,79 +38,9 @@ const SCROLL_WAIT = 2;
 const SCROLL_SPEED = 45;
 const SCROLL_GAP = 45;
 
-const mix = (a, b, part) => a.map((from, i) => from + (b[i] - from) * part);
-// A color that changes down a shape, from place and color pairs.
-const shaded = (...stops) => (x, y) => {
-  const next = stops.findIndex(([at]) => at > y);
-  if (next === 0) return stops[0][1];
-  if (next < 0) return stops.at(-1)[1];
-  const [[from, a], [to, b]] = [stops[next - 1], stops[next]];
-  return mix(a, b, (y - from) / (to - from));
-};
-// How far a place is from a shape's edge, less than 0 inside. A polygon must bulge everywhere, with its corners going clockwise.
-const polygon = (points) => (x, y) => Math.max(...points.map(([ax, ay], i) => {
-  const [bx, by] = points[(i + 1) % points.length];
-  return ((x - ax) * (by - ay) - (y - ay) * (bx - ax)) / Math.hypot(bx - ax, by - ay);
-}));
-const rounded = (left, top, wide, high, corner) => (x, y) => {
-  const [qx, qy] = [Math.abs(x - left - wide / 2) - wide / 2 + corner, Math.abs(y - top - high / 2) - high / 2 + corner];
-  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - corner;
-};
-const stroke = (width, ...lines) => (x, y) => Math.min(...lines.flatMap((line) => line.slice(1).map((end, i) => distance([x, y], line[i], end)))) - width / 2;
-
-// Five points around a pentagon.
-const star = (x, y, size) => {
-  const corner = (i, far) => [x + far * Math.sin((i * Math.PI) / 5), y - far * Math.cos((i * Math.PI) / 5)];
-  const inner = (i) => corner(i, size * 0.4);
-  const pieces = [polygon([1, 3, 5, 7, 9].map(inner)), ...[0, 2, 4, 6, 8].map((i) => polygon([corner(i, size), inner(i + 1), inner(i - 1)]))];
-  return (px, py) => Math.min(...pieces.map((away) => away(px, py)));
-};
-
 export function draw(ipod) {
-  const words = new Uint32Array(WIDTH * HEIGHT).fill(0xffffffff);
-  const bytes = new Uint8ClampedArray(words.buffer);
-  const plot = (x, y, color, part = 1) => {
-    if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT || part <= 0) return;
-    const at = (y * WIDTH + x) * 4;
-    for (let i = 0; i < 3; i++) bytes[at + i] += (color[i] - bytes[at + i]) * Math.min(part, 1);
-  };
-  const colorOf = (color, x, y) => (typeof color === 'function' ? color(x, y) : color);
-  const fill = (x, y, wide, high, color, part) => {
-    for (let dy = 0; dy < high; dy++) for (let dx = 0; dx < wide; dx++) plot(x + dx, y + dy, colorOf(color, x + dx, y + dy), part);
-  };
-  // Fills a shape with smooth edges, within a box. "soft" is over how many pixels its edge fades.
-  const shape = ([left, top, right, bottom], away, color, part = 1, soft = 1) => {
-    for (let y = top; y < bottom; y++) {
-      for (let x = left; x < right; x++) {
-        const cover = Math.min(Math.max(0.5 - away(x + 0.5, y + 0.5) / soft, 0), 1);
-        if (cover) plot(x, y, colorOf(color, x, y), cover * part);
-      }
-    }
-  };
-  // A picture of # signs, enlarged with its edges smoothed.
-  const enlarged = (rows, left, top, scale, color) => {
-    const at = (x, y) => (rows[y]?.[x] === '#' ? 1 : 0);
-    for (let y = 0; y < rows.length * scale; y++) {
-      for (let x = 0; x < rows[0].length * scale; x++) {
-        const [u, v] = [(x + 0.5) / scale - 0.5, (y + 0.5) / scale - 0.5];
-        const [i, j] = [Math.floor(u), Math.floor(v)];
-        const ink = (at(i, j) * (i + 1 - u) + at(i + 1, j) * (u - i)) * (j + 1 - v) + (at(i, j + 1) * (i + 1 - u) + at(i + 1, j + 1) * (u - i)) * (v - j);
-        plot(Math.round(left) + x, Math.round(top) + y, colorOf(color, x, y), (ink - 0.5) * scale + 0.5);
-      }
-    }
-  };
-  const text = (string, x, y, color = BLACK, style = ROW) => eachPixel(string, style, (dx, dy, part) => plot(Math.round(x) + dx, y + dy, color, part));
-  const fit = (string, width, style = ROW) => {
-    if (measure(string, style) <= width) return string;
-    let cut = string;
-    while (cut && measure(`${cut}...`, style) > width) cut = cut.slice(0, -1);
-    return `${cut.trimEnd()}...`;
-  };
-  const centered = (string, y, style = ROW, width = WIDTH - 2 * MARGIN, color = BLACK) => {
-    const fitted = fit(string, width, style);
-    text(fitted, (WIDTH - measure(fitted, style)) / 2, y, color, style);
-  };
-
+  const pen = penFor(ROW, MARGIN);
+  const { words, plot, fill, shape, enlarged, text, fit, centered } = pen;
   if (!ipod.on) return words.fill(0xff000000);
   if (ipod.booting) {
     enlarged(START_LOGO, (WIDTH - START_LOGO[0].length * 1.5) / 2, 72, 1.5, [70, 72, 76]);
@@ -118,10 +49,19 @@ export function draw(ipod) {
 
   const screen = current(ipod);
   const message = cableMessage(ipod);
-  drawTitle();
-  if (message) drawCable(message);
+  if (HAS_METAL_FRONT && !message) {
+    const half = plain.isHalf(screen);
+    if (half) plain.drawHalf(pen, ipod, screen);
+    const title = screen.game ? `${screen.game.balls}    ${screen.game.score}` : ipod.settings.timeInTitle === 'On' ? timeText(ipod.now()) : titleOf(screen);
+    plain.drawTitle(pen, ipod, half ? plain.HALF : WIDTH, title, (x, y) => enlarged(LOCK, x, y, 1.1, [56, 58, 62]));
+  } else if (!HAS_METAL_FRONT) drawTitle();
+  if (message && HAS_METAL_FRONT) plain.drawMessage(pen, titleOf({ id: 'main' }), message);
+  else if (message) drawCable(message);
   else if (screen.game) drawBrick(screen.game);
+  else if (screen.id === 'nowPlaying' && HAS_METAL_FRONT) plain.drawNowPlaying(pen, ipod, clock, scrolling);
   else if (screen.id === 'nowPlaying') drawNowPlaying();
+  else if (screen.id === 'coverFlow') plain.drawFlow(pen, ipod, screen);
+  else if (screen.card) plain.drawCard(pen, ipod, screen, VISIBLE_ROWS);
   else if (screen.id === 'clock') drawClock(ipod.now());
   else if (screen.id === 'calendar') drawCalendar(screen.day);
   else if (screen.id === 'contact') drawText(rowsOf(ipod), screen.top);
@@ -174,26 +114,33 @@ export function draw(ipod) {
 
   function drawList(rows, { selected, top }, listY = LIST_Y) {
     const scrolls = rows.length > VISIBLE_ROWS;
-    const plain = isPlain(screen);
-    const wide = scrolls ? SCROLLBAR.x : WIDTH;
+    const isHalf = HAS_METAL_FRONT && plain.isHalf(screen);
+    const edge = isHalf ? plain.HALF : WIDTH;
+    const wide = scrolls ? edge - SCROLLBAR.wide : edge;
     const right = wide - (scrolls ? 5 : 7);
     rows.slice(top, top + VISIBLE_ROWS).forEach((row, i) => {
-      const y = listY + i * ROW_HEIGHT;
+      const y = Math.round(listY + 0.2 + i * ROW_HEIGHT);
       if (row.centered) return centered(row.label, y + BASELINE);
-      const isSelected = !plain && top + i === selected;
+      const isSelected = !isPlain(screen) && top + i === selected;
       const color = isSelected ? WHITE : BLACK;
-      if (isSelected) fill(0, y, wide, ROW_HEIGHT, shaded([y, [100, 160, 234]], [y + ROW_HEIGHT - 2, [36, 100, 212]], [y + ROW_HEIGHT - 1, [44, 92, 176]]));
-      const extra = row.open ? 8 : row.value ? measure(row.value) : 0;
-      if (row.open) shape([right - 9, y + 4, right + 1, y + 19], stroke(2.4, [[right - 5, y + 6.3], [right - 0.7, y + 10.6], [right - 5, y + 14.9]]), color);
-      else if (row.value) text(row.value, right - extra, y + BASELINE, color);
+      if (isSelected && HAS_METAL_FRONT) fill(0, y, wide, 23, plain.rowBlue(y));
+      else if (isSelected) fill(0, y, wide, ROW_HEIGHT, shaded([y, [100, 160, 234]], [y + ROW_HEIGHT - 2, [36, 100, 212]], [y + ROW_HEIGHT - 1, [44, 92, 176]]));
+      const value = isHalf ? undefined : row.value; // the right half tells it
+      const isCheck = HAS_METAL_FRONT && (row.onMenu || row.onMusicMenu);
+      const extra = row.open ? 8 : isCheck ? 12 : value ? measure(value, ROW) : 0;
+      if (isCheck) {
+        if (value === 'On') shape([right - 14, y + 4, right + 1, y + 19], stroke(2.6, [[right - 11, y + 11.5], [right - 7.5, y + 15.5], [right - 1.5, y + 6.5]]), color);
+      } else if (row.open && HAS_METAL_FRONT) isSelected && shape([right - 9, y + 4, right + 4, y + 19], stroke(3, [[right - 4, y + 7.4], [right + 0.7, y + 12], [right - 4, y + 16.6]]), color);
+      else if (row.open) shape([right - 9, y + 4, right + 1, y + 19], stroke(2.4, [[right - 5, y + 6.3], [right - 0.7, y + 10.6], [right - 5, y + 14.9]]), color);
+      else if (value) text(value, right - extra, y + BASELINE, color);
       if (isSelected && Math.floor(ipod.flash * 8) % 2) return; // just added to the On-The-Go playlist
       text(fit(row.label, right - MARGIN - (extra && extra + 8)), MARGIN, y + BASELINE, color);
     });
-    if (scrolls) drawScrollbar(top, VISIBLE_ROWS, rows.length);
+    if (scrolls) drawScrollbar(top, VISIBLE_ROWS, rows.length, wide);
   }
 
-  function drawScrollbar(top, visible, all) {
-    const { x, wide } = SCROLLBAR;
+  function drawScrollbar(top, visible, all, x = SCROLLBAR.x) {
+    const { wide } = SCROLLBAR;
     const high = HEIGHT - LIST_Y;
     fill(x, LIST_Y, wide, high, (px) => mix([206, 210, 216], [244, 246, 248], Math.min((px - x) / 6, 1)));
     const thumb = Math.max(Math.round((high * visible) / all), 16);
@@ -282,15 +229,16 @@ export function draw(ipod) {
     pixels.forEach((color, i) => plot(left + (i % size), top + Math.floor(i / size), color));
   }
 
-  function scrolling(string, y, hasArt) {
-    const long = measure(string, LINE);
-    const { x, wide } = hasArt ? SONG : long < BARE.wide ? { x: (WIDTH - long) / 2, wide: long } : BARE; // without a cover, in the middle
-    if (ipod.simulator.underlined) fill(x, y + 3, Math.round(Math.min(long, wide)), 1, BLACK);
-    if (long <= wide) return text(string, x, y, BLACK, LINE);
+  // Without an area to stay in, it stands in the middle.
+  function scrolling(string, y, area, style = LINE, color = BLACK) {
+    const long = measure(string, style);
+    const { x, wide } = area ?? (long < BARE.wide ? { x: (WIDTH - long) / 2, wide: long } : BARE);
+    if (ipod.simulator.underlined) fill(x, y + 3, Math.round(Math.min(long, wide)), 1, color);
+    if (long <= wide) return text(string, x, y, color, style);
     const round = long + SCROLL_GAP;
     const moved = Math.max((ipod.queue.shownFor % (SCROLL_WAIT + round / SCROLL_SPEED)) - SCROLL_WAIT, 0) * SCROLL_SPEED;
     for (const start of [x - moved, x - moved + round]) {
-      if (start < x + wide) eachPixel(string, LINE, (dx, dy, part) => { const at = Math.round(start) + dx; if (at >= x && at < x + wide) plot(at, y + dy, BLACK, part); });
+      if (start < x + wide) eachPixel(string, style, (dx, dy, part) => { const at = Math.round(start) + dx; if (at >= x && at < x + wide) plot(at, y + dy, color, part); });
     }
   }
 
@@ -302,7 +250,7 @@ export function draw(ipod) {
     const small = coverOf(song, ART.size);
     text(`${queue.index + 1} of ${queue.list.length}`, 13, 47, BLACK, LINE);
     if (small) drawArt(small, ART.x, ART.y, ART.size);
-    [song.title, song.artist, song.album].forEach((line, i) => line && scrolling(line, SONG.lines[i], small !== undefined));
+    [song.title, song.artist, song.album].forEach((line, i) => line && scrolling(line, SONG.lines[i], small === undefined ? undefined : SONG));
     if (ipod.settings.repeat !== 'Off') drawRepeat(252, 33);
     if (ipod.settings.shuffle !== 'Off') drawShuffle(280, 33);
 
@@ -338,6 +286,7 @@ export function draw(ipod) {
 
   // How far along something is: a song, the volume or one of the simulator's values.
   function drawBar(part, y, scrubbing = false) {
+    if (HAS_METAL_FRONT) return plain.drawProgress(pen, part, false, { ...PROGRESS, y });
     const { x, wide, high } = PROGRESS;
     fill(x, y + high, wide, 3, shaded([y + high, [186, 188, 192]], [y + high + 2, [240, 240, 242]]));
     fill(x, y, wide, high, shaded([y, [226, 228, 230]], [y + 5, [238, 238, 240]], [y + 6, [212, 214, 218]], [y + 8, [240, 241, 242]], [y + high - 1, [250, 250, 250]]));

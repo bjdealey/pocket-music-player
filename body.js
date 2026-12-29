@@ -1,13 +1,13 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=ec0ea17a16';
-import { BODY, EYE, LCD, axes } from './view.js?v=ec0ea17a16';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=ec0ea17a16';
-import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=ec0ea17a16';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=ec0ea17a16';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=ec0ea17a16';
-import { DOCK, JACK, REMOTE } from './ports3.js?v=ec0ea17a16';
-import { paintRoom } from './room.js?v=ec0ea17a16';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=ec0ea17a16';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=088b0a33b9';
+import { BODY, EYE, LCD, axes } from './view.js?v=088b0a33b9';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=088b0a33b9';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=088b0a33b9';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=088b0a33b9';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=088b0a33b9';
+import { DOCK, JACK, REMOTE } from './ports3.js?v=088b0a33b9';
+import { paintRoom } from './room.js?v=088b0a33b9';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=088b0a33b9';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
@@ -163,7 +163,18 @@ float printShadow() {
   }
   return ink / 256.;
 }`;
-const PANEL = HAS_CLICK_WHEEL ? `// The sides of the well that the wheel lies in, and the soft shade of its edge.
+// Aluminium, blasted with fine beads: a dull metal with a grain that fades where screen pixels are too few to draw it.
+const ALUMINIUM = !HAS_METAL_FRONT ? '' : `
+    vec2 bead = (own.xy - (own.z - ${float(LAYOUT.front)}) * ownNormal.xy) * 11.; // so that it does not streak round the edge
+    float shown = 1. - smoothstep(.35, 1.1, max(fwidth(bead.x), fwidth(bead.y)));
+    vec2 speck = vec2(grain(bead), grain(bead + 57.)) - .5;
+    n = normalize(n + turn * vec3(speck, 0.) * .05 * shown);
+    color = vec3(.90, .895, .89) * (1. + .1 * shown * speck.x);
+    metal = 1.;
+    rough = .72;
+    blasted = true;`;
+const PANEL = HAS_CLICK_WHEEL ? `${ALUMINIUM}
+    // The sides of the well that the wheel lies in, and the soft shade of its edge.
     float beside = length(fromWheel) - ${float(LAYOUT.wheel.ring)};
     if (own.z > 0. && beside < .2 && ownNormal.z < .5) open = mix(.45, .85, smoothstep(-.5, 0., own.z - ${float(LAYOUT.front)}));
     else if (ownNormal.z > .99) open = 1. - .08 * near(beside, .05, .7);` : HAS_DOCK ? `if (ownNormal.z > .99) {
@@ -188,10 +199,11 @@ const PANEL = HAS_CLICK_WHEEL ? `// The sides of the well that the wheel lies in
     } else if (beside < .2) open = mix(OUTER_GAP, 1., smoothstep(-.2, 0., own.z - ${float(LAYOUT.front)}));
     if (ownNormal.y < -.9) color *= (1. - .4 * printShadow()) * besidePlugs(own.xz);`;
 const WHEEL = HAS_CLICK_WHEEL ? `  } else if (kind == 5) {
-    // Flat gray plastic with a dull surface, and white print.
-    color = mix(${HAS_COLOR ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)'}, vec3(.95), ${inked('ring', 'own.xy')});
+    // Flat plastic with a dull surface: gray with white print, or on the sixth white with gray print.
+    color = mix(${HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : HAS_COLOR ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)'}, ${HAS_METAL_FRONT ? 'vec3(.50, .525, .55)' : 'vec3(.95)'}, ${inked('ring', 'own.xy')});
     rough = .55;
-` : HAS_DOCK ? '' : `  } else if (kind == 4) {
+${HAS_METAL_FRONT ? `  } else if (kind == 4) {${ALUMINIUM}
+` : ''}` : HAS_DOCK ? '' : `  } else if (kind == 4) {
     color = mix(color, vec3(.56, .56, .565), ${inked('ring', 'own.xy')});
   } else if (kind == 5) {
     float c = cos(turned), s = sin(turned);
@@ -488,7 +500,7 @@ void main() {
 
   vec3 color = vec3(.955, .957, .955);
   float metal = 0., rough = .05, open = 1., glow = 0.;
-  if (kind == 0) {
+${HAS_METAL_FRONT ? '  bool blasted = false;\n' : ''}  if (kind == 0) {
     color = dyed.rgb;
     metal = dyed.a;
     rough = .22;
@@ -525,7 +537,12 @@ ${SHADES}  vec3 r = reflect(-toEye, n);
   // Bright white levels off instead of burning out, so that shapes stay visible from the side.
   plastic = mix(plastic, 1. - .08 * exp(-(plastic - .92) / .08), step(.92, plastic));
   vec3 steel = color * (seen(r, 9. * rough) + .06 * smoothstep(0., .3, rough));
-  gl_FragColor = vec4(mix(mix(plastic, steel, metal) * open, vec3(1., .3, .24), glow), 1.);
+${HAS_METAL_FRONT ? `  // The blasted metal scatters half of the light, and its bright places level off.
+  if (blasted) {
+    steel = mix(steel, color * (.36 + .42 * lit), .5);
+    steel = mix(steel, 1. - .25 * exp(-(steel - .75) / .25), step(.75, steel));
+  }
+` : ''}  gl_FragColor = vec4(mix(mix(plastic, steel, metal) * open, vec3(1., .3, .24), glow), 1.);
 }`;
 
 const ATTRIBUTES = [['corner', 3], ['normal', 3], ['tint', 4]];

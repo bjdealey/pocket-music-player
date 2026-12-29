@@ -6,10 +6,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=ec0ea17a16">
-<link rel="apple-touch-icon" href="icon.png?v=ec0ea17a16">
+<link rel="icon" href="icon.png?v=088b0a33b9">
+<link rel="apple-touch-icon" href="icon.png?v=088b0a33b9">
 <title>Music player</title>
-<script>try { document.documentElement.className = { 3: 'dock third', 4: 'dock fourth', 5: 'dock fifth' }[JSON.parse(localStorage.getItem('ipod-1g')).model] ?? ''; } catch { /* the first */ }</script>
+<script>try { document.documentElement.className = { 3: 'dock third', 4: 'dock fourth', 5: 'dock fifth', 6: 'dock fifth sixth' }[JSON.parse(localStorage.getItem('ipod-1g')).model] ?? ''; } catch { /* the first */ }</script>
 <style>
   /* --mm is one millimetre of the real player. The script sets it so LCD pixels land on whole device pixels. */
   :root { color-scheme: light dark; -webkit-tap-highlight-color: transparent;
@@ -17,6 +17,7 @@
   .dock { --wide: 61; --high: 104.1; --half: 7.85; }
   .fourth { --half: 7.25; }
   .fifth { --high: 103.5; --half: 5.45; }
+  .sixth { --wide: 61.8; --half: 5.25; } /* the sixth is a fifth in all but this, its front and the places below */
   body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } /* holding a button must not select text or bring up a magnifier */
   button, a { touch-action: manipulation; } /* two quick taps are two presses, not a zoom */
   body { --mm: 4px; margin: 0; min-height: 100vh; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px 12px; box-sizing: border-box; background: light-dark(#e4e5e7, #121212); color: light-dark(#222, #d2d2d4); font: 16px/1.4 Arial, Helvetica, sans-serif;
@@ -37,10 +38,11 @@
   .front { transform: translateZ(calc(var(--half) * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=ec0ea17a16) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
-  .third .front { background-image: url(front3.webp?v=ec0ea17a16); }
-  .fourth .front { background-image: url(front4.webp?v=ec0ea17a16); }
-  .fifth .front { background-image: url(front5.webp?v=ec0ea17a16); }
+  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=088b0a33b9) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .third .front { background-image: url(front3.webp?v=088b0a33b9); }
+  .fourth .front { background-image: url(front4.webp?v=088b0a33b9); }
+  .fifth .front { background-image: url(front5.webp?v=088b0a33b9); }
+  .sixth .front { background-image: url(front6.webp?v=088b0a33b9); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -81,6 +83,10 @@
   .fifth #song { top: calc(16.8 * var(--mm)); left: calc(23.8 * var(--mm)); width: calc(31 * var(--mm)); height: calc(12.6 * var(--mm)); }
   .fifth .ring { top: calc(54 * var(--mm)); left: calc(11.45 * var(--mm)); width: calc(38.1 * var(--mm)); height: calc(38.1 * var(--mm)); }
   .fifth .ring [data-button=select] { inset: calc(12.3 * var(--mm)); }
+  .sixth #lcd { top: calc(5.63 * var(--mm)); left: calc(5.94 * var(--mm)); }
+  .sixth #song { top: calc(14.5 * var(--mm)); left: calc(30.5 * var(--mm)); width: calc(24.2 * var(--mm)); height: calc(9.4 * var(--mm)); }
+  .sixth .ring { top: calc(54.3 * var(--mm)); left: calc(11.85 * var(--mm)); }
+  .sixth .ring [data-button=select] { inset: calc(12.1 * var(--mm)); }
   :is(.fourth, .fifth) .wheel { pointer-events: none; }
   :is(.fourth, .fifth) .ring button:not([data-button=select]) { cursor: grab; }
   .ring button:focus { outline: none; }
@@ -161,22 +167,22 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=ec0ea17a16';
-  import * as grayScreen from './screen.js?v=ec0ea17a16';
-  import * as colorScreen from './screen5.js?v=ec0ea17a16';
-  import { createBody, outOf, pluggedAt } from './body.js?v=ec0ea17a16';
-  import { createPress } from './press.js?v=ec0ea17a16';
-  import { createSound } from './sound.js?v=ec0ea17a16';
-  import { applyTuning, tuning } from './tuning.js?v=ec0ea17a16';
-  import { createTilt } from './tilt.js?v=ec0ea17a16';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=ec0ea17a16';
-  import { LAYOUT } from './model.js?v=ec0ea17a16';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=ec0ea17a16';
-  import { NAME } from './brands.js?v=ec0ea17a16';
-  import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=ec0ea17a16';
-  import { ASIDE, JACK_X } from './ports.js?v=ec0ea17a16';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=ec0ea17a16';
-  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=ec0ea17a16';
+  import { VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=088b0a33b9';
+  import * as grayScreen from './screen.js?v=088b0a33b9';
+  import * as colorScreen from './screen5.js?v=088b0a33b9';
+  import { createBody, outOf, pluggedAt } from './body.js?v=088b0a33b9';
+  import { createPress } from './press.js?v=088b0a33b9';
+  import { createSound } from './sound.js?v=088b0a33b9';
+  import { applyTuning, tuning } from './tuning.js?v=088b0a33b9';
+  import { createTilt } from './tilt.js?v=088b0a33b9';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=088b0a33b9';
+  import { LAYOUT } from './model.js?v=088b0a33b9';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=088b0a33b9';
+  import { NAME } from './brands.js?v=088b0a33b9';
+  import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=088b0a33b9';
+  import { ASIDE, JACK_X } from './ports.js?v=088b0a33b9';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=088b0a33b9';
+  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=088b0a33b9';
 
   const { WIDTH, HEIGHT, draw } = HAS_COLOR ? colorScreen : grayScreen;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -191,8 +197,8 @@
     try { localStorage.setItem('ipod-1g', JSON.stringify(saved)); } catch { /* not saved */ }
   };
   applyTuning(saved.tuning);
-  const VERSION_KEY = ['version', 'version2', 'version3', 'version4', 'version5'][GENERATION - 1]; // each model keeps its own
-  document.title = document.title.replace('first', ['first', 'second', 'third', 'fourth', 'fifth'][GENERATION - 1]);
+  const VERSION_KEY = ['version', 'version2', 'version3', 'version4', 'version5', 'version6'][GENERATION - 1]; // each model keeps its own
+  document.title = document.title.replace('first', ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'][GENERATION - 1]);
   if (HAS_DOCK) { // its cable goes in at the bottom
     const port = document.querySelector('.port[data-plug=cable]');
     port.title = 'Dock connector';
@@ -611,7 +617,8 @@
     const picture = HAS_COLOR ? draw(ipod) : colored(draw(ipod));
     if (picture.some((word, i) => word !== words[i])) paintScreen(picture);
     canvas.classList.toggle('lit', ipod.lit);
-    if (goal.light !== Number(ipod.lit) || goal.awake !== Number(ipod.on)) move({ light: Number(ipod.lit), awake: Number(ipod.on) });
+    const light = ipod.lit ? (30 + 0.7 * ipod.brightness) / 100 : 0;
+    if (goal.light !== light || goal.awake !== Number(ipod.on)) move({ light, awake: Number(ipod.on) });
     for (const { name, port } of plugs) {
       if (port.ariaChecked !== String(isIn(name))) port.ariaChecked = isIn(name);
       if (pull?.name !== name && goal[name] !== Number(isIn(name))) move({ [name]: Number(isIn(name)) });

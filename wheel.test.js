@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWheel } from './wheel.js?v=ec0ea17a16';
+import { createWheel } from './wheel.js?v=088b0a33b9';
 
 const at = (degrees) => [Math.cos((degrees * Math.PI) / 180) * 50, Math.sin((degrees * Math.PI) / 180) * 50];
 function sweep(from, to, msPerDegree) {

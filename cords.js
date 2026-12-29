@@ -1,10 +1,10 @@
 // The cords of the two plugs: elastic curves that are pulled straight, resist bending and have a weight. Each runs from its plug to a
 // point beyond the top of the picture, or beyond the bottom for a dock connector's cable, however the body is turned, so its end never shows. A hand can take hold of it anywhere and
 // carry it about, and then more cord comes from beyond the picture.
-import { HAS_DOCK } from './generation.js?v=ec0ea17a16';
-import { CABLE, EARPHONES, JACK_X, LINE, SOCKET } from './ports.js?v=ec0ea17a16';
-import { DOCK, DOCK_CABLE } from './ports3.js?v=ec0ea17a16';
-import { BODY, EYE, axes, seenAt } from './view.js?v=ec0ea17a16';
+import { HAS_DOCK } from './generation.js?v=088b0a33b9';
+import { CABLE, EARPHONES, JACK_X, LINE, SOCKET } from './ports.js?v=088b0a33b9';
+import { DOCK, DOCK_CABLE } from './ports3.js?v=088b0a33b9';
+import { BODY, EYE, axes, seenAt } from './view.js?v=088b0a33b9';
 
 const NODES = 40;
 const FINER = 4; // rings drawn for each node

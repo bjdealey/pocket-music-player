@@ -1,12 +1,15 @@
-// The smooth lettering of the color screen, drawn from scratch after the lettering in Apple's guide: a humanist sans serif with thick
-// uprights, thinner crossbars and ends cut square. Places are in pixels at size 18, from the left end of the baseline, with y going down.
-import { distance } from './clock.js?v=ec0ea17a16';
-import { plain } from './font.js?v=ec0ea17a16';
+// The smooth lettering of the color screens. The fifth generation's is drawn from scratch after the lettering in Apple's guide: a
+// humanist sans serif with thick uprights, thinner crossbars and ends cut square. The sixth's is in grotesque.js. Places are in pixels
+// at size 18, from the left end of the baseline, with y going down.
+import { distance } from './clock.js?v=088b0a33b9';
+import { plain } from './font.js?v=088b0a33b9';
+import { grotesque } from './grotesque.js?v=088b0a33b9';
 
 const DRAWN_AT = 18;
 export const BOLD = 2.45; // how wide an upright is
 export const REGULAR = 2;
-const flat = (weight) => 0.42 + 0.54 * weight; // how high a crossbar is
+export const LIGHT = 1.45; // for the second set of letters only
+const flat = (weight, face) => (face ? 0.82 * weight : 0.42 + 0.54 * weight); // how high a crossbar is
 
 // Angles run clockwise from the right. An arc may run either way.
 const arc = (x, y, rx, ry, from, to) => Array.from({ length: 17 }, (_, i) => {
@@ -121,6 +124,7 @@ const LETTERS = {
   '°': [5.9, round(2.9, -9.7, 1.6, 1.7)],
 };
 
+const thin = (line) => Object.assign(line, { pen: 0.66 }); // drawn with a narrower pen, where the usual one would fill the gaps
 const once = (make) => {
   const made = new Map();
   return (...key) => {
@@ -130,24 +134,29 @@ const once = (make) => {
   };
 };
 
-const halfTurn = ([advance, ...strokes]) => [advance, ...strokes.map((line) => line.map(([x, y]) => [advance - x, -8.6 - y]))];
-Object.assign(LETTERS, {
-  '¿': halfTurn(LETTERS['?']),
-  '¡': halfTurn(LETTERS['!']),
-  '–': [9, bar(-4.3, 0.6, 8.4)],
-  '—': [18, bar(-4.3, 0.6, 17.4)],
-  ł: [5.6, stem(2.8, -12.6), [[0.6, -5], [5, -7.6]]],
-  Ł: [...LETTERS.L, [[0.6, -4.6], [5.6, -7.8]]],
-  ß: [10.4, stem(2.6, -8.6), [...bend([2.6, -8], [2.6, -11], [3.6, -11.9], [5.2, -11.9], [6.8, -11.9], [7.8, -11], [7.8, -9.8], [7.8, -8], [5.4, -8], [5.4, -6.4], [5.4, -4.8], [8.7, -5], [8.7, -2.9], [8.7, -1.4], [7.5, -0.85], [6.4, -0.85], [5.8, -0.85], [5.3, -1], [4.8, -1.2])]],
-});
-const thin = (line) => Object.assign(line, { pen: 0.66 }); // drawn with a narrower pen, where the usual one would fill the gaps
-const beside = (left, right, by) => [by + right[0], ...left.slice(1), ...right.slice(1).map((line) => line.map(([x, y]) => [x + by, y]))];
-Object.assign(LETTERS, {
-  ø: [...LETTERS.o, thin([[8.9, -9.6], [1.3, 0.8]])],
-  Ø: [...LETTERS.O, thin([[11.4, -12.8], [2.4, 0.8]])],
-  æ: beside(LETTERS.a, LETTERS.e, 5), œ: beside(LETTERS.o, LETTERS.e, 6.4), Œ: beside(LETTERS.C, LETTERS.E, 6.4),
-  Æ: [15.4, [[1.3, 0], [7, -12]], stem(8.6, -12), bar(-4.1, 3.2, 8.6), bar(-11.1, 6.6, 14.1), bar(-6.3, 8.6, 13.7), bar(-0.9, 8.6, 14.4)],
-});
+// The letters both sets make from their others.
+const more = (LETTERS) => {
+  const halfTurn = ([advance, ...strokes]) => [advance, ...strokes.map((line) => line.map(([x, y]) => [advance - x, -8.6 - y]))];
+  Object.assign(LETTERS, {
+    '¿': halfTurn(LETTERS['?']),
+    '¡': halfTurn(LETTERS['!']),
+    '–': [9, bar(-4.3, 0.6, 8.4)],
+    '—': [18, bar(-4.3, 0.6, 17.4)],
+    ł: [5.6, stem(2.8, -12.6), [[0.6, -5], [5, -7.6]]],
+    Ł: [...LETTERS.L, [[0.6, -4.6], [5.6, -7.8]]],
+    ß: [10.4, stem(2.6, -8.6), [...bend([2.6, -8], [2.6, -11], [3.6, -11.9], [5.2, -11.9], [6.8, -11.9], [7.8, -11], [7.8, -9.8], [7.8, -8], [5.4, -8], [5.4, -6.4], [5.4, -4.8], [8.7, -5], [8.7, -2.9], [8.7, -1.4], [7.5, -0.85], [6.4, -0.85], [5.8, -0.85], [5.3, -1], [4.8, -1.2])]],
+  });
+  const beside = (left, right, by) => [by + right[0], ...left.slice(1), ...right.slice(1).map((line) => line.map(([x, y]) => [x + by, y]))];
+  Object.assign(LETTERS, {
+    ø: [...LETTERS.o, thin([[8.9, -9.6], [1.3, 0.8]])],
+    Ø: [...LETTERS.O, thin([[11.4, -12.8], [2.4, 0.8]])],
+    æ: beside(LETTERS.a, LETTERS.e, 5), œ: beside(LETTERS.o, LETTERS.e, 6.4), Œ: beside(LETTERS.C, LETTERS.E, 6.4),
+    Æ: [15.4, [[1.3, 0], [7, -12]], stem(8.6, -12), bar(-4.1, 3.2, 8.6), bar(-11.1, 6.6, 14.1), bar(-6.3, 8.6, 13.7), bar(-0.9, 8.6, 14.4)],
+  });
+  return LETTERS;
+};
+// A style's "face" chooses the set: none for the first, 'plain' for the second.
+const FACES = { plain: more(grotesque({ bend, stem, bar }, LETTERS)), '': more(LETTERS) };
 // Accents, from the middle of the letter and up from its top, except those that hang from the baseline.
 const HOOK = '\u0327', TAIL = '\u0328';
 const ACCENTS = {
@@ -165,7 +174,8 @@ const ACCENTS = {
   [HOOK]: [thin([[0.2, 0], ...bend([0.2, 1], [2.4, 1.2], [2, 3.7], [-1.6, 3.1])])],
   [TAIL]: [thin(bend([1.6, 0], [0, 1.6], [0.6, 3.3], [2.8, 2.9]))],
 };
-const letter = once((char) => {
+const letter = once((char, face = '') => {
+  const LETTERS = FACES[face];
   const [base, ...accents] = char.normalize('NFD');
   if (!LETTERS[base] || !accents.length) return LETTERS[base] ?? LETTERS['?'];
   const [advance, ...drawn] = LETTERS[base];
@@ -178,11 +188,11 @@ const letter = once((char) => {
 });
 // Thinner letters stand closer, by this much on each side.
 const closer = (weight) => (BOLD - weight) * 0.2;
-const advance = (char, { size, weight }) => (letter(char)[0] - 2 * closer(weight)) * (size / DRAWN_AT);
+const advance = (char, { size, weight, face }) => (letter(char, face)[0] - 2 * closer(weight)) * (size / DRAWN_AT);
 // Tells whether a place is within a stroke. The pen is an ellipse, wider than high. Where a straight piece ends, it is cut level or
 // upright, whichever is more across it; a curve is cut straight across.
-function inked(points, weight) {
-  const squash = weight / flat(weight);
+function inked(points, weight, face) {
+  const squash = weight / flat(weight, face);
   if (points.length === 1) return (x, y) => Math.hypot(x - points[0][0], y - points[0][1]) < weight * 0.54;
   const isLoop = Math.hypot(points[0][0] - points.at(-1)[0], points[0][1] - points.at(-1)[1]) < 0.01;
   const cuts = isLoop ? [] : [[points[0], points[1]], [points.at(-1), points.at(-2)]].map(([[x, y], [px, py]]) => {
@@ -203,14 +213,14 @@ function inked(points, weight) {
 
 const FINE = 4; // how many places are tried across a pixel, which is also how finely a letter can be placed
 // Where a letter has ink, tried FINE times across and down each pixel.
-const sampled = once((char, size, weight) => {
+const sampled = once((char, size, weight, face) => {
   const scale = size / DRAWN_AT;
-  const strokes = letter(char).slice(1);
+  const strokes = letter(char, face).slice(1);
   const points = strokes.flat();
   const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
   const [left, top] = [Math.floor((Math.min(...xs) - weight) * scale), Math.floor((Math.min(...ys) - weight) * scale)];
   const [wide, high] = points.length ? [Math.ceil((Math.max(...xs) + weight) * scale) + 1 - left, Math.ceil((Math.max(...ys) + weight) * scale) - top] : [0, 0];
-  const inks = strokes.map((line) => inked(line, weight * (line.pen ?? 1)));
+  const inks = strokes.map((line) => inked(line, weight * (line.pen ?? 1), face));
   const hits = Uint8Array.from({ length: wide * high * FINE * FINE }, (_, i) => {
     const x = (left + ((i % (wide * FINE)) + 0.5) / FINE) / scale + closer(weight);
     const y = (top + (Math.floor(i / (wide * FINE)) + 0.5) / FINE) / scale;
@@ -220,8 +230,8 @@ const sampled = once((char, size, weight) => {
 });
 // The pixels that a letter covers: { left, top, wide, cover }, cover being how much of each, row by row. "shift" moves it right by so
 // many parts of a pixel, which keeps the spaces between letters even.
-const traced = once((char, size, weight, shift) => {
-  const { left, top, wide, high, hits } = sampled(char, size, weight);
+const traced = once((char, size, weight, shift, face) => {
+  const { left, top, wide, high, hits } = sampled(char, size, weight, face);
   const cover = new Float32Array(wide * high);
   hits.forEach((hit, i) => {
     if (hit) cover[Math.floor(i / (wide * FINE * FINE)) * wide + Math.floor(((i % (wide * FINE)) + shift) / FINE)] += 1 / FINE ** 2;
@@ -237,7 +247,7 @@ export function eachPixel(text, style, plot) {
   let pen = 0;
   for (const char of plain(text)) {
     const place = Math.round(pen * FINE);
-    const { left, top, wide, cover } = traced(char, style.size, style.weight, place % FINE);
+    const { left, top, wide, cover } = traced(char, style.size, style.weight, place % FINE, style.face);
     const x = Math.floor(place / FINE) + left;
     cover.forEach((part, i) => part && plot(x + (i % wide), top + Math.floor(i / wide), part));
     pen += advance(char, style);

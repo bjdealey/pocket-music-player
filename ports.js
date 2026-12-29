@@ -1,20 +1,20 @@
 // The top edge: FireWire socket, headphone jack and Hold switch, in a white plate, or on the second generation each in a white frame
 // of its own, with a cover over the socket. Sizes were measured from photos of real units' top edges; how deep things go is
 // estimated. See section 1 of docs/ipod-1g-spec.md and of docs/ipod-2g-spec.md. The parts of the models with a dock connector are in ports3.js.
-import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=ec0ea17a16';
-import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=ec0ea17a16';
-import { BODY } from './view.js?v=ec0ea17a16';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=088b0a33b9';
+import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=088b0a33b9';
+import { BODY } from './view.js?v=088b0a33b9';
 
 const IS_SECOND = GENERATION === 2;
 export const TOP = BODY.height / 2 - 0.05; // from the body's center to the plate
 export const HOLD_TRAVEL_MM = HAS_COLOR ? -1.8 : HAS_DOCK ? 1.8 : IS_SECOND ? 1.5 : 1.7;
 export const PLATE = { half: 24, back: -7.05, front: 4.15, corner: 2 };
 
-// The jack is in the middle, with the FireWire socket and the Hold slot equally far to each side, all on one line. The fifth generation
-// has the Hold slot on the left and the jack on the right.
+// The jack is in the middle, with the FireWire socket and the Hold slot equally far to each side, all on one line. The fifth and sixth
+// generations have the Hold slot on the left and the jack on the right.
 export const JACK_X = HAS_COLOR ? 22.9 : 0;
-export const ASIDE = HAS_COLOR ? -16.5 : HAS_DOCK ? 17.7 : IS_SECOND ? 16.2 : 15.9;
-export const LINE = HAS_COLOR ? 0.3 : HAS_CLICK_WHEEL ? -1.5 : HAS_DOCK ? -1.15 : IS_SECOND ? -1.3 : -1.75;
+export const ASIDE = HAS_METAL_FRONT ? -16.4 : HAS_COLOR ? -16.5 : HAS_DOCK ? 17.7 : IS_SECOND ? 16.2 : 15.9;
+export const LINE = HAS_METAL_FRONT ? -0.5 : HAS_COLOR ? 0.3 : HAS_CLICK_WHEEL ? -1.5 : HAS_DOCK ? -1.15 : IS_SECOND ? -1.3 : -1.75;
 // The second generation's openings in the steel: two boxes and a circle, all as high, each with a frame this wide.
 export const OPENING = { wide: 16.2, high: 8.7, corner: 1.4, frame: 0.5 };
 const SINK = IS_SECOND ? 1.9 : 0; // how deep the socket lies, under its cover

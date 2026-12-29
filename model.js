@@ -1,14 +1,20 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK } from './generation.js?v=ec0ea17a16';
-import { plugParts, portParts } from './ports.js?v=ec0ea17a16';
-import { dockCable, dockPorts } from './ports3.js?v=ec0ea17a16';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=ec0ea17a16';
-import { BODY } from './view.js?v=ec0ea17a16';
+import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=088b0a33b9';
+import { plugParts, portParts } from './ports.js?v=088b0a33b9';
+import { dockCable, dockPorts } from './ports3.js?v=088b0a33b9';
+import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=088b0a33b9';
+import { BODY } from './view.js?v=088b0a33b9';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
 export const CORNER = 6;
-export const LAYOUT = HAS_COLOR ? {
+export const LAYOUT = HAS_METAL_FRONT ? {
+  window: { width: 52.6, height: 40.3, y: -27.4, corner: 1.1 },
+  wheel: { y: 21.6, ring: 19.05, select: 6.95 },
+  screenZ: 3.8,
+  screenBorder: 0.8,
+  front: BODY.front,
+} : HAS_COLOR ? {
   window: { width: 52, height: 39.7, y: -27.2, corner: 1 },
   wheel: { y: 21.3, ring: 19.05, select: 6.75 },
   screenZ: 3.8,
@@ -36,7 +42,7 @@ export const LAYOUT = HAS_COLOR ? {
 };
 // Heights of the wheel and buttons, from the body's middle. Estimates. The shader in body.js works out shadows from the same numbers.
 // The third generation has none of these: its front is one piece, and the shader draws the shallow hollows in it. On the fourth
-// and fifth, the wheel and Select are flat.
+// to sixth, the wheel and Select are flat.
 export const HEIGHTS = {
   ring: { edge: 9.3, bulge: 1.25 },
   dish: { from: LAYOUT.wheel.select + 0.16, to: LAYOUT.wheel.inner - 0.28, low: 8.9 }, // rises 1 mm on the way out
@@ -97,11 +103,11 @@ function clickWheel(front) {
   };
 }
 
-// The models with a dock connector: a white front on a steel back. It is rounded all the way to its edges, or on the fifth flat.
+// The models with a dock connector: a white front on a steel back. It is rounded all the way to its edges, or on the fifth and sixth flat.
 function dockParts() {
   const { window: glass, front, screenZ } = LAYOUT;
-  const [seam, lip, bend] = [HAS_COLOR ? 3.05 : HAS_CLICK_WHEEL ? 2.55 : 2.95, front - 0.18, HAS_CLICK_WHEEL ? 3 : 3.95];
-  const [inset, round] = HAS_COLOR ? [0.6, 0.6] : [3.2, 4]; // how far in and how far back the front's edges curve
+  const [seam, lip, bend] = [HAS_METAL_FRONT ? 3.15 : HAS_COLOR ? 3.05 : HAS_CLICK_WHEEL ? 2.55 : 2.95, front - 0.18, HAS_METAL_FRONT ? 2.2 : HAS_CLICK_WHEEL ? 3 : 3.95];
+  const [inset, round] = HAS_METAL_FRONT ? [2.8, 1.7] : HAS_COLOR ? [0.6, 0.6] : [3.2, 4]; // how far in and how far back the front's edges curve
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };
   const shell = { halfWidth: box.halfWidth - 0.08, halfHeight: box.halfHeight - 0.08, corner: CORNER - 0.08 };
   const flat = { halfWidth: shell.halfWidth - inset + 0.03, halfHeight: shell.halfHeight - inset + 0.03, corner: shell.corner - inset + 0.03 };
