@@ -1,19 +1,19 @@
 // Draws the iPod's state for the color screens. What only the later ones show is in screen6.js and screen7.js, and what this file does
 // otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
 // The iPod photo and the nano have the same look on smaller screens, with places of their own; see section 3 of docs/ipod-photo-spec.md and
-// of docs/ipod-nano-spec.md. What only the nano shows is in screennano.js.
-import { START_LOGO } from './brands.js?v=34284e5b6f';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=34284e5b6f';
-import { coverOf } from './covers.js?v=34284e5b6f';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=34284e5b6f';
-import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_PHOTO } from './generation.js?v=34284e5b6f';
-import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=34284e5b6f';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=34284e5b6f';
-import * as plain from './screen6.js?v=34284e5b6f';
-import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=34284e5b6f';
-import { KEY, drawClocks, drawCode, drawTimer } from './screennano.js?v=34284e5b6f';
-import { TYPING_ROWS, drawMixes, drawSign, drawTyping } from './screen7.js?v=34284e5b6f';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=34284e5b6f';
+// of docs/ipod-nano-spec.md. What only the nanos show is in screennano.js.
+import { START_LOGO } from './brands.js?v=16ae935e43';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=16ae935e43';
+import { coverOf } from './covers.js?v=16ae935e43';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=16ae935e43';
+import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_PHOTO } from './generation.js?v=16ae935e43';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=16ae935e43';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=16ae935e43';
+import * as plain from './screen6.js?v=16ae935e43';
+import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=16ae935e43';
+import * as nano from './screennano.js?v=16ae935e43';
+import * as last from './screen7.js?v=16ae935e43';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=16ae935e43';
 export { HEIGHT, WIDTH };
 
 const THUMBS = PHOTOS_DOWN * PHOTOS_ACROSS; // small photos on one screen
@@ -24,7 +24,7 @@ const { TITLE, ROW, LINE, SMALL, BIG } = HAS_METAL_FRONT ? plain : IS_NANO ? {
   ROW: { size: 13.8, weight: BOLD },
   LINE: { size: 14, weight: BOLD },
   SMALL: { size: 12.5, weight: REGULAR },
-  BIG: { size: 54, weight: BOLD },
+  BIG: { size: 42, weight: BOLD },
 } : IS_PHOTO ? {
   TITLE: { size: 15.9, weight: REGULAR },
   ROW: { size: 15, weight: BOLD },
@@ -68,6 +68,7 @@ const ARROW = IS_NANO ? { y: 9, long: 3.5, width: 2 } : { y: 10.6, long: 4.3, wi
 const NOTE_HIGH = IS_NANO ? 14 : 19;
 const DIAL = IS_PHOTO ? { y: 74, radius: 44, date: 138 } : { y: 98, radius: 62, date: 190 };
 const MONTH = IS_NANO ? { left: 4, top: 33, wide: 24, high: 16, letters: 30, number: 12 } : IS_PHOTO ? { left: 5, top: 42, wide: 30, high: 22, letters: 37, number: 16 } : { left: 13, top: 48, wide: 42, high: 32, letters: 42, number: 21 };
+const LETTER = IS_NANO ? [60, 47, 56] : [124, 84, 72]; // its box: left, top and size
 const LOGO_Y = IS_NANO ? 25 : IS_PHOTO ? 47 : 72;
 // Names too long for the screen wait, then move left, and come round again.
 const SCROLL_WAIT = 2;
@@ -103,8 +104,9 @@ export function draw(ipod) {
   else if (screen.game) drawBrick(screen.game);
   else if (screen.id === 'nowPlaying' && HAS_METAL_FRONT) plain.drawNowPlaying(pen, ipod, clock, scrolling);
   else if (screen.id === 'nowPlaying') drawNowPlaying();
-  else if (screen.id === 'geniusMixes') drawMixes(pen, ipod, screen);
+  else if (screen.id === 'geniusMixes') last.drawMixes(pen, ipod, screen);
   else if (screen.typing) {
+    const { TYPING_ROWS, drawTyping } = IS_NANO_2 ? nano : last;
     drawList(rowsOf(ipod).slice(0, TYPING_ROWS), { selected: -1, top: 0 });
     drawTyping(pen, screen);
   } else if (screen.id === 'coverFlow') plain.drawFlow(pen, ipod, screen);
@@ -112,10 +114,10 @@ export function draw(ipod) {
   else if (screen.id === 'clock' && IS_NANO) {
     const rows = rowsOf(ipod).length;
     const scrolls = rows > VISIBLE_CLOCKS;
-    drawClocks(pen, ipod, screen, LIST_Y, scrolls ? SCROLLBAR.x : WIDTH);
+    nano.drawClocks(pen, ipod, screen, LIST_Y, scrolls ? SCROLLBAR.x : WIDTH);
     if (scrolls) drawScrollbar(screen.top, VISIBLE_CLOCKS, rows);
-  } else if (screen.id === 'timer') drawTimer(pen, ipod, screen, LIST_Y);
-  else if (screen.id === 'code') drawCode(pen, screen, LIST_Y);
+  } else if (screen.id === 'timer') nano.drawTimer(pen, ipod, screen, LIST_Y);
+  else if (screen.id === 'code') nano.drawCode(pen, screen, LIST_Y, ipod.flash > 0);
   else if (screen.id === 'alarmTime') centered(sayingOf(ipod), 78, { size: 28, weight: BOLD });
   else if (screen.id === 'clock') drawClock(ipod.now());
   else if (screen.id === 'calendar') drawCalendar(screen.day);
@@ -130,8 +132,9 @@ export function draw(ipod) {
   if (!message && noteOf(ipod)) drawNote(noteOf(ipod), screen.id === 'tune' ? TUNE.note : LIST_Y + rowsOf(ipod).length * ROW_HEIGHT + NOTE_HIGH + 5);
   if (!message && screen.id === 'spotify') enlarged(SPOTIFY_LOGO, WIDTH / 2 - (IS_NANO ? 40 : 60), HEIGHT - (IS_NANO ? 30 : 54), IS_NANO ? 1 : 1.5, BLACK);
   if (ipod.letter && !message) {
-    shape([124, 84, 196, 156], rounded(124, 84, 72, 72, 10), [60, 64, 72], 0.8);
-    text(ipod.letter.text, (WIDTH - measure(ipod.letter.text, BIG)) / 2, 138, WHITE, BIG);
+    const [left, top, size] = LETTER;
+    shape([left, top, left + size, top + size], rounded(left, top, size, size, 10), [60, 64, 72], 0.8);
+    text(ipod.letter.text, (WIDTH - measure(ipod.letter.text, BIG)) / 2, top + size * 0.75, WHITE, BIG);
   }
   return words;
 
@@ -149,7 +152,7 @@ export function draw(ipod) {
       if (ipod.queue.playing) shape([12 - left, 4 - up, 27 - left, 19 - up], polygon([[13 - left, 5 - up], [26 - left, 11.5 - up], [13 - left, 18 - up]]), blue);
       else for (const x of [14 - left, 20 - left]) shape([x, 5 - up, x + 5, 18 - up], rounded(x, 5 - up, 4, 13, 0.6), blue);
     }
-    if (screen.id === 'code' && !ipod.queue && !message) enlarged(KEY, 7, 6, 1, [84, 106, 130]);
+    if (screen.id === 'code' && !ipod.queue && !message) enlarged(nano.KEY, 7, 6, 1, [84, 106, 130]);
     if (ipod.locked) enlarged(LOCK, 35 - 1.5 * BAR.left, 4 - BAR.up, 1.4, shaded([0, [112, 114, 120]], [14, [44, 46, 50]]));
     drawBattery();
   }
@@ -190,7 +193,7 @@ export function draw(ipod) {
       if (isSelected && Math.floor(ipod.flash * 8) % 2) return; // just added to the On-The-Go playlist
       if (row.apart) fill(0, y, wide, 1, [176, 184, 194]);
       const left = MARGIN + (row.sign ? 19 : 0);
-      if (row.sign) drawSign(pen, row.sign, MARGIN, y + 1, isSelected ? WHITE : GRAY);
+      if (row.sign) last.drawSign(pen, row.sign, MARGIN, y + 1, isSelected ? WHITE : GRAY);
       text(fit(row.label, right - left - (extra && extra + 8)), left, y + BASELINE, color);
     });
     if (scrolls) drawScrollbar(top, VISIBLE_ROWS, rows.length, wide);

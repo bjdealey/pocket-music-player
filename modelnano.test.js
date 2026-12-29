@@ -133,10 +133,15 @@ test('a clock can be added, moved to another city and deleted', () => {
   choose(ipod, 'Daylight Saving Time');
   assert.equal(rowsOf(ipod)[2].value, 'On');
   choose(ipod, 'Delete This Clock');
+  choose(ipod, 'Cancel');
+  assert.equal(ipod.clocks.length, 2);
+  choose(ipod, 'Delete This Clock');
+  choose(ipod, 'Delete');
   assert.equal(ipod.clocks.length, 1);
   assert.equal(current(ipod).id, 'clock');
   choose(ipod, ipod.clocks[0].city);
   choose(ipod, 'Delete This Clock');
+  choose(ipod, 'Delete');
   assert.deepEqual(labels(ipod), ['New Clock']);
 });
 
@@ -173,7 +178,7 @@ test('an alarm can start a playlist, but does not open the screen while the iPod
   open(ipod, 'Extras', 'Clock', ipod.clocks[0].city, 'Alarm Clock', 'Sound');
   choose(ipod, labels(ipod)[1]);
   Object.assign(ipod.clocks[0].alarm, { on: true, minutes: 13 * 60 + 10 });
-  open(ipod, 'Extras', 'Screen Lock', 'Turn Screen Lock On');
+  open(ipod, 'Extras', 'Screen Lock', 'Turn Screen Lock On', 'Lock');
   pass(60);
   assert.ok(ipod.queue.playing);
   assert.equal(current(ipod).id, 'code');
@@ -194,14 +199,17 @@ test('the stopwatch runs on while other screens show, counts laps, and keeps eac
   choose(ipod, 'Pause');
   pass(100);
   near([stopwatchOf(ipod).total], [70], 1e-6);
-  assert.deepEqual(labels(ipod), ['Resume', 'New Timer']);
-  choose(ipod, 'New Timer');
+  assert.deepEqual(labels(ipod), ['Resume', 'Done']);
+  choose(ipod, 'Done');
   assert.deepEqual(labels(ipod), ['Start']);
   press(ipod, 'menu');
   assert.equal(rowsOf(ipod).length, 2);
   current(ipod).selected = 1;
   press(ipod, 'select');
-  assert.deepEqual(rowsOf(ipod).slice(1).map(({ value }) => value), ['1:10.0', '1:06.5', '0:03.5']);
+  assert.deepEqual(rowsOf(ipod).slice(1).map(({ value }) => value), ['1:10.0', '0:03.5', '1:06.5', '0:35.0', '1:06.5', '0:03.5']); // in all, shortest, longest, average, then each lap
+  press(ipod, 'select');
+  choose(ipod, 'Delete');
+  assert.deepEqual([current(ipod).id, ipod.sessions.length], ['stopwatch', 0]);
 });
 
 test('the screen lock opens only with its combination, or once the iPod is connected to a computer', () => {
@@ -211,6 +219,7 @@ test('the screen lock opens only with its combination, or once the iPod is conne
   enter(1, 2, -1, 4);
   assert.deepEqual(ipod.combination, [1, 2, 9, 4]);
   choose(ipod, 'Turn Screen Lock On');
+  choose(ipod, 'Lock');
   press(ipod, 'menu');
   assert.equal(current(ipod).id, 'code');
   enter(1, 2, 9, 5);
@@ -225,7 +234,15 @@ test('the screen lock opens only with its combination, or once the iPod is conne
   assert.equal(current(ipod).id, 'code');
   enter(1, 2, 9, 4);
   assert.notEqual(current(ipod).id, 'code');
-  open(ipod, 'Extras', 'Screen Lock', 'Turn Screen Lock On');
+  open(ipod, 'Extras', 'Screen Lock', 'Change Combination');
+  enter(1, 2);
+  press(ipod, 'previous'); // back to the second number
+  assert.equal(current(ipod).at, 1);
+  enter(0, 9, 4);
+  assert.equal(titleOf(current(ipod)), 'Enter New Code');
+  enter(5, 5, 5, 5);
+  assert.deepEqual(ipod.combination, [5, 5, 5, 5]);
+  open(ipod, 'Extras', 'Screen Lock', 'Turn Screen Lock On', 'Lock');
   setCable(ipod, true);
   assert.equal(current(ipod).id, 'main');
 });

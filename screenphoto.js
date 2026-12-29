@@ -1,8 +1,8 @@
 // The screens of the photo and the nano for photos: the pictures in rows, one picture alone, and the slideshow. See section 3 of docs/ipod-photo-spec.md and docs/ipod-nano-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH } from './drawing.js?v=34284e5b6f';
-import { IS_NANO } from './generation.js?v=34284e5b6f';
-import { PHOTOS_ACROSS, PHOTOS_DOWN, TRANSITION_SECONDS } from './ipod.js?v=34284e5b6f';
-import { photoAt } from './photos.js?v=34284e5b6f';
+import { BLACK, HEIGHT, WHITE, WIDTH } from './drawing.js?v=16ae935e43';
+import { IS_NANO } from './generation.js?v=16ae935e43';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, TRANSITION_SECONDS } from './ipod.js?v=16ae935e43';
+import { photoAt } from './photos.js?v=16ae935e43';
 
 const [ACROSS, DOWN] = IS_NANO ? [35, 28] : [42, 31]; // from one small picture to the next
 const HIGH = IS_NANO ? 132 : 165;

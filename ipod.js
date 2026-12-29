@@ -1,12 +1,12 @@
 // Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first iPod nano. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=34284e5b6f';
-import { MODEL, NAME, SERIAL } from './brands.js?v=34284e5b6f';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=34284e5b6f';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_MINI, IS_MINI_2, IS_NANO, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=34284e5b6f';
-import { hasCover } from './covers.js?v=34284e5b6f';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=34284e5b6f';
-import { ALBUMS, PHOTOS } from './photos.js?v=34284e5b6f';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=34284e5b6f';
+import { createGame, movePaddle, serve, step } from './brick.js?v=16ae935e43';
+import { MODEL, NAME, SERIAL } from './brands.js?v=16ae935e43';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=16ae935e43';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=16ae935e43';
+import { hasCover } from './covers.js?v=16ae935e43';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=16ae935e43';
+import { ALBUMS, PHOTOS } from './photos.js?v=16ae935e43';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=16ae935e43';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -17,7 +17,7 @@ const SETTINGS = {
   shuffle: { label: 'Shuffle', inline: true },
   repeat: { label: 'Repeat', inline: true, values: ['Off', 'One', 'All'] },
   soundCheck: { label: 'Sound Check', inline: true, values: ['Off', 'On'] },
-  equalizer: { label: 'EQ', values: EQUALIZERS, valueInLabel: true },
+  equalizer: { label: 'EQ', values: EQUALIZERS, valueInLabel: !IS_NANO_2 },
   backlight: { label: 'Backlight Timer', values: ['Off', '2 Seconds', '5 Seconds', '10 Seconds', 'Always On'] },
   readingSpeed: { label: 'Audiobooks', values: ['Normal', 'Slower', 'Faster'] },
   contrast: { label: 'Contrast', values: ['Normal', 'Darker', 'Lighter'] },
@@ -166,6 +166,17 @@ if (IS_NANO) {
   RELEASES['1.1.1'] = { ...RELEASES['1.0'], settings: RELEASES['1.0'].settings.toSpliced(4, 0, 'volumeLimit') };
   for (const version of ['1.2', '1.3.1']) RELEASES[version] = RELEASES['1.1.1'];
 }
+// The second nano's starts from 1.0 again, with Search and with the letters over long lists.
+if (IS_NANO_2) {
+  const { menuChoices } = RELEASES['1.1.1'];
+  RELEASES['1.0'] = {
+    ...RELEASES['1.1.1'],
+    music: ['playlists', 'artists', 'albums', 'songs', 'podcasts', 'genres', 'composers', 'audiobooks', 'search'],
+    menuChoices: menuChoices.toSpliced(menuChoices.indexOf('photos'), 0, 'search'),
+    showsLetter: true,
+  };
+  for (const version of ['1.1', '1.1.3']) RELEASES[version] = RELEASES['1.0'];
+}
 // The metal front's software. Its numbers start from 1.0 once more, and no update is known to have changed its menus.
 if (HAS_METAL_FRONT) {
   RELEASES['1.0'] = {
@@ -192,7 +203,7 @@ if (IS_SEVENTH) {
 }
 
 // What each generation came with, and what it could be updated to.
-export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'], mini: ['1.0', '1.2', '1.4.1'], mini2: ['1.3', '1.4.1'], nano: ['1.0', '1.1.1', '1.2', '1.3.1'] }[SHOWN];
+export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'], mini: ['1.0', '1.2', '1.4.1'], mini2: ['1.3', '1.4.1'], nano: ['1.0', '1.1.1', '1.2', '1.3.1'], nano2: ['1.0', '1.1', '1.1.3'] }[SHOWN];
 // What Settings, then Main Menu can put on the main menu, in this order. Settings always stays there.
 const MENU_CHOICES = ['music', 'playlists', 'browse', 'artists', 'albums', 'songs', 'genres', 'composers', 'extras', 'clock', 'contacts', 'calendar', 'notes', 'games', 'settings', 'shuffleSongs', 'light'];
 const menuChoices = (version) => RELEASES[version].menuChoices ?? MENU_CHOICES;
@@ -222,7 +233,7 @@ const GLIDE_RATE = 9;
 const GENIUS_SONGS = 25; // in a list that Genius makes, the usual number in iTunes
 const GENIUS_LEAST = 10; // other songs it needs; the real one wants them to be alike
 const MOST_MIXES = 12;
-export const SEARCH_KEYS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'];
+export const SEARCH_KEYS = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', ...(IS_NANO_2 ? ['Delete', 'Done'] : [])];
 const MOST_TYPED = 20;
 
 // The disk spins up to fill the memory, then stops. Waits come from reviews of the launch model.
@@ -274,7 +285,7 @@ let found = {};
 function find(typed, saved) {
   if (found.typed !== typed || found.lists !== lists || found.saved !== saved) {
     const kinds = { artist: lists.artists, album: lists.albums, song: lists.songs, playlist: [...lists.playlists, ...savedRows(saved)] };
-    const rows = typed ? Object.entries(kinds).flatMap(([sign, all]) => all.filter(({ label }) => folded(label).includes(typed)).map((row) => ({ ...row, sign }))) : [];
+    const rows = typed ? Object.entries(kinds).flatMap(([sign, all]) => all.filter(({ label }) => folded(label).includes(typed)).map((row) => (IS_NANO_2 && sign === 'song' ? row : { ...row, sign }))) : [];
     found = { typed, lists, saved, rows };
   }
   return found.rows;
@@ -342,16 +353,19 @@ const alarmTime = (ipod, { alarm }) => timeText(ipod, new Date(2005, 0, 1, 0, al
 // The seconds on the stopwatch, in all and since the last lap.
 export function stopwatchOf({ stopwatch: { seconds, laps, since }, now }) {
   const total = seconds + (since === null ? 0 : (now() - since) / 1000);
-  return { total, lap: total - laps.reduce((sum, lap) => sum + lap, 0) };
+  return { total, lap: total - sumOf(laps) };
 }
 const inTenths = (seconds) => `${Math.floor(seconds / 60)}:${(Math.floor(seconds * 10) % 600 / 10).toFixed(1).padStart(4, '0')}`;
+const sumOf = (laps) => laps.reduce((sum, lap) => sum + lap, 0);
 const sessionLines = ({ began, laps }) => [
-  { label: began, bold: true }, { label: 'Total', value: inTenths(laps.reduce((sum, lap) => sum + lap, 0)), space: true },
+  { label: began, bold: true }, { label: 'Total', value: inTenths(sumOf(laps)), space: true },
+  { label: 'Shortest', value: inTenths(Math.min(...laps)) }, { label: 'Longest', value: inTenths(Math.max(...laps)) }, { label: 'Average', value: inTenths(sumOf(laps) / laps.length) },
   ...laps.map((lap, i) => ({ label: `Lap ${i + 1}`, value: inTenths(lap) })),
 ];
 // The combination, one number at a time. The screen stays there while the iPod is locked.
-const codeScreen = (title, digits, locks) => ({ id: 'code', title, digits: [...digits], at: 0, locks });
-const lockedScreen = () => codeScreen('Enter Code', [0, 0, 0, 0], true);
+const codeScreen = (title, more) => ({ id: 'code', title, digits: [0, 0, 0, 0], at: 0, ...more });
+const lockedScreen = () => codeScreen('Enter Code', { locks: true });
+const newCodeScreen = () => codeScreen('Enter New Code', { isNew: true });
 const isScreenLocked = ({ stack }) => stack.some(({ locks }) => locks);
 
 // The rows that change settings, or open the page a key names.
@@ -386,7 +400,7 @@ const SCREENS = {
   geniusMixes: { title: 'Genius Mixes', rows: () => lists.mixes },
   genius: { title: 'Genius', rows: (ipod, { songs: list, saved }) => [...(saved ? [] : [{ label: 'Save Playlist', keep: true }]), { label: 'Refresh', refresh: true }, ...songRows(list)] },
   // Typing: the results so far, and no selected row. Then the results as a list, whose first row goes back to typing.
-  search: { title: 'Search', rows: ({ savedLists }, { typed, typing }) => [...(typing ? [] : [{ label: 'Search', type: true }]), ...find(typed ?? '', savedLists)] },
+  search: { title: 'Search', rows: ({ savedLists }, { typed, typing }) => [...(typing || IS_NANO_2 ? [] : [{ label: 'Search', type: true }]), ...find(typed ?? '', savedLists)] },
   // What holding Select on a row or on Now Playing offers.
   commands: {
     title: 'Options',
@@ -422,9 +436,10 @@ const SCREENS = {
     { label: 'Alarm Clock', open: { id: 'alarm', clock } },
     { label: 'Change City', open: { id: 'regions', clock } },
     { label: 'Daylight Saving Time', value: clock.isSummer ? 'On' : 'Off', summer: clock },
-    { label: 'Delete This Clock', removes: clock },
+    { label: 'Delete This Clock', open: { id: 'deleteClock', clock } },
     { label: SETTINGS.sleep.label, open: { id: 'choice', title: SETTINGS.sleep.label, setting: 'sleep' }, apart: true },
   ] },
+  deleteClock: { title: 'Delete Clock', rows: (ipod, { clock }) => [{ label: 'Cancel', back: true }, { label: 'Delete', removes: clock }] },
   regions: { title: 'Region', rows: (ipod, { clock }) => Object.keys(CITIES).map((region) => ({ label: region, open: { id: 'cities', title: region, clock } })) },
   cities: { rows: (ipod, { title }) => CITIES[title].map((place) => ({ label: place[0], place })) },
   alarm: { title: 'Alarm Clock', rows: (ipod, { clock }) => [
@@ -434,12 +449,14 @@ const SCREENS = {
   ] },
   alarmTime: { title: 'Alarm Time', rows: () => [], says: (ipod, { clock }) => alarmTime(ipod, clock) },
   alarmSound: { title: 'Sound', rows: () => ['Beep', ...playlists.map(([name]) => name)].map((sound) => ({ label: sound, alarm: { sound } })) },
-  stopwatch: { title: 'Stopwatch', rows: ({ sessions }) => [{ label: 'Timer', open: { id: 'timer' } }, ...sessions.map((session) => ({ label: session.began, open: { id: 'contact', title: 'Session', lines: sessionLines(session) } }))] },
-  timer: { title: 'Stopwatch', rows: (ipod) => (ipod.stopwatch.since !== null ? ['Pause', 'Lap'] : stopwatchOf(ipod).total ? ['Resume', 'New Timer'] : ['Start']).map((label) => ({ label, times: label })) },
+  stopwatch: { title: 'Stopwatch', rows: ({ sessions }) => [{ label: 'Timer', open: { id: 'timer' } }, ...sessions.map((session) => ({ label: session.began, open: { id: 'contact', title: 'Session', lines: sessionLines(session), session } }))] },
+  deleteSession: { title: 'Delete Session', rows: (ipod, { session }) => [{ label: 'Cancel', back: true }, { label: 'Delete', drops: session }] },
+  timer: { title: 'Stopwatch', rows: (ipod) => (ipod.stopwatch.since !== null ? ['Pause', 'Lap'] : stopwatchOf(ipod).total ? ['Resume', 'Done'] : ['Start']).map((label) => ({ label, times: label })) },
   screenLock: { title: 'Screen Lock', rows: ({ combination }) => [
-    { label: 'Set Combination', open: codeScreen('Set Combination', combination, false) },
-    { label: 'Turn Screen Lock On', open: lockedScreen() },
+    combination ? { label: 'Change Combination', open: codeScreen('Enter Old Code') } : { label: 'Set Combination', open: newCodeScreen() },
+    { label: 'Turn Screen Lock On', open: { id: 'lockScreen' } },
   ] },
+  lockScreen: { title: 'Screen Lock', rows: () => [{ label: 'Lock', locksScreen: true }, { label: 'Cancel', back: true }] },
   code: { rows: () => [], says: (ipod, { digits, at }) => `${digits.join(' ')}, number ${at + 1} of 4` },
   contactSettings: { title: 'Contacts', rows: (ipod) => settingRows(ipod, ['sortNames', 'displayNames']) },
   settings: {
@@ -509,7 +526,7 @@ const ABOUT = (ipod) => [
   { label: RELEASES[ipod.version].title ?? NAME, centered: true },
   { label: 'Songs', value: String(songs.length) },
   ...(HAS_PHOTOS ? [{ label: 'Photos', value: String(PHOTOS.length) }] : HAS_COLOR ? [{ label: 'Videos', value: '0' }, { label: 'Photos', value: '0' }] : []),
-  { label: 'Capacity', value: { 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB', mini2: '5.6 GB', nano: '3.7 GB' }[SHOWN] },
+  { label: 'Capacity', value: { 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB', mini2: '5.6 GB', nano: '3.7 GB', nano2: IS_BLACK ? '7.4 GB' : '3.7 GB' }[SHOWN] },
   { label: 'Available', value: available },
   { label: 'Version', value: ipod.version },
   { label: 'S/N', value: SERIAL },
@@ -522,7 +539,7 @@ export function createIpod(version = VERSIONS[0], random = Math.random) {
     version, settings: defaults(version), main: RELEASES[version].main, music: RELEASES[version].music, onTheGo: [], savedLists: [], ratings: new Map(), flash: 0, stack: [mainOf(version)], queue: null, booting: 0,
     on: true, locked: false, lit: false, litSeconds: 0, volume: 50, volumeBar: 0, volumeLimit: 100, brightness: 100, artSeconds: 0, letter: null, // { text, seconds }: the big one over a list that rushes by
     battery: { level: 1, charging: false },
-    clocks: [homeClock()], stopwatch: { seconds: 0, laps: [], since: null }, sessions: [], combination: [0, 0, 0, 0], ringing: 0,
+    clocks: [homeClock()], stopwatch: { seconds: 0, laps: [], since: null }, sessions: [], combination: null, ringing: 0,
     cable: null, // seconds since the FireWire cable went in
     held: {}, // button -> { seconds, used }: "used" means a hold already acted, so release does nothing
     carry: 0, // wheel counts not yet worth a full row
@@ -900,6 +917,10 @@ export function press(ipod, button) {
 
   if (button === 'menu') {
     if (screen.locks) return;
+    if (screen.id === 'search' && IS_NANO_2) {
+      screen.typing = true;
+      return;
+    }
     if (ipod.queue) showTime(ipod.queue);
     if (ipod.stack.length > 1) ipod.stack.pop();
     if (screen.id === 'photo') select(current(ipod), screen.selected);
@@ -909,6 +930,10 @@ export function press(ipod, button) {
   if (screen.photos) return pressOnPhotos(ipod, screen, button);
   if (button === 'next' || button === 'previous') {
     const direction = button === 'next' ? 1 : -1;
+    if (screen.id === 'code') {
+      screen.at = clamp(screen.at + direction, 3);
+      return;
+    }
     if (['coverFlow', 'geniusMixes'].includes(screen.id)) return turn(ipod, direction);
     return screen.day ? turnMonth(screen, direction) : skip(ipod, direction);
   }
@@ -937,8 +962,17 @@ export function press(ipod, button) {
     row.summer.isSummer = !row.summer.isSummer;
   } else if (row?.removes) {
     ipod.clocks = ipod.clocks.filter((clock) => clock !== row.removes);
-    ipod.stack.pop();
+    ipod.stack.splice(-2); // this page and the clock's
     select(current(ipod), 0);
+  } else if (screen.id === 'contact' && screen.session) {
+    open(ipod, { id: 'deleteSession', session: screen.session });
+  } else if (row?.drops) {
+    ipod.sessions = ipod.sessions.filter((session) => session !== row.drops);
+    ipod.stack.splice(-2);
+    select(current(ipod), 0);
+  } else if (row?.locksScreen) {
+    ipod.stack.pop();
+    open(ipod, lockedScreen());
   } else if (row?.place) {
     chooseCity(ipod, screen, row.place);
   } else if (row?.alarm) {
@@ -1062,7 +1096,7 @@ function useStopwatch(ipod, screen, action) {
   if (action === 'Lap') return stopwatch.laps.push(lap);
   screen.selected = 0;
   if (action === 'Pause') return Object.assign(stopwatch, { seconds: total, since: null });
-  if (action !== 'New Timer') {
+  if (action !== 'Done') {
     stopwatch.began ??= `${dateText(ipod.now())} ${timeText(ipod, ipod.now())}`;
     stopwatch.since = Number(ipod.now());
     return;
@@ -1074,22 +1108,29 @@ function useStopwatch(ipod, screen, action) {
 function enterNumber(ipod, screen) {
   if (screen.at < 3) {
     screen.at += 1;
-  } else if (!screen.locks) {
+  } else if (screen.isNew) {
     ipod.combination = screen.digits;
     ipod.stack.pop();
-  } else if (screen.digits.join() === ipod.combination.join()) ipod.stack.pop();
-  else Object.assign(screen, lockedScreen()); // it starts again
+  } else if (screen.digits.join() === (ipod.combination ?? [0, 0, 0, 0]).join()) {
+    ipod.stack.pop();
+    if (!screen.locks) open(ipod, newCodeScreen());
+  } else { // it turns red for a moment and starts again
+    Object.assign(screen, { digits: [0, 0, 0, 0], at: 0 });
+    ipod.flash = FLASH_SECONDS;
+  }
 }
 
-// The buttons while Search takes letters: Next adds a space, Previous takes the last letter back, and Menu goes to the results.
+// The buttons while Search takes letters: Next adds a space, Previous takes the last letter back, and Menu goes to the results. On the
+// nano, which has a key for that, Menu leaves.
 function type(ipod, screen, button) {
-  if (button === 'menu') {
-    if (!screen.typed) return ipod.stack.pop();
+  const key = button === 'select' ? SEARCH_KEYS[screen.at] : button;
+  if (key === 'menu' || key === 'Done') {
+    if (!screen.typed || IS_NANO_2 && key === 'menu') return ipod.stack.pop();
     screen.typing = false;
-    return select(screen, Math.min(1, rowsOf(ipod).length - 1));
+    return select(screen, IS_NANO_2 ? 0 : Math.min(1, rowsOf(ipod).length - 1));
   }
-  if (button === 'previous') screen.typed = screen.typed.slice(0, -1);
-  else if (button !== 'play' && screen.typed.length < MOST_TYPED) screen.typed += button === 'next' ? ' ' : SEARCH_KEYS[screen.at];
+  if (key === 'previous' || key === 'Delete') screen.typed = screen.typed.slice(0, -1);
+  else if (key !== 'play' && screen.typed.length < MOST_TYPED) screen.typed += key === 'next' ? ' ' : key;
 }
 
 function pick(ipod, option, value) {

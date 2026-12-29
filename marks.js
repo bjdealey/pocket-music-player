@@ -1,10 +1,10 @@
 // Everything printed or etched on the body, drawn from photos of real units. One picture holds all of it; only its
 // opacity is used. Places are in millimetres from the body's center. See section 1 of docs/ipod-1g-spec.md.
-import { etching, fireWireSymbol } from './brands.js?v=34284e5b6f';
-import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_PHOTO } from './generation.js?v=34284e5b6f';
-import { LAYOUT } from './model.js?v=34284e5b6f';
-import { ASIDE, LINE, RIDGE } from './ports.js?v=34284e5b6f';
-import { BOLD, eachPixel, measure } from './smooth.js?v=34284e5b6f';
+import { etching, fireWireSymbol } from './brands.js?v=16ae935e43';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_PHOTO } from './generation.js?v=16ae935e43';
+import { LAYOUT } from './model.js?v=16ae935e43';
+import { ASIDE, LINE, RIDGE } from './ports.js?v=16ae935e43';
+import { BOLD, eachPixel, measure } from './smooth.js?v=16ae935e43';
 
 export const MARKS_SIZE = [4096, 2048];
 export const MARKS_SCALE = 32; // pixels per millimetre
@@ -74,7 +74,7 @@ export function paintMarks() {
       ? line('M-3.63 .7V-.7L-2.85 .3L-2.07-.7V.7 M-.27-.7H-1.13V.7H-.27 M-1.13-.03H-.36 M.57 .7V-.7L1.73 .7V-.7 M2.62-.7V.17A.5 .53 0 0 0 3.62 .17V-.7', 0.34)
       : line('M-2.86 .65V-.65L-2.18 .3L-1.5-.65V.65 M-.02-.57H-.78V.57H-.02 M-.78-.02H-.12 M.72 .65V-.57L1.6 .57V-.65 M2.12-.65V.17A.4 .4 0 0 0 2.94 .17V-.65', 0.26));
     if (HAS_CLICK_WHEEL) area(AREAS.ring, () => {
-      const [far, aside] = IS_NANO ? [12.6, 11.7] : IS_MINI ? [16, 15.2] : HAS_METAL_FRONT ? [16.05, 15.15] : IS_FLAT ? [15.6, 15.5] : [18.35, 17.65];
+      const [far, aside] = IS_NANO_2 ? [12.3, 11.5] : IS_NANO ? [12.6, 11.7] : IS_MINI ? [16, 15.2] : HAS_METAL_FRONT ? [16.05, 15.15] : IS_FLAT ? [15.6, 15.5] : [18.35, 17.65];
       at(0, wheelY - far, menu);
       const size = IS_NANO ? 1.1 : 1.2;
       at(0.04, wheelY + far, () => symbol(play), size);
@@ -90,7 +90,7 @@ export function paintMarks() {
     });
     // Etched into the steel beside the openings.
     area(AREAS.top, () => {
-      const [phones, word] = IS_NANO ? [null, -3.7] : IS_MINI ? [5.3, -5.4] : HAS_METAL_FRONT ? [18.2, -7.2] : IS_FLAT ? [17.63, -6.9] : [-12.57, 8];
+      const [phones, word] = IS_NANO ? [null, IS_NANO_2 ? -5.15 : -3.7] : IS_MINI ? [5.3, -5.4] : HAS_METAL_FRONT ? [18.2, -7.2] : IS_FLAT ? [17.63, -6.9] : [-12.57, 8];
       if (!IS_NANO) at(phones, LINE, () => headphones(0));
       at(word, LINE, () => { c.translate(-15.1, -6.435); hold(IS_NANO ? 0.27 : 0.2); }, 1.04);
     });

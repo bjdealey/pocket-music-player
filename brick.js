@@ -1,5 +1,5 @@
 // The hidden game: a small Breakout. The wall is measured in a photo; the rules are this simulator's own.
-import { IS_MINI } from './generation.js?v=34284e5b6f';
+import { IS_MINI } from './generation.js?v=16ae935e43';
 
 export const FIELD = IS_MINI ? { width: 138, height: 91 } : { width: 160, height: 111 };
 export const COLUMNS = IS_MINI ? 10 : 12;

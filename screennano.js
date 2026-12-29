@@ -1,9 +1,10 @@
-// The nano's own screens: clocks for several cities, the stopwatch and the screen lock. Places and colors were measured in photos of the
-// real screens; see section 3 of docs/ipod-nano-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, stroke } from './drawing.js?v=34284e5b6f';
-import { VISIBLE_CLOCKS, rowsOf, stopwatchOf, timeText } from './ipod.js?v=34284e5b6f';
-import { timeOn } from './cities.js?v=34284e5b6f';
-import { BOLD, REGULAR, measure } from './smooth.js?v=34284e5b6f';
+// The nanos' own screens: clocks for several cities, the stopwatch, the screen lock and the second one's Search. Places and colors were measured in photos of the
+// real screens; see section 3 of docs/ipod-nano-spec.md
+// and of docs/ipod-nano-2-spec.md.
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, stroke } from './drawing.js?v=16ae935e43';
+import { SEARCH_KEYS, VISIBLE_CLOCKS, rowsOf, stopwatchOf, timeText } from './ipod.js?v=16ae935e43';
+import { timeOn } from './cities.js?v=16ae935e43';
+import { BOLD, REGULAR, measure } from './smooth.js?v=16ae935e43';
 
 const CITY = { size: 14, weight: BOLD };
 const HANDS = { long: 16, short: 10 };
@@ -82,13 +83,13 @@ export function drawTimer({ fill, shape, text }, ipod, screen, listY) {
 
 export const KEY = ['.###..........', '#...#.........', '#...##########', '#...#.....#.#.', '.###......#.#.'];
 
-export function drawCode({ fill, shape, text }, { digits, at }, listY) {
+export function drawCode({ fill, shape, text }, { digits, at }, listY, isWrong) {
   fill(0, listY, WIDTH, HEIGHT - listY, brushed);
   const style = { size: 18, weight: BOLD };
   digits.forEach((digit, i) => {
     const x = 32 + i * 30;
-    if (i === at) shape([x - 3, 21, x + 25, 49], (px, py) => Math.abs(rounded(x - 1.5, 22.5, 24, 24, 1)(px, py)) - 0.6, [214, 40, 44]);
-    fill(x, 24, 21, 21, shaded([24, [74, 78, 84]], [34, [40, 43, 48]], [35, [28, 30, 34]], [44, [56, 60, 66]]));
+    if (i === at || isWrong) shape([x - 3, 21, x + 25, 49], (px, py) => Math.abs(rounded(x - 1.5, 22.5, 24, 24, 1)(px, py)) - 0.6, [214, 40, 44]);
+    fill(x, 24, 21, 21, isWrong ? [206, 36, 40] : shaded([24, [74, 78, 84]], [34, [40, 43, 48]], [35, [28, 30, 34]], [44, [56, 60, 66]]));
     text(digit, x + 10.5 - measure(digit, style) / 2, 41, WHITE, style);
   });
   // The dial turns with the number.
@@ -106,4 +107,36 @@ export function drawCode({ fill, shape, text }, { digits, at }, listY) {
   }
   shape(box, disc(15), shaded([y - 15, [120, 128, 136]], [y + 15, [236, 240, 243]]));
   shape(box, disc(13), shaded([y - 13, [244, 247, 249]], [y + 13, [176, 185, 194]]));
+}
+
+export const TYPING_ROWS = 4; // how many results show above the letters
+const PANEL_Y = 94;
+const KEYS = { left: 7, wide: 15, shown: 162, style: { size: 13.8, weight: BOLD } };
+// Where each key of Search begins. The last one is a word.
+const placeOf = (at) => at * KEYS.wide;
+const KEYS_WIDE = placeOf(SEARCH_KEYS.length - 1) + 36;
+// What has been typed, and under it the letters, which move along once the chosen one passes the middle.
+export function drawTyping({ fill, shape, text }, { typed, at }) {
+  fill(0, PANEL_Y, WIDTH, HEIGHT - PANEL_Y, shaded([PANEL_Y, [226, 229, 232]], [HEIGHT, [172, 177, 184]]));
+  fill(0, PANEL_Y, WIDTH, 1, [128, 132, 138]);
+  shape([7, 96, 116, 115], rounded(8, 97, 106, 16, 8), [110, 114, 120]);
+  shape([7, 96, 116, 115], rounded(9, 98, 104, 14, 7), WHITE);
+  const shown = [...typed.toLowerCase()];
+  while (measure(shown.join(''), KEYS.style) > 88) shown.shift();
+  text(shown.join(''), 15, 110, BLACK, KEYS.style);
+  fill(16 + Math.round(measure(shown.join(''), KEYS.style)), 99, 1, 12, [70, 74, 80]);
+  const passed = Math.min(Math.max(placeOf(at - 5), 0), KEYS_WIDE - KEYS.shown);
+  SEARCH_KEYS.forEach((key, i) => {
+    const wide = key === 'Done' ? 36 : KEYS.wide;
+    const x = KEYS.left + placeOf(i) - passed;
+    if (x < 0 || x + wide > WIDTH) return;
+    if (i === at) shape([x - 1, 115, x + wide + 1, 131], rounded(x, 116, wide - 1, 14, 3), shaded([116, [112, 180, 236]], [129, [44, 120, 206]]));
+    const color = i === at ? WHITE : [40, 42, 46];
+    const middle = x + (wide - 1) / 2;
+    if (key === 'Delete') shape([x, 116, x + wide, 131], stroke(1.8, [[middle + 1, 119.5], [middle - 3, 123], [middle + 1, 126.5], [middle - 3, 123], [middle + 4.5, 123]]), color);
+    else {
+      const word = key === 'Done' ? key : key.toLowerCase();
+      text(word, middle - measure(word, KEYS.style) / 2, 127, color, KEYS.style);
+    }
+  });
 }

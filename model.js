@@ -1,20 +1,26 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO } from './generation.js?v=34284e5b6f';
-import { TOP, WHITE, plugParts, portParts, stand } from './ports.js?v=34284e5b6f';
-import { dockCable, dockPorts, miniCaps } from './ports3.js?v=34284e5b6f';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=34284e5b6f';
-import { BODY } from './view.js?v=34284e5b6f';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_TUBE } from './generation.js?v=16ae935e43';
+import { TOP, plugParts, portParts, stand } from './ports.js?v=16ae935e43';
+import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=16ae935e43';
+import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=16ae935e43';
+import { BODY } from './view.js?v=16ae935e43';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
-export const CORNER = IS_MINI ? 0 : IS_NANO ? 4.3 : HAS_METAL_FRONT ? 6.7 : 6;
-// The mini is a tube, so its size across and its depth give its shape: how round its sides are, and how thick the metal is.
-export const TUBE = { corner: 5.9, thick: 0.5 };
+export const CORNER = IS_TUBE ? 0 : IS_NANO ? 4.3 : HAS_METAL_FRONT ? 6.7 : 6;
+// For the tubes, the size across and the depth give the shape: how round the sides are, and how thick the metal is.
+export const TUBE = IS_NANO_2 ? { corner: 3.1, thick: 0.45 } : { corner: 5.9, thick: 0.5 };
 export const LAYOUT = IS_MINI ? {
   window: { width: 34.3, height: 26.4, y: -26.8, corner: 1 },
   wheel: { y: 17.1, ring: 19.2, select: 6.35 },
   screenZ: BODY.front - 1.6,
   screenBorder: 0.3,
+  front: BODY.front,
+} : IS_NANO_2 ? {
+  window: { width: 31.7, height: 24, y: -29, corner: 0.8 },
+  wheel: { y: 13.3, ring: 15.15, select: 6.6 },
+  screenZ: BODY.front - 1.2,
+  screenBorder: 0.9,
   front: BODY.front,
 } : IS_NANO ? {
   window: { width: 31.9, height: 24.4, y: -28.5, corner: 0.8 },
@@ -142,8 +148,8 @@ function dockParts() {
   };
 }
 
-// The mini: a flattened metal tube with holes for the window and the wheel, and a white plastic cap in each end.
-function miniParts() {
+// The minis and the second nano: a flattened metal tube with holes for the window and the wheel, and a plastic cap in each end.
+function tubeParts() {
   const { window: glass, front, screenZ } = LAYOUT;
   const { corner, thick } = TUBE;
   const [half, soft, lip, sunk] = [BODY.width / 2, 0.12, front - 0.8, 0.25]; // sunk: how deep the clear window lies in its hole
@@ -164,7 +170,7 @@ function miniParts() {
   const pane = (z) => cap({ ...hole, y: 0 }, 0, z, 1).map((v) => v.with(1, v[1] + glass.y));
   return {
     panel: { kind: 'panel', vertices: [...tube, ...plate(flat, front, corners), ...wall(hole, straight(lip, front), -1)] },
-    caps: { kind: 'fitting', vertices: dye(miniCaps(inside(thick)), WHITE) },
+    caps: { kind: 'fitting', vertices: dye(tubeCaps(inside(thick)), CAP) },
     surround: { kind: 'fitting', vertices: dye([...wall(hole, straight(screenZ, lip), -1)], [0.065, 0.06, 0.058, 0]) },
     screen: { kind: 'screen', vertices: pane(screenZ) },
     ...clickWheel(front),
@@ -177,7 +183,7 @@ function miniParts() {
 
 const packed = (parts) => Object.entries(parts).map(([name, { kind, vertices }]) => ({ name, kind, vertices: new Float32Array(vertices.flat()) }));
 export function buildParts() {
-  if (HAS_DOCK) return packed(IS_MINI ? miniParts() : dockParts());
+  if (HAS_DOCK) return packed(IS_TUBE ? tubeParts() : dockParts());
   const { wheel, window: glass } = LAYOUT;
   const { ring, dish, dome: top } = HEIGHTS;
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };
