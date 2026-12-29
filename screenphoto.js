@@ -1,13 +1,15 @@
-// The photo's own screens: the pictures in rows, one picture alone, and the slideshow. See section 3 of docs/ipod-photo-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH } from './drawing.js?v=f9933d77a5';
-import { PHOTOS_ACROSS, TRANSITION_SECONDS } from './ipod.js?v=f9933d77a5';
-import { photoAt } from './photos.js?v=f9933d77a5';
+// The screens of the photo and the nano for photos: the pictures in rows, one picture alone, and the slideshow. See section 3 of docs/ipod-photo-spec.md and docs/ipod-nano-spec.md.
+import { BLACK, HEIGHT, WHITE, WIDTH } from './drawing.js?v=34284e5b6f';
+import { IS_NANO } from './generation.js?v=34284e5b6f';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, TRANSITION_SECONDS } from './ipod.js?v=34284e5b6f';
+import { photoAt } from './photos.js?v=34284e5b6f';
 
-const [ACROSS, DOWN] = [42, 31]; // from one small picture to the next
-const FULL = { high: 165, top: Math.floor((HEIGHT - 165) / 2) };
+const [ACROSS, DOWN] = IS_NANO ? [35, 28] : [42, 31]; // from one small picture to the next
+const HIGH = IS_NANO ? 132 : 165;
+const FULL = { high: HIGH, top: Math.floor((HEIGHT - HIGH) / 2) };
 
 export function drawThumbs({ plot, fill }, { photos, selected, top }, listY) {
-  photos.slice(top, top + 25).forEach((photo, i) => {
+  photos.slice(top, top + PHOTOS_DOWN * PHOTOS_ACROSS).forEach((photo, i) => {
     const [x, y] = [(i % PHOTOS_ACROSS) * ACROSS, listY + Math.floor(i / PHOTOS_ACROSS) * DOWN];
     const wide = ACROSS - 1;
     if (top + i === selected) fill(x, y, wide, DOWN - 1, [250, 214, 40]);

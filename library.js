@@ -1,5 +1,6 @@
 // The songs on the iPod: Apple's when brands.js finds them, otherwise these invented ones.
-import { loadSongs } from './brands.js?v=f9933d77a5';
+import { loadSongs } from './brands.js?v=34284e5b6f';
+import { IS_MINI, IS_MINI_2, IS_NANO } from './generation.js?v=34284e5b6f';
 
 const ALBUMS = [
   ['Paper Lanterns', 'Harbour Street', 'Alternative', 'M. Okafor', ['Low Tide', 'Paper Lanterns', 'Ferry to Nowhere', 'Salt on the Window']],
@@ -35,7 +36,7 @@ function invented() {
       ['Sunday Morning', pick('Quilt', 'No. 1 in Grey', 'Barn Swallow', 'Blue Kazoo')],
       ['Top Rated', pick('Low Tide', '1979 Hatchback', 'Extra Mustard')],
     ],
-    available: '4.5 GB',
+    available: IS_NANO || IS_MINI && !IS_MINI_2 ? '3.6 GB' : '4.5 GB',
   };
 }
 

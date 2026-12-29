@@ -1,11 +1,12 @@
-// Menu model for the first seven generations of the iPod, the iPod photo and both iPod minis. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=f9933d77a5';
-import { MODEL, NAME, SERIAL } from './brands.js?v=f9933d77a5';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_MINI, IS_MINI_2, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=f9933d77a5';
-import { hasCover } from './covers.js?v=f9933d77a5';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=f9933d77a5';
-import { ALBUMS, PHOTOS } from './photos.js?v=f9933d77a5';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=f9933d77a5';
+// Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first iPod nano. No drawing and no browser code here.
+import { createGame, movePaddle, serve, step } from './brick.js?v=34284e5b6f';
+import { MODEL, NAME, SERIAL } from './brands.js?v=34284e5b6f';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=34284e5b6f';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_MINI, IS_MINI_2, IS_NANO, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=34284e5b6f';
+import { hasCover } from './covers.js?v=34284e5b6f';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=34284e5b6f';
+import { ALBUMS, PHOTOS } from './photos.js?v=34284e5b6f';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=34284e5b6f';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -31,11 +32,13 @@ const SETTINGS = {
   slideMusic: { label: 'Music', get values() { return ['Now Playing', ...playlists.map(([name]) => name)]; } },
   slideRepeat: { label: 'Repeat', inline: true, values: ['Off', 'On'] },
   slideShuffle: { label: 'Shuffle Photos', inline: true, values: ['Off', 'On'] },
-  transitions: { label: 'Transitions', inline: !IS_PHOTO, values: ['On', 'Off'] },
+  transitions: { label: 'Transitions', inline: !HAS_PHOTOS, values: ['On', 'Off'] },
   tvOut: { label: 'TV Out', inline: true, values: ['Off', 'Ask', 'On'] },
   tvSignal: { label: 'TV Signal', inline: true, values: ['NTSC', 'PAL'] },
   widescreen: { label: 'Widescreen', inline: true, values: ['Off', 'On'] },
   sortBy: { label: 'Sort By', inline: true, values: ['Last', 'First'] },
+  sortNames: { label: 'Sort', inline: true, values: ['Last, First', 'First Last'] },
+  displayNames: { label: 'Display', inline: true, values: ['First Last', 'Last, First'] },
 };
 // Between two slides. The photo's first software only turned them on or off.
 const TRANSITIONS = ['Dissolve', 'Push Across', 'Push Down', 'Wipe Across', 'Wipe Down', 'Wipe From Center'];
@@ -146,6 +149,23 @@ if (IS_PHOTO) {
   RELEASES['1.2'] = { ...RELEASES['1.1.1'], showsLetter: true };
   RELEASES['1.3'] = RELEASES['1.2'];
 }
+// The nano's is the fifth's without video and with photos, and with tools of its own. The fifth had them too, but they are not modeled there.
+// Its later updates are not known to have changed a menu.
+if (IS_NANO) {
+  const fifth = RELEASES['1.0'];
+  RELEASES['1.0'] = {
+    ...fifth,
+    main: fifth.main.filter((id) => id !== 'videos'),
+    menuChoices: [...fifth.menuChoices.filter((id) => id !== 'videos').toSpliced(-2, 0, 'stopwatch', 'screenLock'), 'light'],
+    settings: fifth.settings.toSpliced(-1, 0, 'contactSettings'),
+    subSettings: ['sortNames', 'displayNames', 'time', 'timeInTitle', 'slideTime', 'slideMusic', 'slideRepeat', 'slideShuffle', 'transitions'],
+    extras: [...fifth.extras, 'stopwatch', 'screenLock'],
+    transitions: ['Off', 'Random', ...TRANSITIONS],
+    chosen: { ...fifth.chosen, transitions: 'Random' },
+  };
+  RELEASES['1.1.1'] = { ...RELEASES['1.0'], settings: RELEASES['1.0'].settings.toSpliced(4, 0, 'volumeLimit') };
+  for (const version of ['1.2', '1.3.1']) RELEASES[version] = RELEASES['1.1.1'];
+}
 // The metal front's software. Its numbers start from 1.0 once more, and no update is known to have changed its menus.
 if (HAS_METAL_FRONT) {
   RELEASES['1.0'] = {
@@ -172,21 +192,26 @@ if (IS_SEVENTH) {
 }
 
 // What each generation came with, and what it could be updated to.
-export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'], mini: ['1.0', '1.2', '1.4.1'], mini2: ['1.3', '1.4.1'] }[SHOWN];
+export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'], mini: ['1.0', '1.2', '1.4.1'], mini2: ['1.3', '1.4.1'], nano: ['1.0', '1.1.1', '1.2', '1.3.1'] }[SHOWN];
 // What Settings, then Main Menu can put on the main menu, in this order. Settings always stays there.
 const MENU_CHOICES = ['music', 'playlists', 'browse', 'artists', 'albums', 'songs', 'genres', 'composers', 'extras', 'clock', 'contacts', 'calendar', 'notes', 'games', 'settings', 'shuffleSongs', 'light'];
 const menuChoices = (version) => RELEASES[version].menuChoices ?? MENU_CHOICES;
 
 export const PHOTOS_ACROSS = 5; // small ones in a row
+export const PHOTOS_DOWN = IS_NANO ? 4 : 5; // and rows of them on the screen
+export const VISIBLE_CLOCKS = 2;
 const BOOT_SECONDS = 2;
 const UPDATE_SECONDS = 4;
-export const VISIBLE_ROWS = IS_MINI ? 5 : IS_PHOTO ? 7 : HAS_METAL_FRONT ? 8 : HAS_COLOR ? 9 : 6;
+export const VISIBLE_ROWS = IS_NANO ? 6 : IS_MINI ? 5 : IS_PHOTO ? 7 : HAS_METAL_FRONT ? 8 : HAS_COLOR ? 9 : 6;
 
 // From Rockbox. The rest of the wheel's feel is in tuning.js.
 export const COUNTS_PER_TURN = 96;
 const HOLD_SELECT_SECONDS = 5;
 const QUEUE_SECONDS = 1; // Select held this long adds a song to the On-The-Go playlist; estimated
 const FLASH_SECONDS = 0.8;
+const DAY_MINUTES = 24 * 60;
+const RING_SECONDS = 20; // how long an alarm beeps, and how often: estimated
+const BEEPS_PER_SECOND = 4;
 const SEEK_RATE = 10;
 const RESTART_AFTER = 3;
 const VOLUME_BAR_SECONDS = 2;
@@ -302,9 +327,32 @@ const NOTES = {
   Instructions: ['Your player can show', 'plain text files.', 'Turn on disk use, then', 'drag the files into its', 'Notes folder.', 'Eject it, and read them', 'on this screen.'].map((label) => ({ label })),
 };
 const textRows = (title, texts) => Object.keys(texts).map((label) => ({ label, open: { id: 'contact', title, lines: texts[label] } }));
-export const VISIBLE_LINES = IS_MINI ? 6 : HAS_COLOR && !IS_PHOTO ? 10 : 8;
+export const VISIBLE_LINES = IS_MINI || IS_NANO ? 6 : HAS_COLOR && !IS_PHOTO ? 10 : 8;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const dateText = (date) => `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+
+export function timeText({ settings }, date) {
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  if (settings.time === '24-hour') return `${date.getHours()}:${minutes}`;
+  return `${date.getHours() % 12 || 12}:${minutes} ${date.getHours() < 12 ? 'AM' : 'PM'}`;
+}
+const dayMinutes = (date) => date.getHours() * 60 + date.getMinutes();
+const alarmTime = (ipod, { alarm }) => timeText(ipod, new Date(2005, 0, 1, 0, alarm.minutes));
+
+// The seconds on the stopwatch, in all and since the last lap.
+export function stopwatchOf({ stopwatch: { seconds, laps, since }, now }) {
+  const total = seconds + (since === null ? 0 : (now() - since) / 1000);
+  return { total, lap: total - laps.reduce((sum, lap) => sum + lap, 0) };
+}
+const inTenths = (seconds) => `${Math.floor(seconds / 60)}:${(Math.floor(seconds * 10) % 600 / 10).toFixed(1).padStart(4, '0')}`;
+const sessionLines = ({ began, laps }) => [
+  { label: began, bold: true }, { label: 'Total', value: inTenths(laps.reduce((sum, lap) => sum + lap, 0)), space: true },
+  ...laps.map((lap, i) => ({ label: `Lap ${i + 1}`, value: inTenths(lap) })),
+];
+// The combination, one number at a time. The screen stays there while the iPod is locked.
+const codeScreen = (title, digits, locks) => ({ id: 'code', title, digits: [...digits], at: 0, locks });
+const lockedScreen = () => codeScreen('Enter Code', [0, 0, 0, 0], true);
+const isScreenLocked = ({ stack }) => stack.some(({ locks }) => locks);
 
 // The rows that change settings, or open the page a key names.
 const settingRows = (ipod, keys) => keys.map((key) => {
@@ -365,9 +413,35 @@ const SCREENS = {
   contact: { plain: true, rows: (ipod, screen) => screen.lines },
   calendar: { title: HAS_METAL_FRONT ? 'Calendars' : 'Calendar', plain: true, rows: (ipod, screen) => [{ label: dateText(screen.day) }] },
   alarms: { title: 'Alarms', rows: () => [{ label: SETTINGS.sleep.label, open: { id: 'choice', title: SETTINGS.sleep.label, setting: 'sleep' } }] },
-  clock: HAS_METAL_FRONT ? { title: 'Clocks', rows: () => [] } : HAS_DOCK
+  clock: HAS_METAL_FRONT ? { title: 'Clocks', rows: () => [] } : IS_NANO
+    ? { title: 'Clock', rows: (ipod) => [...ipod.clocks.map((clock) => ({ label: clock.city, value: timeText(ipod, timeOn(clock, ipod.now())), clock, open: { id: 'city', title: clock.city, clock } })), { label: 'New Clock', open: { id: 'regions' } }] }
+    : HAS_DOCK
     ? { title: 'Clock', rows: () => [{ label: SETTINGS.sleep.label, open: { id: 'choice', title: SETTINGS.sleep.label, setting: 'sleep' } }] }
     : { title: 'Clock', plain: true, rows: (ipod) => [{ label: dateText(ipod.now()) }] },
+  city: { rows: (ipod, { clock }) => [
+    { label: 'Alarm Clock', open: { id: 'alarm', clock } },
+    { label: 'Change City', open: { id: 'regions', clock } },
+    { label: 'Daylight Saving Time', value: clock.isSummer ? 'On' : 'Off', summer: clock },
+    { label: 'Delete This Clock', removes: clock },
+    { label: SETTINGS.sleep.label, open: { id: 'choice', title: SETTINGS.sleep.label, setting: 'sleep' }, apart: true },
+  ] },
+  regions: { title: 'Region', rows: (ipod, { clock }) => Object.keys(CITIES).map((region) => ({ label: region, open: { id: 'cities', title: region, clock } })) },
+  cities: { rows: (ipod, { title }) => CITIES[title].map((place) => ({ label: place[0], place })) },
+  alarm: { title: 'Alarm Clock', rows: (ipod, { clock }) => [
+    { label: 'Alarm', value: clock.alarm.on ? 'On' : 'Off', alarm: { on: !clock.alarm.on } },
+    { label: 'Time', open: { id: 'alarmTime', clock } },
+    { label: 'Sound', open: { id: 'alarmSound', clock } },
+  ] },
+  alarmTime: { title: 'Alarm Time', rows: () => [], says: (ipod, { clock }) => alarmTime(ipod, clock) },
+  alarmSound: { title: 'Sound', rows: () => ['Beep', ...playlists.map(([name]) => name)].map((sound) => ({ label: sound, alarm: { sound } })) },
+  stopwatch: { title: 'Stopwatch', rows: ({ sessions }) => [{ label: 'Timer', open: { id: 'timer' } }, ...sessions.map((session) => ({ label: session.began, open: { id: 'contact', title: 'Session', lines: sessionLines(session) } }))] },
+  timer: { title: 'Stopwatch', rows: (ipod) => (ipod.stopwatch.since !== null ? ['Pause', 'Lap'] : stopwatchOf(ipod).total ? ['Resume', 'New Timer'] : ['Start']).map((label) => ({ label, times: label })) },
+  screenLock: { title: 'Screen Lock', rows: ({ combination }) => [
+    { label: 'Set Combination', open: codeScreen('Set Combination', combination, false) },
+    { label: 'Turn Screen Lock On', open: lockedScreen() },
+  ] },
+  code: { rows: () => [], says: (ipod, { digits, at }) => `${digits.join(' ')}, number ${at + 1} of 4` },
+  contactSettings: { title: 'Contacts', rows: (ipod) => settingRows(ipod, ['sortNames', 'displayNames']) },
   settings: {
     title: 'Settings',
     rows: (ipod) => [
@@ -376,11 +450,11 @@ const SCREENS = {
       link('simulator'),
     ],
   },
-  photos: { title: 'Photos', rows: () => [link('slideshow'), ...(IS_PHOTO ? [['Photo Library', PHOTOS], ...ALBUMS].map(([label, photos]) => ({ label, photos, open: { id: 'thumbs', title: label, photos } })) : [emptyList('Photo Library')])] },
-  thumbs: { rows: photoRows }, // small, in rows of five
+  photos: { title: 'Photos', rows: () => [link('slideshow'), ...(HAS_PHOTOS ? [['Photo Library', PHOTOS], ...ALBUMS].map(([label, photos]) => ({ label, photos, open: { id: 'thumbs', title: label, photos } })) : [emptyList('Photo Library')])] },
+  thumbs: { rows: photoRows }, // small, five in a row
   photo: { rows: photoRows }, // one alone
   slides: { rows: photoRows },
-  slideshow: { title: 'Slideshow Settings', rows: (ipod) => settingRows(ipod, ['slideTime', ...(IS_PHOTO ? ['slideMusic'] : []), 'slideRepeat', 'slideShuffle', 'transitions', 'tvOut', 'tvSignal']) },
+  slideshow: { title: 'Slideshow Settings', rows: (ipod) => settingRows(ipod, ['slideTime', ...(HAS_PHOTOS ? ['slideMusic'] : []), 'slideRepeat', 'slideShuffle', 'transitions', ...(IS_NANO ? [] : ['tvOut', 'tvSignal'])]) },
   videos: { title: 'Videos', rows: () => [...['Video Playlists', 'Movies', 'Music Videos', 'TV Shows', 'Video Podcasts'].map(emptyList), link('videoSettings')] },
   videoSettings: { title: 'Video Settings', rows: (ipod) => settingRows(ipod, ['tvOut', 'tvSignal', 'widescreen']) },
   dateTime: { title: 'Date & Time', rows: (ipod) => settingRows(ipod, ['time', 'timeInTitle']) },
@@ -434,8 +508,8 @@ const SCREENS = {
 const ABOUT = (ipod) => [
   { label: RELEASES[ipod.version].title ?? NAME, centered: true },
   { label: 'Songs', value: String(songs.length) },
-  ...(IS_PHOTO ? [{ label: 'Photos', value: String(PHOTOS.length) }] : HAS_COLOR ? [{ label: 'Videos', value: '0' }, { label: 'Photos', value: '0' }] : []),
-  { label: 'Capacity', value: { 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB', mini2: '5.6 GB' }[SHOWN] },
+  ...(HAS_PHOTOS ? [{ label: 'Photos', value: String(PHOTOS.length) }] : HAS_COLOR ? [{ label: 'Videos', value: '0' }, { label: 'Photos', value: '0' }] : []),
+  { label: 'Capacity', value: { 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB', mini2: '5.6 GB', nano: '3.7 GB' }[SHOWN] },
   { label: 'Available', value: available },
   { label: 'Version', value: ipod.version },
   { label: 'S/N', value: SERIAL },
@@ -448,6 +522,7 @@ export function createIpod(version = VERSIONS[0], random = Math.random) {
     version, settings: defaults(version), main: RELEASES[version].main, music: RELEASES[version].music, onTheGo: [], savedLists: [], ratings: new Map(), flash: 0, stack: [mainOf(version)], queue: null, booting: 0,
     on: true, locked: false, lit: false, litSeconds: 0, volume: 50, volumeBar: 0, volumeLimit: 100, brightness: 100, artSeconds: 0, letter: null, // { text, seconds }: the big one over a list that rushes by
     battery: { level: 1, charging: false },
+    clocks: [homeClock()], stopwatch: { seconds: 0, laps: [], since: null }, sessions: [], combination: [0, 0, 0, 0], ringing: 0,
     cable: null, // seconds since the FireWire cable went in
     held: {}, // button -> { seconds, used }: "used" means a hold already acted, so release does nothing
     carry: 0, // wheel counts not yet worth a full row
@@ -466,16 +541,19 @@ export const rowsOf = (ipod, screen = current(ipod)) => SCREENS[screen.id].rows(
 // Plain screens show text without a selected row.
 export const isPlain = (screen) => Boolean(SCREENS[screen.id].plain);
 export const noteOf = (ipod, screen = current(ipod)) => SCREENS[screen.id].note?.(ipod, screen);
+// What only a screen's drawing tells, in words.
+export const sayingOf = (ipod, screen = current(ipod)) => SCREENS[screen.id].says?.(ipod, screen);
 export const nowPlaying = ({ queue }) => queue.list[queue.index];
 
 function select(screen, index) {
   screen.selected = index;
   if (screen.id === 'thumbs') {
     const row = index - (index % PHOTOS_ACROSS);
-    screen.top = Math.min(Math.max(screen.top, row - 4 * PHOTOS_ACROSS), row); // five rows show
+    screen.top = Math.min(Math.max(screen.top, row - (PHOTOS_DOWN - 1) * PHOTOS_ACROSS), row);
     return;
   }
-  screen.top = Math.min(Math.max(screen.top, index - VISIBLE_ROWS + 1), index);
+  const visible = IS_NANO && screen.id === 'clock' ? VISIBLE_CLOCKS : VISIBLE_ROWS;
+  screen.top = Math.min(Math.max(screen.top, index - visible + 1), index);
 }
 
 function open(ipod, screen) {
@@ -485,6 +563,7 @@ function open(ipod, screen) {
   if (screen.id === 'coverFlow') current(ipod).at = 0; // the album in the middle, which glides to the selected one
   if (screen.id === 'search') Object.assign(current(ipod), { typed: '', typing: true, at: 0 }); // "at" is the letter it is on
   if (screen.id === 'calendar') showDay(current(ipod), ipod.now());
+  if (screen.id === 'alarmSound') select(current(ipod), Math.max(rowsOf(ipod).findIndex(({ label }) => label === screen.clock.alarm.sound), 0));
   if (screen.setting) select(current(ipod), Math.max(valuesOf(ipod, screen.setting).indexOf(ipod.settings[screen.setting]), 0));
   if (screen.option) select(current(ipod), Math.max(OPTIONS[screen.option].values.indexOf(OPTIONS[screen.option].now(ipod)), 0));
 }
@@ -525,7 +604,7 @@ function pressOnPhotos(ipod, screen, button) {
       screen.playing = !screen.playing;
       if (ipod.queue && ipod.queue.playing !== screen.playing) ipod.queue.playing = screen.playing;
     }
-  } else if (direction) select(screen, clamp(selected + direction * (screen.id === 'thumbs' ? 5 * PHOTOS_ACROSS : 1), photos.length - 1));
+  } else if (direction) select(screen, clamp(selected + direction * (screen.id === 'thumbs' ? PHOTOS_DOWN * PHOTOS_ACROSS : 1), photos.length - 1));
   else if (button === 'select' && screen.id === 'thumbs') {
     open(ipod, { id: 'photo', title: screen.title, photos });
     current(ipod).selected = selected;
@@ -582,7 +661,7 @@ function start(ipod, source, song) {
   }
   ipod.queue = { source, ...arrange(ipod, source, song), seconds: 0, shownFor: 0, wait: 0, playing: true, showRemaining: false, scrubbing: false, art: false, rating: false, shuffling: false };
   readDisk(ipod);
-  open(ipod, { id: 'nowPlaying' });
+  if (!isScreenLocked(ipod)) open(ipod, { id: 'nowPlaying' });
 }
 
 function readDisk(ipod) {
@@ -610,9 +689,9 @@ export function switchVersion(ipod, version) {
 }
 
 function restart(ipod, version, settings) {
-  const { volume, volumeLimit, brightness, locked, lit, litSeconds, held, clicks, random, now, battery, cable, simulator, onTheGo, savedLists, ratings } = ipod;
+  const { volume, volumeLimit, brightness, locked, lit, litSeconds, held, clicks, random, now, battery, cable, simulator, onTheGo, savedLists, ratings, clocks, stopwatch, sessions, combination } = ipod;
   const { main, music } = version === ipod.version ? ipod : RELEASES[version];
-  Object.assign(ipod, createIpod(version, random), { settings, booting: BOOT_SECONDS, volume, volumeLimit, brightness, locked, lit, litSeconds, held, clicks, now, battery, cable, simulator, onTheGo, savedLists, ratings, main, music });
+  Object.assign(ipod, createIpod(version, random), { settings, booting: BOOT_SECONDS, volume, volumeLimit, brightness, locked, lit, litSeconds, held, clicks, now, battery, cable, simulator, onTheGo, savedLists, ratings, clocks, stopwatch, sessions, combination, main, music, stack: [mainOf(version), ...(isScreenLocked(ipod) ? [entry(lockedScreen())] : [])] });
   settings.sleep = 'Off';
   setStartupVolume(ipod);
 }
@@ -674,7 +753,8 @@ export function buttonDown(ipod, button) {
   // A connected iPod ignores its buttons. Here Menu pulls the cable out, because its switch is in a menu out of reach.
   if (cableMessage(ipod)) return button === 'menu' ? setCable(ipod, false) : undefined;
   if (ipod.locked || ipod.held[button]) return;
-  ipod.held[button] = { seconds: 0, used: !ipod.on };
+  ipod.held[button] = { seconds: 0, used: !ipod.on || ipod.ringing > 0 };
+  ipod.ringing = 0;
   ipod.idle = 0;
   click(ipod);
   if (ipod.on) return;
@@ -723,7 +803,7 @@ function tickHolds(ipod, seconds) {
     } else if (songs) queueSongs(ipod, songs);
     else if (secret) open(ipod, { id: secret });
     else if (button === 'play') powerOff(ipod);
-    else if (RELEASES[ipod.version].menuHoldGoesHome) ipod.stack = [mainOf(ipod.version)];
+    else if (RELEASES[ipod.version].menuHoldGoesHome) ipod.stack = isScreenLocked(ipod) ? ipod.stack : [mainOf(ipod.version)];
     else switchLight(ipod);
   }
 }
@@ -819,6 +899,7 @@ export function press(ipod, button) {
   if (screen.typing) return type(ipod, screen, button);
 
   if (button === 'menu') {
+    if (screen.locks) return;
     if (ipod.queue) showTime(ipod.queue);
     if (ipod.stack.length > 1) ipod.stack.pop();
     if (screen.id === 'photo') select(current(ipod), screen.selected);
@@ -846,6 +927,23 @@ export function press(ipod, button) {
 
   if (screen.id === 'brick') {
     serve(screen.game);
+  } else if (screen.id === 'code') {
+    enterNumber(ipod, screen);
+  } else if (screen.id === 'alarmTime') {
+    ipod.stack.pop();
+  } else if (row?.times) {
+    useStopwatch(ipod, screen, row.times);
+  } else if (row?.summer) {
+    row.summer.isSummer = !row.summer.isSummer;
+  } else if (row?.removes) {
+    ipod.clocks = ipod.clocks.filter((clock) => clock !== row.removes);
+    ipod.stack.pop();
+    select(current(ipod), 0);
+  } else if (row?.place) {
+    chooseCity(ipod, screen, row.place);
+  } else if (row?.alarm) {
+    setAlarm(ipod, screen.clock, row.alarm);
+    if (row.alarm.sound) ipod.stack.pop();
   } else if (screen.id === 'nowPlaying') {
     const field = RELEASES[ipod.version].selectOnNowPlaying === 'scrub' ? 'scrubbing' : 'showRemaining';
     const { queue } = ipod;
@@ -932,6 +1030,57 @@ export function press(ipod, button) {
   }
 }
 
+function chooseCity(ipod, { clock }, place) {
+  ipod.stack.splice(-2); // the city and its region
+  if (!clock) {
+    ipod.clocks = [...ipod.clocks, clockFor(place)];
+    return select(current(ipod), ipod.clocks.length - 1);
+  }
+  [clock.city, clock.hours] = place;
+  current(ipod).title = clock.city;
+}
+
+// An alarm that is set for this very minute waits for tomorrow.
+const minuteOf = (ipod) => Math.floor(ipod.now() / 60000);
+const setAlarm = (ipod, { alarm }, change) => Object.assign(alarm, change, { rangAt: minuteOf(ipod) });
+
+function ring(ipod) {
+  for (const { alarm, ...clock } of ipod.clocks) {
+    if (!alarm.on || alarm.rangAt === minuteOf(ipod) || dayMinutes(timeOn(clock, ipod.now())) !== alarm.minutes) continue;
+    alarm.rangAt = minuteOf(ipod);
+    ipod.on = true;
+    touchBacklight(ipod);
+    const list = playlists.find(([name]) => name === alarm.sound)?.[1];
+    if (list) start(ipod, list);
+    else ipod.ringing = RING_SECONDS;
+  }
+}
+
+function useStopwatch(ipod, screen, action) {
+  const { stopwatch } = ipod;
+  const { total, lap } = stopwatchOf(ipod);
+  if (action === 'Lap') return stopwatch.laps.push(lap);
+  screen.selected = 0;
+  if (action === 'Pause') return Object.assign(stopwatch, { seconds: total, since: null });
+  if (action !== 'New Timer') {
+    stopwatch.began ??= `${dateText(ipod.now())} ${timeText(ipod, ipod.now())}`;
+    stopwatch.since = Number(ipod.now());
+    return;
+  }
+  ipod.sessions = [{ began: stopwatch.began, laps: [...stopwatch.laps, lap] }, ...ipod.sessions];
+  ipod.stopwatch = { seconds: 0, laps: [], since: null };
+}
+
+function enterNumber(ipod, screen) {
+  if (screen.at < 3) {
+    screen.at += 1;
+  } else if (!screen.locks) {
+    ipod.combination = screen.digits;
+    ipod.stack.pop();
+  } else if (screen.digits.join() === ipod.combination.join()) ipod.stack.pop();
+  else Object.assign(screen, lockedScreen()); // it starts again
+}
+
 // The buttons while Search takes letters: Next adds a space, Previous takes the last letter back, and Menu goes to the results.
 function type(ipod, screen, button) {
   if (button === 'menu') {
@@ -956,6 +1105,11 @@ export function turn(ipod, steps) {
   const screen = current(ipod);
   if (screen.id === 'brick') return movePaddle(screen.game, steps);
   if (screen.id === 'slides') return;
+  if (screen.id === 'code') {
+    screen.digits[screen.at] = (((screen.digits[screen.at] + steps) % 10) + 10) % 10;
+    return;
+  }
+  if (screen.id === 'alarmTime') return setAlarm(ipod, screen.clock, { minutes: (((screen.clock.alarm.minutes + steps) % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES });
   if (screen.id === 'nowPlaying') {
     const { queue } = ipod;
     if (queue.rating || queue.shuffling || queue.genius) {
@@ -1023,7 +1177,7 @@ export function rotate(ipod, counts, speed = 0) {
   ipod.carry -= rows * tuning.countsPerRow;
   if (!rows) return;
   // These ranges are short, so a fast turn would overshoot. The bank card's is long.
-  const evenly = current(ipod).control && current(ipod).control !== DENSITY;
+  const evenly = current(ipod).digits || current(ipod).control && current(ipod).control !== DENSITY;
   turn(ipod, rows * (evenly ? 1 : rowsPerStep(speed)));
   if (RELEASES[ipod.version].showsLetter && rowsPerStep(speed) > 1) showLetter(ipod);
   click(ipod);
@@ -1040,6 +1194,7 @@ function showLetter(ipod) {
 
 export function tick(ipod, seconds) {
   tickHolds(ipod, seconds);
+  if (!ipod.booting && !cableMessage(ipod)) ring(ipod);
   if (!ipod.on) return;
   if (ipod.booting) {
     ipod.booting = Math.max(ipod.booting - seconds, 0);
@@ -1052,6 +1207,13 @@ export function tick(ipod, seconds) {
   if (ipod.letter && (ipod.letter.seconds -= seconds) <= 0) ipod.letter = null;
   ipod.litSeconds -= seconds;
   if (ipod.litSeconds <= 0) ipod.lit = false;
+
+  if (ipod.ringing) {
+    const beeps = () => Math.ceil(ipod.ringing * BEEPS_PER_SECOND);
+    const before = beeps();
+    ipod.ringing = Math.max(ipod.ringing - seconds, 0);
+    if (beeps() < before) ipod.clicks += 1;
+  }
 
   const screen = current(ipod);
   const { game } = screen;
@@ -1069,7 +1231,7 @@ export function tick(ipod, seconds) {
   if (ipod.lit) ipod.artSeconds += seconds; // the pictures beside the menus keep still in the dark
 
   if (ipod.sleepLeft && (ipod.sleepLeft -= seconds) <= 0) return powerOff(ipod);
-  ipod.idle = ipod.queue?.playing || game?.moving || screen.playing ? 0 : ipod.idle + seconds;
+  ipod.idle = ipod.queue?.playing || game?.moving || screen.playing || ipod.ringing || screen.id === 'timer' && ipod.stopwatch.since !== null ? 0 : ipod.idle + seconds;
   if (ipod.idle >= IDLE_OFF_SECONDS) return powerOff(ipod);
 
   tickSong(ipod, seconds);

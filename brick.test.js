@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BALL, FIELD, PADDLE, createGame, movePaddle, serve, step } from './brick.js?v=f9933d77a5';
+import { BALL, FIELD, PADDLE, createGame, movePaddle, serve, step } from './brick.js?v=34284e5b6f';
 
 // Aims at a different spot every few seconds; always using one spot can trap the ball in a loop.
 const follow = (game, t) => {

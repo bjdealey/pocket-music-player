@@ -16,8 +16,8 @@ export function surface(rows, columns, at) {
   return triangles;
 }
 
-export const outline = ({ halfWidth, halfHeight, y = 0, corner }) => {
-  const points = [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]].flatMap(([sx, sy, start]) => range(Math.min(48, Math.ceil(4 + corner * 10))).map((part) => {
+export const outline = ({ halfWidth, halfHeight, y = 0, corner }, steps = Math.min(48, Math.ceil(4 + corner * 10))) => {
+  const points = [[1, 1, 0], [-1, 1, 90], [-1, -1, 180], [1, -1, 270]].flatMap(([sx, sy, start]) => range(steps).map((part) => {
     const angle = ((start + 90 * part) * Math.PI) / 180;
     return { x: sx * (halfWidth - corner), y: y + sy * (halfHeight - corner), dx: Math.cos(angle), dy: Math.sin(angle), corner };
   }));
@@ -97,7 +97,8 @@ export function dome({ halfWidth, halfHeight, corner }, from, depth) {
 
 // The flat strip between two outlines at one depth.
 export const band = (outer, inner, z) => {
-  const [from, to] = [outline(outer), outline(inner)];
+  const from = outline(outer);
+  const to = outline(inner, (from.length - 1) / 4 - 1); // as many points as the outer one has
   return surface([from, to], [...from.keys()], (edge, i) => {
     const o = edge[i];
     return [o.x + o.dx * o.corner, o.y + o.dy * o.corner, z, 0, 0, 1];

@@ -1,35 +1,36 @@
 // The openings of the models with a dock connector: on the top edge the remote's socket, which the last two lack, the headphone jack and the
 // Hold slot, each set straight into the steel, and on the bottom edge the dock connector with its cable. See section 1 of docs/ipod-3g-spec.md
 // and of the later ones.
-import { HAS_CLICK_WHEEL, IS_BLACK, IS_FLAT, IS_MINI } from './generation.js?v=f9933d77a5';
-import { CORD, DARK, GOLD, HOLD_IS_LEFT, JACK_X, KNOB, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, TOP, WHITE, distanceTo, shapeOf, slab, stand } from './ports.js?v=f9933d77a5';
-import { cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=f9933d77a5';
+import { HAS_CLICK_WHEEL, IS_BLACK, IS_FLAT, IS_MINI, IS_NANO } from './generation.js?v=34284e5b6f';
+import { CORD, DARK, GOLD, HOLD_IS_LEFT, JACK_LINE, JACK_X, KNOB, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, WHITE, distanceTo, hang, shapeOf, slab, stand } from './ports.js?v=34284e5b6f';
+import { cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=34284e5b6f';
 
 // From the fifth on, black ones have black frames and a black Hold switch. The fourth's stay white.
 const GRAY = [0.6, 0.61, 0.635, 0];
-const [FRAME, SWITCH] = IS_MINI ? [GRAY, GRAY] : IS_FLAT && IS_BLACK ? [[0.07, 0.07, 0.072, 0], [0.09, 0.09, 0.092, 0]] : [WHITE, GRAY];
+const IN_PLATE = IS_MINI || IS_NANO; // openings cut into one flat plate
+const [FRAME, SWITCH] = IS_NANO ? [[0.665, 0.66, 0.65, 0], [0.86, 0.86, 0.865, 0]] : IS_MINI ? [GRAY, GRAY] : IS_FLAT && IS_BLACK ? [[0.07, 0.07, 0.072, 0], [0.09, 0.09, 0.092, 0]] : [WHITE, GRAY];
 export const REMOTE = IS_MINI ? { middle: [11.8, LINE], wide: 5.8, high: 2.9, rim: 0.3 } : { middle: [-6.65, LINE], wide: 6.8, high: 3.5, rim: 0.75 };
 // The mini's remote socket and jack lie in one gray plate, level with the white cap around it.
 export const PLATE_MINI = { middle: [14.85, LINE], wide: 13.1, high: 5.2 };
-export const JACK = IS_MINI ? { radius: 2.1, bore: 1.8 } : IS_FLAT ? { radius: 2.4, bore: 1.85 } : { radius: 2.6, bore: 1.8 };
-export const DOCK = IS_MINI ? { middle: [0, LINE], wide: 22.4, high: 2.9, corner: 0.9, rim: 0.1 } : IS_FLAT ? { middle: [0, LINE], wide: 23, high: 4, corner: 1.2, rim: 0.7 } : { middle: [0, HAS_CLICK_WHEEL ? LINE + 0.15 : -0.9], wide: 24.2, high: 4.4, corner: 1.5, rim: 0.95 };
+// The nano's jack and dock connector lie side by side in one, on the bottom edge.
+export const PLATE_NANO = { middle: [0, JACK_LINE], wide: 34, high: 4.5, corner: 1 };
+export const JACK = IS_NANO ? { radius: 1.85, bore: 1.8 } : IS_MINI ? { radius: 2.1, bore: 1.8 } : IS_FLAT ? { radius: 2.4, bore: 1.85 } : { radius: 2.6, bore: 1.8 };
+export const DOCK = IS_NANO ? { middle: [-4.5, JACK_LINE], wide: 22.6, high: 2.7, corner: 0.6, rim: 0.1 } : IS_MINI ? { middle: [0, LINE], wide: 22.4, high: 2.9, corner: 0.9, rim: 0.1 } : IS_FLAT ? { middle: [0, LINE], wide: 23, high: 4, corner: 1.2, rim: 0.7 } : { middle: [0, HAS_CLICK_WHEEL ? LINE + 0.15 : -0.9], wide: 24.2, high: 4.4, corner: 1.5, rim: 0.95 };
 // The plug of Apple's dock connector to FireWire cable, as CABLE in ports.js: how far each part reaches, and half its width.
 export const DOCK_CABLE = { shell: 5.5, wide: 13, high: 3.1, corner: 1.4, body: 17.5, sleeve: 27, sleeveWidth: 2.5, cord: 1.6 };
 const DEEP = 6.5; // estimated
 
-// As "stand" in ports.js, for the bottom edge.
-const hang = (vertices) => vertices.map(([x, y, z, nx, ny, nz, ...rest]) => [x, TOP + z, y, nx, nz, ny, ...rest]);
 const pill = ({ middle, wide, high, corner = high / 2 }) => distanceTo({ middle, halfWidth: wide / 2, halfHeight: high / 2, corner });
 // A frame with a soft edge that lines an opening down to its floor, and the thin dark gap between it and the steel.
-// The mini's openings are cut into flat plastic, so they only have a wall.
-const lined = (middle, edge, rim, deep, tint = FRAME) => IS_MINI ? dye(collar(middle, edge, [[-rim, -deep], [-rim, -0.1], [0.03 - rim, -0.03], [0.1 - rim, 0], [0, 0]]), tint) : [
+// The openings in a plate only have a wall.
+const lined = (middle, edge, rim, deep, tint = FRAME) => IN_PLATE ? dye(collar(middle, edge, [[-rim, -deep], [-rim, -0.1], [0.03 - rim, -0.03], [0.1 - rim, 0], ...(rim > 0.1 ? [[0, 0]] : [])]), tint) : [
   ...dye(collar(middle, edge, [[-rim, -deep], [-rim, -0.12], [0.03 - rim, -0.03], [0.12 - rim, 0.05], [-0.12, 0.05], [-0.03, 0], [0, -0.1], [0, -0.6]]), (v) => (v[2] < -2 && FRAME === WHITE ? SHADE : FRAME)),
   ...dye(collar(middle, edge, [[0, -0.5], [0.1, -0.5], [0.1, -0.06]]), DARK),
 ];
 
 export function dockPorts() {
   const remote = pill(REMOTE);
-  const jack = [JACK_X, LINE];
+  const jack = [JACK_X, JACK_LINE];
   const round = (radius) => (x, y) => Math.hypot(x - jack[0], y - jack[1]) - radius;
   const slotShape = shapeOf(SLOT.slice(0, 2), SLOT.slice(2, 4), SLOT[4]);
   const slot = distanceTo(slotShape);
@@ -58,7 +59,7 @@ export function dockPorts() {
   const dock = pill(DOCK);
   const [dockX, dockY] = DOCK.middle;
   const connector = [
-    ...lined(DOCK.middle, dock, DOCK.rim, 1.2, WHITE),
+    ...lined(DOCK.middle, dock, DOCK.rim, 1.2, IS_NANO ? FRAME : WHITE),
     ...dye(collar(DOCK.middle, (x, y) => dock(x, y) + DOCK.rim, [[0, -DEEP], [0, -1.2]]), DARK),
     ...dye(face(DOCK.middle, null, (x, y) => dock(x, y) + DOCK.rim, -DEEP), DARK),
     ...slab([dockX - 8.6, dockX + 8.6], [dockY - 0.75, dockY - 0.05], [-DEEP, -1.4], [0.2, 0.2, 0.21, 0], 0.1),
@@ -67,9 +68,9 @@ export function dockPorts() {
   ];
   return {
     ports: { kind: 'fitting', vertices: stand(top) },
-    jack: { kind: 'fitting', vertices: stand(jackParts) },
+    jack: { kind: 'fitting', vertices: (IS_NANO ? hang : stand)(jackParts) },
     hold: { kind: 'fitting', vertices: stand(slab(KNOB.slice(0, 2), KNOB.slice(2, 4), [-1.2, 0.12], SWITCH, KNOB[4], 0.2)) }, // drawn where it sits when Hold is on
-    dock: { kind: 'fitting', vertices: hang(connector) },
+    dock: { kind: 'fitting', vertices: hang(IS_NANO ? [...connector, ...plateNano()] : connector) },
   };
 }
 
@@ -85,16 +86,19 @@ export function miniCaps(shape) {
     ...hang(face([x, LINE], pill(DOCK), edge, 0)),
   ];
 }
-// The gray plate itself.
-const plateMini = () => {
-  const [plate, remote] = [pill(PLATE_MINI), pill(REMOTE)];
-  const at = (REMOTE.middle[0] + REMOTE.wide / 2 + JACK_X - JACK.radius) / 2;
-  const corners = [[at, -PLATE_MINI.high / 2], [at, PLATE_MINI.high / 2]];
-  return dye([
-    ...face(REMOTE.middle, remote, (x, y) => Math.max(plate(x, y), x - at), 0, corners),
-    ...face([JACK_X, LINE], (x, y) => Math.hypot(x - JACK_X, y - LINE) - JACK.radius, (x, y) => Math.max(plate(x, y), at - x), 0, corners),
-  ], GRAY);
+// A plate around two openings, given as the middle and edge of each, from left to right. "at" is where the two halves of the plate meet.
+const plateOf = (shape, at, holes) => {
+  const plate = pill(shape);
+  const [, y] = shape.middle;
+  const corners = [[at, y - shape.high / 2], [at, y + shape.high / 2]];
+  return holes.flatMap(([middle, hole], i) => face(middle, hole, (px, py) => Math.max(plate(px, py), i ? at - px : px - at), 0, corners));
 };
+const aroundJack = (x, y) => Math.hypot(x - JACK_X, y - JACK_LINE) - JACK.radius;
+const plateMini = () => dye(plateOf(PLATE_MINI, (REMOTE.middle[0] + REMOTE.wide / 2 + JACK_X - JACK.radius) / 2, [[REMOTE.middle, pill(REMOTE)], [[JACK_X, LINE], aroundJack]]), GRAY);
+const plateNano = () => dye([
+  ...plateOf(PLATE_NANO, 9.5, [[DOCK.middle, pill(DOCK)], [[JACK_X, JACK_LINE], aroundJack]]),
+  ...collar(PLATE_NANO.middle, pill(PLATE_NANO), [[0, -0.6], [0, 0]].reverse()),
+], FRAME);
 
 export function dockCable() {
   const { shell, wide, high, corner, body, sleeve, sleeveWidth, cord } = DOCK_CABLE;

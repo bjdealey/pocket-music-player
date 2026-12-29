@@ -1,10 +1,10 @@
 // The cords of the two plugs: elastic curves that are pulled straight, resist bending and have a weight. Each runs from its plug to a
 // point beyond the top of the picture, or beyond the bottom for a dock connector's cable, however the body is turned, so its end never shows. A hand can take hold of it anywhere and
 // carry it about, and then more cord comes from beyond the picture.
-import { HAS_DOCK } from './generation.js?v=f9933d77a5';
-import { CABLE, EARPHONES, JACK_X, LINE, SOCKET } from './ports.js?v=f9933d77a5';
-import { DOCK, DOCK_CABLE } from './ports3.js?v=f9933d77a5';
-import { BODY, EYE, axes, seenAt } from './view.js?v=f9933d77a5';
+import { HAS_DOCK, IS_NANO } from './generation.js?v=34284e5b6f';
+import { CABLE, EARPHONES, JACK_LINE, JACK_X, SOCKET } from './ports.js?v=34284e5b6f';
+import { DOCK, DOCK_CABLE } from './ports3.js?v=34284e5b6f';
+import { BODY, EYE, axes, seenAt } from './view.js?v=34284e5b6f';
 
 const NODES = 40;
 const FINER = 4; // rings drawn for each node
@@ -26,7 +26,7 @@ const FIXED = 1e11;
 export const PLUGS = {
   cable: HAS_DOCK ? { at: DOCK.middle, way: 1, wide: DOCK_CABLE.wide, sleeve: DOCK_CABLE.sleeve, radius: DOCK_CABLE.cord, lean: 0, stiff: 4, damp: 4, round: 7 }
     : { at: SOCKET.middle, way: -1, wide: CABLE.wide, sleeve: CABLE.sleeve, radius: CABLE.cord, lean: 1.2, stiff: 5, damp: 4, round: 9 },
-  earphones: { at: [JACK_X, LINE], way: -1, wide: EARPHONES.wide, sleeve: EARPHONES.sleeve, radius: EARPHONES.cord, lean: -0.8, stiff: 3.5, damp: 3, round: 5 },
+  earphones: { at: [JACK_X, JACK_LINE], way: IS_NANO ? 1 : -1, wide: EARPHONES.wide, sleeve: EARPHONES.sleeve, radius: EARPHONES.cord, lean: -0.8, stiff: 3.5, damp: 3, round: 5 },
 };
 
 const add = (a, b, scale = 1) => [a[0] + b[0] * scale, a[1] + b[1] * scale, a[2] + b[2] * scale];

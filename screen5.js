@@ -1,23 +1,31 @@
 // Draws the iPod's state for the color screens. What only the later ones show is in screen6.js and screen7.js, and what this file does
 // otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
-// The iPod photo has the same look on a smaller screen, with places of its own; see section 3 of docs/ipod-photo-spec.md.
-import { START_LOGO } from './brands.js?v=f9933d77a5';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=f9933d77a5';
-import { coverOf } from './covers.js?v=f9933d77a5';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=f9933d77a5';
-import { HAS_METAL_FRONT, IS_PHOTO } from './generation.js?v=f9933d77a5';
-import { PHOTOS_ACROSS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=f9933d77a5';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=f9933d77a5';
-import * as plain from './screen6.js?v=f9933d77a5';
-import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=f9933d77a5';
-import { TYPING_ROWS, drawMixes, drawSign, drawTyping } from './screen7.js?v=f9933d77a5';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=f9933d77a5';
+// The iPod photo and the nano have the same look on smaller screens, with places of their own; see section 3 of docs/ipod-photo-spec.md and
+// of docs/ipod-nano-spec.md. What only the nano shows is in screennano.js.
+import { START_LOGO } from './brands.js?v=34284e5b6f';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=34284e5b6f';
+import { coverOf } from './covers.js?v=34284e5b6f';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=34284e5b6f';
+import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_PHOTO } from './generation.js?v=34284e5b6f';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=34284e5b6f';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=34284e5b6f';
+import * as plain from './screen6.js?v=34284e5b6f';
+import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=34284e5b6f';
+import { KEY, drawClocks, drawCode, drawTimer } from './screennano.js?v=34284e5b6f';
+import { TYPING_ROWS, drawMixes, drawSign, drawTyping } from './screen7.js?v=34284e5b6f';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=34284e5b6f';
 export { HEIGHT, WIDTH };
 
-const THUMBS = 5 * PHOTOS_ACROSS; // small photos on one screen
+const THUMBS = PHOTOS_DOWN * PHOTOS_ACROSS; // small photos on one screen
 const INK = [36, 36, 38]; // the signs beside the song
 const GRAY = [140, 144, 150];
-const { TITLE, ROW, LINE, SMALL, BIG } = HAS_METAL_FRONT ? plain : IS_PHOTO ? {
+const { TITLE, ROW, LINE, SMALL, BIG } = HAS_METAL_FRONT ? plain : IS_NANO ? {
+  TITLE: { size: 14.2, weight: REGULAR },
+  ROW: { size: 13.8, weight: BOLD },
+  LINE: { size: 14, weight: BOLD },
+  SMALL: { size: 12.5, weight: REGULAR },
+  BIG: { size: 54, weight: BOLD },
+} : IS_PHOTO ? {
   TITLE: { size: 15.9, weight: REGULAR },
   ROW: { size: 15, weight: BOLD },
   LINE: { size: 15, weight: BOLD },
@@ -31,38 +39,42 @@ const { TITLE, ROW, LINE, SMALL, BIG } = HAS_METAL_FRONT ? plain : IS_PHOTO ? {
   BIG: { size: 54, weight: BOLD },
 };
 
-const PROSE = IS_PHOTO ? { ...LINE, weight: REGULAR } : LINE; // contacts and notes
+const PROSE = HAS_PHOTOS ? { ...LINE, weight: REGULAR } : LINE; // contacts and notes
 
-const BAR_HIGH = IS_PHOTO ? 21 : 23;
+const BAR_HIGH = IS_NANO ? 17 : IS_PHOTO ? 21 : 23;
 const LIST_Y = HAS_METAL_FRONT ? plain.BAR_HIGH : BAR_HIGH + 1;
-const ROW_HEIGHT = IS_PHOTO ? 22 : HAS_METAL_FRONT ? 24.8 : 24;
-const LINE_HEIGHT = IS_PHOTO ? 19 : 21;
-const BASELINE = HAS_METAL_FRONT || IS_PHOTO ? 16 : 18; // within a row
-const MARGIN = HAS_METAL_FRONT || IS_PHOTO ? 6 : 12;
-const SCROLLBAR = IS_PHOTO ? { x: 210, wide: 10 } : { x: 308, wide: 12 };
-// In the title: how much nearer its signs are to the corner than on the fifth, where the battery lies, how much room the
+const ROW_HEIGHT = IS_NANO ? 19 : IS_PHOTO ? 22 : HAS_METAL_FRONT ? 24.8 : 24;
+const LINE_HEIGHT = IS_NANO ? 17 : IS_PHOTO ? 19 : 21;
+const BASELINE = IS_NANO ? 14 : HAS_METAL_FRONT || IS_PHOTO ? 16 : 18; // within a row
+const MARGIN = IS_NANO ? 5 : HAS_METAL_FRONT || IS_PHOTO ? 6 : 12;
+const SCROLLBAR = IS_NANO ? { x: 168, wide: 8 } : IS_PHOTO ? { x: 210, wide: 10 } : { x: 308, wide: 12 };
+// In the title: how much nearer its signs are to the corner than on the fifth, where the battery lies and its size, how much room the
 // title has, and where a game's two numbers are.
-const BAR = IS_PHOTO ? { left: 6, up: 1, baseline: 16, wide: 150, battery: 191, balls: 40, score: 180 } : { left: 0, up: 0, baseline: 18, wide: 210, battery: 286, balls: 72, score: 248 };
+const BAR = IS_NANO ? { left: 6, up: 2, baseline: 13, wide: 124, battery: 152, cell: [18, 10], balls: 40, score: 140 } : IS_PHOTO ? { left: 6, up: 1, baseline: 16, wide: 150, battery: 191, cell: [23, 12], balls: 40, score: 180 } : { left: 0, up: 0, baseline: 18, wide: 210, battery: 286, cell: [23, 12], balls: 72, score: 248 };
 // Now Playing: the song's place in the list, the signs, the cover alone and small, the three lines beside it or without it, and the time.
-const PLACE = IS_PHOTO ? [9, 43] : [13, 47];
-const SIGNS = IS_PHOTO ? { repeat: 179, shuffle: 196, y: 33, scale: 0.7 } : { repeat: 252, shuffle: 280, y: 33, scale: 1 };
-const LARGE = IS_PHOTO ? { size: 146, y: 26 } : { size: 200, y: 32 };
-const ART = IS_PHOTO ? { x: 9, y: 60, size: 55 } : { x: 14, y: 60, size: 96 };
-const BARE = IS_PHOTO ? { x: 9, wide: 202 } : { x: 13, wide: 294 };
-const SONG = IS_PHOTO ? { x: 73, wide: 139, lines: [76, 98, 119] } : { x: 119, wide: 191, lines: [87, 116, 145] };
-const PROGRESS = IS_PHOTO ? { x: 9, y: 140, wide: 203, high: 11 } : { x: 19, y: 182, wide: 281, high: 14 };
-const TIMES_Y = IS_PHOTO ? 170 : 218;
-const STARS = IS_PHOTO ? { x: 46, y: 139, apart: 26 } : { x: 88, y: 178, apart: 30 };
+const PLACE = IS_NANO ? [8, 33] : IS_PHOTO ? [9, 43] : [13, 47];
+const SIGNS = IS_NANO ? { repeat: 139, shuffle: 154, y: 24, scale: 0.65 } : IS_PHOTO ? { repeat: 179, shuffle: 196, y: 33, scale: 0.7 } : { repeat: 252, shuffle: 280, y: 33, scale: 1 };
+const LARGE = IS_NANO ? { size: 106, y: 22 } : IS_PHOTO ? { size: 146, y: 26 } : { size: 200, y: 32 };
+const ART = IS_NANO ? { x: 8, y: 42, size: 45 } : IS_PHOTO ? { x: 9, y: 60, size: 55 } : { x: 14, y: 60, size: 96 };
+const BARE = IS_NANO ? { x: 8, wide: 160 } : IS_PHOTO ? { x: 9, wide: 202 } : { x: 13, wide: 294 };
+const SONG = IS_NANO ? { x: 58, wide: 111, lines: [51, 69, 87] } : IS_PHOTO ? { x: 73, wide: 139, lines: [76, 98, 119] } : { x: 119, wide: 191, lines: [87, 116, 145] };
+const PROGRESS = IS_NANO ? { x: 9, y: 103, wide: 158, high: 10 } : IS_PHOTO ? { x: 9, y: 140, wide: 203, high: 11 } : { x: 19, y: 182, wide: 281, high: 14 };
+const TIMES_Y = IS_NANO ? 128 : IS_PHOTO ? 170 : 218;
+const STARS = IS_NANO ? { x: 24, y: 98, apart: 26 } : IS_PHOTO ? { x: 46, y: 139, apart: 26 } : { x: 88, y: 178, apart: 30 };
 // The other screens.
-const TUNE = IS_PHOTO ? { value: 56, bar: 72, note: 108 } : { value: 74, bar: 96, note: 146 };
-const BARRED = IS_PHOTO ? { x: 110, y: 82, text: 160 } : { x: 161, y: 107, text: 192 };
+const TUNE = IS_NANO ? { value: 48, bar: 58, note: 86 } : IS_PHOTO ? { value: 56, bar: 72, note: 108 } : { value: 74, bar: 96, note: 146 };
+const BARRED = IS_NANO ? { x: 88, y: 66, text: 126 } : IS_PHOTO ? { x: 110, y: 82, text: 160 } : { x: 161, y: 107, text: 192 };
+const ARROW = IS_NANO ? { y: 9, long: 3.5, width: 2 } : { y: 10.6, long: 4.3, width: 2.4 }; // beside a row that opens a page
+const NOTE_HIGH = IS_NANO ? 14 : 19;
 const DIAL = IS_PHOTO ? { y: 74, radius: 44, date: 138 } : { y: 98, radius: 62, date: 190 };
-const MONTH = IS_PHOTO ? { left: 5, top: 42, wide: 30, high: 22, letters: 37, number: 16 } : { left: 13, top: 48, wide: 42, high: 32, letters: 42, number: 21 };
-const LOGO_Y = IS_PHOTO ? 47 : 72;
+const MONTH = IS_NANO ? { left: 4, top: 33, wide: 24, high: 16, letters: 30, number: 12 } : IS_PHOTO ? { left: 5, top: 42, wide: 30, high: 22, letters: 37, number: 16 } : { left: 13, top: 48, wide: 42, high: 32, letters: 42, number: 21 };
+const LOGO_Y = IS_NANO ? 25 : IS_PHOTO ? 47 : 72;
 // Names too long for the screen wait, then move left, and come round again.
 const SCROLL_WAIT = 2;
 const SCROLL_SPEED = 45;
 const SCROLL_GAP = 45;
+
+const shortDate = (date) => [date.getDate(), dateText(date).slice(0, 3), date.getFullYear()].join(' ');
 
 export function draw(ipod) {
   const pen = penFor(ROW, MARGIN);
@@ -83,7 +95,7 @@ export function draw(ipod) {
   if (HAS_METAL_FRONT && !message) {
     const half = plain.isHalf(screen);
     if (half) plain.drawHalf(pen, ipod, screen);
-    const title = screen.game ? `${screen.game.balls}    ${screen.game.score}` : ipod.settings.timeInTitle === 'On' ? timeText(ipod.now()) : titleOf(screen);
+    const title = screen.game ? `${screen.game.balls}    ${screen.game.score}` : ipod.settings.timeInTitle === 'On' ? timeText(ipod, ipod.now()) : titleOf(screen);
     plain.drawTitle(pen, ipod, half ? plain.HALF : WIDTH, title, (x, y) => enlarged(LOCK, x, y, 1.1, [56, 58, 62]));
   } else if (!HAS_METAL_FRONT) drawTitle();
   if (message && HAS_METAL_FRONT) plain.drawMessage(pen, titleOf({ id: 'main' }), message);
@@ -97,6 +109,14 @@ export function draw(ipod) {
     drawTyping(pen, screen);
   } else if (screen.id === 'coverFlow') plain.drawFlow(pen, ipod, screen);
   else if (screen.card) plain.drawCard(pen, ipod, screen, VISIBLE_ROWS);
+  else if (screen.id === 'clock' && IS_NANO) {
+    const rows = rowsOf(ipod).length;
+    const scrolls = rows > VISIBLE_CLOCKS;
+    drawClocks(pen, ipod, screen, LIST_Y, scrolls ? SCROLLBAR.x : WIDTH);
+    if (scrolls) drawScrollbar(screen.top, VISIBLE_CLOCKS, rows);
+  } else if (screen.id === 'timer') drawTimer(pen, ipod, screen, LIST_Y);
+  else if (screen.id === 'code') drawCode(pen, screen, LIST_Y);
+  else if (screen.id === 'alarmTime') centered(sayingOf(ipod), 78, { size: 28, weight: BOLD });
   else if (screen.id === 'clock') drawClock(ipod.now());
   else if (screen.id === 'calendar') drawCalendar(screen.day);
   else if (screen.id === 'contact') drawText(rowsOf(ipod), screen.top);
@@ -107,8 +127,8 @@ export function draw(ipod) {
     drawThumbs(pen, screen, LIST_Y);
     drawScrollbar(Math.min(screen.top, Math.max(screen.photos.length - THUMBS, 0)), THUMBS, Math.max(screen.photos.length, THUMBS + 1));
   } else drawList(rowsOf(ipod), screen);
-  if (!message && noteOf(ipod)) drawNote(noteOf(ipod), screen.id === 'tune' ? TUNE.note : LIST_Y + rowsOf(ipod).length * ROW_HEIGHT + 24);
-  if (!message && screen.id === 'spotify') enlarged(SPOTIFY_LOGO, WIDTH / 2 - 60, HEIGHT - 54, 1.5, BLACK);
+  if (!message && noteOf(ipod)) drawNote(noteOf(ipod), screen.id === 'tune' ? TUNE.note : LIST_Y + rowsOf(ipod).length * ROW_HEIGHT + NOTE_HIGH + 5);
+  if (!message && screen.id === 'spotify') enlarged(SPOTIFY_LOGO, WIDTH / 2 - (IS_NANO ? 40 : 60), HEIGHT - (IS_NANO ? 30 : 54), IS_NANO ? 1 : 1.5, BLACK);
   if (ipod.letter && !message) {
     shape([124, 84, 196, 156], rounded(124, 84, 72, 72, 10), [60, 64, 72], 0.8);
     text(ipod.letter.text, (WIDTH - measure(ipod.letter.text, BIG)) / 2, 138, WHITE, BIG);
@@ -122,33 +142,28 @@ export function draw(ipod) {
     if (screen.game && !message) {
       text(screen.game.balls, BAR.balls, BAR.baseline, BLACK, TITLE);
       text(screen.game.score, BAR.score - measure(screen.game.score, TITLE), BAR.baseline, BLACK, TITLE);
-    } else centered(message ? titleOf({ id: 'main' }) : showsTime ? timeText(ipod.now()) : titleOf(screen), BAR.baseline, TITLE, BAR.wide);
+    } else centered(message ? titleOf({ id: 'main' }) : showsTime ? timeText(ipod, ipod.now()) : IS_NANO && screen.id === 'clock' ? shortDate(ipod.now()) : titleOf(screen), BAR.baseline, TITLE, BAR.wide);
     if (ipod.queue && !message) {
       const blue = shaded([5, [112, 200, 250]], [17, [28, 128, 220]]);
       const [left, up] = [BAR.left, BAR.up];
       if (ipod.queue.playing) shape([12 - left, 4 - up, 27 - left, 19 - up], polygon([[13 - left, 5 - up], [26 - left, 11.5 - up], [13 - left, 18 - up]]), blue);
       else for (const x of [14 - left, 20 - left]) shape([x, 5 - up, x + 5, 18 - up], rounded(x, 5 - up, 4, 13, 0.6), blue);
     }
+    if (screen.id === 'code' && !ipod.queue && !message) enlarged(KEY, 7, 6, 1, [84, 106, 130]);
     if (ipod.locked) enlarged(LOCK, 35 - 1.5 * BAR.left, 4 - BAR.up, 1.4, shaded([0, [112, 114, 120]], [14, [44, 46, 50]]));
     drawBattery();
   }
 
-  function timeText(now) {
-    const minutes = String(now.getMinutes()).padStart(2, '0');
-    if (ipod.settings.time === '24-hour') return `${now.getHours()}:${minutes}`;
-    return `${now.getHours() % 12 || 12}:${minutes} ${now.getHours() < 12 ? 'AM' : 'PM'}`;
-  }
-
   function drawBattery() {
     const charging = (ipod.battery.charging || ipod.cable !== null) && ipod.battery.level < 1 || message;
-    const [x, y, wide, high] = [BAR.battery, 6 - BAR.up, 23, 12];
-    shape([x + wide, y + 2, x + wide + 3, y + 10], rounded(x + wide - 1, y + 3, 3, 6, 1), [120, 128, 120]);
+    const [x, y, wide, high] = [BAR.battery, 6 - BAR.up, ...BAR.cell];
+    shape([x + wide, y + 2, x + wide + 3, y + high - 2], rounded(x + wide - 1, y + 3, 3, high - 6, 1), [120, 128, 120]);
     shape([x, y, x + wide, y + high], rounded(x, y, wide, high, 1.5), [104, 122, 98]);
     fill(x + 1, y + 1, wide - 2, high - 2, [226, 230, 226]);
     const isLow = ipod.battery.level < 0.15;
     const green = isLow ? shaded([7, [240, 150, 130]], [11, [220, 70, 50]], [16, [190, 30, 20]]) : shaded([7, [190, 240, 150]], [11, [120, 210, 70]], [12, [84, 186, 36]], [16, [130, 214, 80]]);
     fill(x + 1, y + 1, Math.max(Math.round(ipod.battery.level * (wide - 2)), 1), high - 2, green);
-    if (charging) enlarged(BOLT, x + 7, y + 1, 1.05, [24, 34, 20]);
+    if (charging) enlarged(BOLT, x + (wide - 9) / 2, y + 1, (1.05 * high) / 12, [24, 34, 20]);
   }
 
   function drawList(rows, { selected, top }, listY = LIST_Y) {
@@ -156,7 +171,7 @@ export function draw(ipod) {
     const isHalf = HAS_METAL_FRONT && plain.isHalf(screen);
     const edge = isHalf ? plain.HALF : WIDTH;
     const wide = scrolls ? edge - SCROLLBAR.wide : edge;
-    const right = wide - (scrolls ? 5 : 7) - (IS_PHOTO ? 2 : 0);
+    const right = wide - (scrolls ? 5 : 7) - (IS_PHOTO ? 2 : IS_NANO ? -2 : 0);
     rows.slice(top, top + VISIBLE_ROWS).forEach((row, i) => {
       const y = Math.round(listY + 0.2 + i * ROW_HEIGHT);
       if (row.centered) return centered(row.label, y + BASELINE);
@@ -170,14 +185,19 @@ export function draw(ipod) {
       if (isCheck) {
         if (value === 'On') shape([right - 14, y + 4, right + 1, y + 19], stroke(2.6, [[right - 11, y + 11.5], [right - 7.5, y + 15.5], [right - 1.5, y + 6.5]]), color);
       } else if (row.open && HAS_METAL_FRONT) isSelected && shape([right - 9, y + 4, right + 4, y + 19], stroke(3, [[right - 4, y + 7.4], [right + 0.7, y + 12], [right - 4, y + 16.6]]), color);
-      else if (row.open) shape([right - 9, y + 4, right + 1, y + 19], stroke(2.4, [[right - 5, y + 6.3], [right - 0.7, y + 10.6], [right - 5, y + 14.9]]), color);
+      else if (row.open) drawArrow(right, y + ARROW.y, color);
       else if (value) text(value, right - extra, y + BASELINE, color);
       if (isSelected && Math.floor(ipod.flash * 8) % 2) return; // just added to the On-The-Go playlist
+      if (row.apart) fill(0, y, wide, 1, [176, 184, 194]);
       const left = MARGIN + (row.sign ? 19 : 0);
       if (row.sign) drawSign(pen, row.sign, MARGIN, y + 1, isSelected ? WHITE : GRAY);
       text(fit(row.label, right - left - (extra && extra + 8)), left, y + BASELINE, color);
     });
     if (scrolls) drawScrollbar(top, VISIBLE_ROWS, rows.length, wide);
+  }
+
+  function drawArrow(right, middle, color) {
+    shape([right - 9, Math.floor(middle) - 6, right + 1, Math.floor(middle) + 9], stroke(ARROW.width, [[right - 0.7 - ARROW.long, middle - ARROW.long], [right - 0.7, middle], [right - 0.7 - ARROW.long, middle + ARROW.long]]), color);
   }
 
   function drawScrollbar(top, visible, all, x = SCROLLBAR.x) {
@@ -196,13 +216,13 @@ export function draw(ipod) {
       if (measure(longer, SMALL) <= WIDTH - 2 * MARGIN) lines[lines.length - 1] = longer;
       else lines.push(word);
     }
-    lines.forEach((line, i) => text(line, MARGIN, y + i * 19, BLACK, SMALL));
+    lines.forEach((line, i) => text(line, MARGIN, y + i * NOTE_HIGH, BLACK, SMALL));
   }
 
   function drawText(lines, top) {
     const scrolls = lines.length > VISIBLE_LINES;
     const right = scrolls ? SCROLLBAR.x - 5 : WIDTH - 7;
-    let y = LIST_Y + 18;
+    let y = LIST_Y + (IS_NANO ? 14 : 18);
     for (const { label, value, bold, space } of lines.slice(top, top + VISIBLE_LINES)) {
       if (space) y += 5;
       const style = bold ? ROW : PROSE;
@@ -244,7 +264,7 @@ export function draw(ipod) {
     hand(3.2, reach(minutes + 0.5, 8), reach(minutes, 47), ink);
     hand(1.4, reach(seconds + 0.5, 12), reach(seconds, 50), [220, 40, 30]);
     shape(box, disc(3), [220, 40, 30]);
-    centered(`${timeText(now)}, ${dateText(now)}`, DIAL.date, LINE);
+    centered(`${timeText(ipod, now)}, ${dateText(now)}`, DIAL.date, LINE);
     drawList(rowsOf(ipod), screen, HEIGHT - ROW_HEIGHT * rowsOf(ipod).length - 4);
   }
 
@@ -266,7 +286,7 @@ export function draw(ipod) {
   }
 
   function drawArt(pixels, left, top, size) {
-    if (!IS_PHOTO) shape([left - 6, top - 4, left + size + 6, top + size + 9], rounded(left, top + 3, size, size, 2), BLACK, 0.4, 7);
+    if (!HAS_PHOTOS) shape([left - 6, top - 4, left + size + 6, top + size + 9], rounded(left, top + 3, size, size, 2), BLACK, 0.4, 7);
     pixels.forEach((color, i) => plot(left + (i % size), top + Math.floor(i / size), color));
   }
 
@@ -355,6 +375,6 @@ export function draw(ipod) {
     });
     block(paddle, PADDLE.y, PADDLE.width, PADDLE.height, [40, 90, 190]);
     if (balls) block(ball.x, ball.y, BALL, BALL, [40, 44, 50]);
-    else centered('Game Over', IS_PHOTO ? 105 : 140);
+    else centered('Game Over', IS_NANO ? 82 : IS_PHOTO ? 105 : 140);
   }
 }
