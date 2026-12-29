@@ -1,6 +1,6 @@
 // The songs on the iPod: Apple's when brands.js finds them, otherwise these invented ones.
-import { loadSongs } from './brands.js?v=1ce6cb646d';
-import { COLOR, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4 } from './generation.js?v=1ce6cb646d';
+import { loadSongs } from './brands.js?v=bdd9e40557';
+import { COLOR, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED } from './generation.js?v=bdd9e40557';
 
 const ALBUMS = [
   ['Paper Lanterns', 'Harbour Street', 'Alternative', 'M. Okafor', ['Low Tide', 'Paper Lanterns', 'Ferry to Nowhere', 'Salt on the Window']],
@@ -36,7 +36,7 @@ function invented() {
       ['Sunday Morning', pick('Quilt', 'No. 1 in Grey', 'Barn Swallow', 'Blue Kazoo')],
       ['Top Rated', pick('Low Tide', '1979 Hatchback', 'Extra Mustard')],
     ],
-    available: IS_NANO_2 && IS_BLACK || IS_NANO_3 && COLOR !== 'Silver' || IS_NANO_4 ? '7.3 GB' : IS_NANO || IS_NANO_3 || IS_MINI && !IS_MINI_2 ? '3.6 GB' : '4.5 GB',
+    available: IS_NANO_2 && IS_BLACK || IS_NANO_3 && COLOR !== 'Silver' || IS_CURVED ? '7.3 GB' : IS_NANO || IS_NANO_3 || IS_MINI && !IS_MINI_2 ? '3.6 GB' : '4.5 GB',
   };
 }
 

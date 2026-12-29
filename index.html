@@ -6,12 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=1ce6cb646d">
-<link rel="apple-touch-icon" href="icon.png?v=1ce6cb646d">
+<link rel="icon" href="icon.png?v=bdd9e40557">
+<link rel="apple-touch-icon" href="icon.png?v=bdd9e40557">
 <title>Music player</title>
 <script>try {
   const saved = JSON.parse(localStorage.getItem('ipod-1g')), root = document.documentElement;
-  root.className = { 3: 'dock third', 4: 'dock fourth', photo: 'dock fourth photo', mini: 'dock fourth mini', mini2: 'dock fourth mini mini2', 5: 'dock fifth', 6: 'dock fifth sixth', 7: 'dock fifth sixth seventh', nano: 'dock fifth nano', nano2: 'dock fifth nano nano2', nano3: 'dock fifth sixth nano3', nano4: 'dock fifth sixth nano4' }[saved.model] ?? '';
+  root.className = { 3: 'dock third', 4: 'dock fourth', photo: 'dock fourth photo', mini: 'dock fourth mini', mini2: 'dock fourth mini mini2', 5: 'dock fifth', 6: 'dock fifth sixth', 7: 'dock fifth sixth seventh', nano: 'dock fifth nano', nano2: 'dock fifth nano nano2', nano3: 'dock fifth sixth nano3', nano4: 'dock fifth sixth nano4', nano5: 'dock fifth sixth nano5' }[saved.model] ?? '';
   root.dataset.color = saved[`color${saved.model}`] ?? '';
 } catch { /* the first */ }</script>
 <style>
@@ -28,7 +28,7 @@
   .nano2 { --half: 3.25; }
   .sixth { --wide: 61.8; --half: 5.25; } /* the sixth is a fifth in all but this, its front and the places below */
   .nano3 { --wide: 52.3; --high: 69.8; --half: 3.25; } /* and the later nanos a sixth */
-  .nano4 { --wide: 38.7; --high: 90.7; --half: 3.1; }
+  .nano4, .nano5 { --wide: 38.7; --high: 90.7; --half: 3.1; }
   body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } /* holding a button must not select text or bring up a magnifier */
   button, a { touch-action: manipulation; } /* two quick taps are two presses, not a zoom */
   body { --mm: 4px; margin: 0; min-height: 100vh; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px 12px; box-sizing: border-box; background: light-dark(#e4e5e7, #121212); color: light-dark(#222, #d2d2d4); font: 16px/1.4 Arial, Helvetica, sans-serif;
@@ -49,51 +49,60 @@
   .front { transform: translateZ(calc(var(--half) * var(--mm))); }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=1ce6cb646d) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
-  .third .front { background-image: url(front3.webp?v=1ce6cb646d); }
-  .fourth .front { background-image: url(front4.webp?v=1ce6cb646d); }
-  .photo .front { background-image: url(front-photo.webp?v=1ce6cb646d); }
-  .mini .front { background-image: url(front-mini.webp?v=1ce6cb646d); }
-  .fifth .front { background-image: url(front5.webp?v=1ce6cb646d); }
-  .sixth .front { background-image: url(front6.webp?v=1ce6cb646d); }
-  .nano .front { background-image: url(front-nano.webp?v=1ce6cb646d); }
-  .seventh .front { background-image: url(front7.webp?v=1ce6cb646d); }
+  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=bdd9e40557) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .third .front { background-image: url(front3.webp?v=bdd9e40557); }
+  .fourth .front { background-image: url(front4.webp?v=bdd9e40557); }
+  .photo .front { background-image: url(front-photo.webp?v=bdd9e40557); }
+  .mini .front { background-image: url(front-mini.webp?v=bdd9e40557); }
+  .fifth .front { background-image: url(front5.webp?v=bdd9e40557); }
+  .sixth .front { background-image: url(front6.webp?v=bdd9e40557); }
+  .nano .front { background-image: url(front-nano.webp?v=bdd9e40557); }
+  .seventh .front { background-image: url(front7.webp?v=bdd9e40557); }
   /* :where keeps these no stronger than the rule below that takes the picture away. */
-  .fourth:where([data-color="Black/Red"]) .front { background-image: url(front4-red.webp?v=1ce6cb646d); }
-  .photo:where([data-color="Black/Red"]) .front { background-image: url(front-photo-red.webp?v=1ce6cb646d); }
-  .mini:where([data-color="Gold"]) .front { background-image: url(front-mini-gold.webp?v=1ce6cb646d); }
-  .mini:where([data-color="Blue"]) .front { background-image: url(front-mini-blue.webp?v=1ce6cb646d); }
-  .mini:where([data-color="Pink"]) .front { background-image: url(front-mini-pink.webp?v=1ce6cb646d); }
-  .mini:where([data-color="Green"]) .front { background-image: url(front-mini-green.webp?v=1ce6cb646d); }
-  .mini2:where([data-color="Blue"]) .front { background-image: url(front-mini2-blue.webp?v=1ce6cb646d); }
-  .mini2:where([data-color="Pink"]) .front { background-image: url(front-mini2-pink.webp?v=1ce6cb646d); }
-  .mini2:where([data-color="Green"]) .front { background-image: url(front-mini2-green.webp?v=1ce6cb646d); }
-  .fifth:where([data-color="Black"]) .front { background-image: url(front5-black.webp?v=1ce6cb646d); }
-  .fifth:where([data-color="Black/Red"]) .front { background-image: url(front5-red.webp?v=1ce6cb646d); }
-  .nano:where([data-color="Black"]) .front { background-image: url(front-nano-black.webp?v=1ce6cb646d); }
-  .nano2 .front { background-image: url(front-nano2.webp?v=1ce6cb646d); }
-  .nano2:where([data-color="Blue"]) .front { background-image: url(front-nano2-blue.webp?v=1ce6cb646d); }
-  .nano2:where([data-color="Green"]) .front { background-image: url(front-nano2-green.webp?v=1ce6cb646d); }
-  .nano2:where([data-color="Pink"]) .front { background-image: url(front-nano2-pink.webp?v=1ce6cb646d); }
-  .nano2:where([data-color="Black"]) .front { background-image: url(front-nano2-black.webp?v=1ce6cb646d); }
-  .nano2:where([data-color="Red"]) .front { background-image: url(front-nano2-red.webp?v=1ce6cb646d); }
-  .sixth:where([data-color="Black"]:not(.seventh, .nano3, .nano4)) .front { background-image: url(front6-black.webp?v=1ce6cb646d); }
-  .seventh:where([data-color="Silver"]) .front { background-image: url(front6.webp?v=1ce6cb646d); } /* they look the same */
-  .nano3 .front { background-image: url(front-nano3.webp?v=1ce6cb646d); }
-  .nano3:where([data-color="Blue"]) .front { background-image: url(front-nano3-blue.webp?v=1ce6cb646d); }
-  .nano3:where([data-color="Green"]) .front { background-image: url(front-nano3-green.webp?v=1ce6cb646d); }
-  .nano3:where([data-color="Pink"]) .front { background-image: url(front-nano3-pink.webp?v=1ce6cb646d); }
-  .nano3:where([data-color="Black"]) .front { background-image: url(front-nano3-black.webp?v=1ce6cb646d); }
-  .nano3:where([data-color="Red"]) .front { background-image: url(front-nano3-red.webp?v=1ce6cb646d); }
-  .nano4 .front { background-image: url(front-nano4.webp?v=1ce6cb646d); }
-  .nano4:where([data-color="Black"]) .front { background-image: url(front-nano4-black.webp?v=1ce6cb646d); }
-  .nano4:where([data-color="Purple"]) .front { background-image: url(front-nano4-purple.webp?v=1ce6cb646d); }
-  .nano4:where([data-color="Blue"]) .front { background-image: url(front-nano4-blue.webp?v=1ce6cb646d); }
-  .nano4:where([data-color="Green"]) .front { background-image: url(front-nano4-green.webp?v=1ce6cb646d); }
-  .nano4:where([data-color="Yellow"]) .front { background-image: url(front-nano4-yellow.webp?v=1ce6cb646d); }
-  .nano4:where([data-color="Orange"]) .front { background-image: url(front-nano4-orange.webp?v=1ce6cb646d); }
-  .nano4:where([data-color="Red"]) .front { background-image: url(front-nano4-red.webp?v=1ce6cb646d); }
-  .nano4:where([data-color="Pink"]) .front { background-image: url(front-nano4-pink.webp?v=1ce6cb646d); }
+  .fourth:where([data-color="Black/Red"]) .front { background-image: url(front4-red.webp?v=bdd9e40557); }
+  .photo:where([data-color="Black/Red"]) .front { background-image: url(front-photo-red.webp?v=bdd9e40557); }
+  .mini:where([data-color="Gold"]) .front { background-image: url(front-mini-gold.webp?v=bdd9e40557); }
+  .mini:where([data-color="Blue"]) .front { background-image: url(front-mini-blue.webp?v=bdd9e40557); }
+  .mini:where([data-color="Pink"]) .front { background-image: url(front-mini-pink.webp?v=bdd9e40557); }
+  .mini:where([data-color="Green"]) .front { background-image: url(front-mini-green.webp?v=bdd9e40557); }
+  .mini2:where([data-color="Blue"]) .front { background-image: url(front-mini2-blue.webp?v=bdd9e40557); }
+  .mini2:where([data-color="Pink"]) .front { background-image: url(front-mini2-pink.webp?v=bdd9e40557); }
+  .mini2:where([data-color="Green"]) .front { background-image: url(front-mini2-green.webp?v=bdd9e40557); }
+  .fifth:where([data-color="Black"]) .front { background-image: url(front5-black.webp?v=bdd9e40557); }
+  .fifth:where([data-color="Black/Red"]) .front { background-image: url(front5-red.webp?v=bdd9e40557); }
+  .nano:where([data-color="Black"]) .front { background-image: url(front-nano-black.webp?v=bdd9e40557); }
+  .nano2 .front { background-image: url(front-nano2.webp?v=bdd9e40557); }
+  .nano2:where([data-color="Blue"]) .front { background-image: url(front-nano2-blue.webp?v=bdd9e40557); }
+  .nano2:where([data-color="Green"]) .front { background-image: url(front-nano2-green.webp?v=bdd9e40557); }
+  .nano2:where([data-color="Pink"]) .front { background-image: url(front-nano2-pink.webp?v=bdd9e40557); }
+  .nano2:where([data-color="Black"]) .front { background-image: url(front-nano2-black.webp?v=bdd9e40557); }
+  .nano2:where([data-color="Red"]) .front { background-image: url(front-nano2-red.webp?v=bdd9e40557); }
+  .sixth:where([data-color="Black"]:not(.seventh, .nano3, .nano4, .nano5)) .front { background-image: url(front6-black.webp?v=bdd9e40557); }
+  .seventh:where([data-color="Silver"]) .front { background-image: url(front6.webp?v=bdd9e40557); } /* they look the same */
+  .nano3 .front { background-image: url(front-nano3.webp?v=bdd9e40557); }
+  .nano3:where([data-color="Blue"]) .front { background-image: url(front-nano3-blue.webp?v=bdd9e40557); }
+  .nano3:where([data-color="Green"]) .front { background-image: url(front-nano3-green.webp?v=bdd9e40557); }
+  .nano3:where([data-color="Pink"]) .front { background-image: url(front-nano3-pink.webp?v=bdd9e40557); }
+  .nano3:where([data-color="Black"]) .front { background-image: url(front-nano3-black.webp?v=bdd9e40557); }
+  .nano3:where([data-color="Red"]) .front { background-image: url(front-nano3-red.webp?v=bdd9e40557); }
+  .nano4 .front { background-image: url(front-nano4.webp?v=bdd9e40557); }
+  .nano4:where([data-color="Black"]) .front { background-image: url(front-nano4-black.webp?v=bdd9e40557); }
+  .nano4:where([data-color="Purple"]) .front { background-image: url(front-nano4-purple.webp?v=bdd9e40557); }
+  .nano4:where([data-color="Blue"]) .front { background-image: url(front-nano4-blue.webp?v=bdd9e40557); }
+  .nano4:where([data-color="Green"]) .front { background-image: url(front-nano4-green.webp?v=bdd9e40557); }
+  .nano4:where([data-color="Yellow"]) .front { background-image: url(front-nano4-yellow.webp?v=bdd9e40557); }
+  .nano4:where([data-color="Orange"]) .front { background-image: url(front-nano4-orange.webp?v=bdd9e40557); }
+  .nano4:where([data-color="Red"]) .front { background-image: url(front-nano4-red.webp?v=bdd9e40557); }
+  .nano4:where([data-color="Pink"]) .front { background-image: url(front-nano4-pink.webp?v=bdd9e40557); }
+  .nano5 .front { background-image: url(front-nano5.webp?v=bdd9e40557); }
+  .nano5:where([data-color="Black"]) .front { background-image: url(front-nano5-black.webp?v=bdd9e40557); }
+  .nano5:where([data-color="Purple"]) .front { background-image: url(front-nano5-purple.webp?v=bdd9e40557); }
+  .nano5:where([data-color="Blue"]) .front { background-image: url(front-nano5-blue.webp?v=bdd9e40557); }
+  .nano5:where([data-color="Green"]) .front { background-image: url(front-nano5-green.webp?v=bdd9e40557); }
+  .nano5:where([data-color="Yellow"]) .front { background-image: url(front-nano5-yellow.webp?v=bdd9e40557); }
+  .nano5:where([data-color="Orange"]) .front { background-image: url(front-nano5-orange.webp?v=bdd9e40557); }
+  .nano5:where([data-color="Red"]) .front { background-image: url(front-nano5-red.webp?v=bdd9e40557); }
+  .nano5:where([data-color="Pink"]) .front { background-image: url(front-nano5-pink.webp?v=bdd9e40557); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -160,6 +169,10 @@
   .nano4 #song { top: calc(37.1 * var(--mm)); left: calc(5 * var(--mm)); width: calc(28.7 * var(--mm)); height: calc(4.4 * var(--mm)); }
   .nano4 .ring { top: calc(52.95 * var(--mm)); left: calc(5.05 * var(--mm)); width: calc(28.6 * var(--mm)); height: calc(28.6 * var(--mm)); }
   .nano4 .ring [data-button=select] { inset: calc(7.7 * var(--mm)); }
+  .nano5 #lcd { top: calc(4.45 * var(--mm)); left: calc(4.41 * var(--mm)); width: calc(29.88 * var(--mm)); }
+  .nano5 #song { top: calc(7.2 * var(--mm)); left: calc(5 * var(--mm)); width: calc(28.7 * var(--mm)); height: calc(7 * var(--mm)); }
+  .nano5 .ring { top: calc(57.3 * var(--mm)); left: calc(5.9 * var(--mm)); width: calc(26.9 * var(--mm)); height: calc(26.9 * var(--mm)); }
+  .nano5 .ring [data-button=select] { inset: calc(7 * var(--mm)); }
   :is(.fourth, .fifth) .wheel { pointer-events: none; }
   :is(.fourth, .fifth) .ring button:not([data-button=select]) { cursor: grab; }
   .ring button:focus { outline: none; }
@@ -178,6 +191,7 @@
   .nano .port[data-plug=cable] { left: calc(50% - 4.5 * var(--mm)); width: calc(23 * var(--mm)); }
   .nano2 .port[data-plug=cable] { left: calc(50% - 6.6 * var(--mm)); }
   .nano4 .port[data-plug=cable] { left: calc(50% - 3.85 * var(--mm)); width: calc(22 * var(--mm)); }
+  .nano5 .port[data-plug=cable] { left: calc(50% + 4 * var(--mm)); width: calc(22 * var(--mm)); }
   .nano3 .bottom :is(#hold, .port) { min-width: 0; width: calc(9 * var(--mm)); } /* three in one edge */
   .nano3 .bottom .port[data-plug=cable] { width: calc(25 * var(--mm)); }
   .plug { position: absolute; left: 50%; top: 50%; min-height: 44px; margin-top: -22px; transform-origin: 0 50%; touch-action: none; cursor: grab; }
@@ -245,22 +259,22 @@
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, sayingOf, setCable, setLocked, tick, titleOf, tuned } from './ipod.js?v=1ce6cb646d';
-  import * as grayScreen from './screen.js?v=1ce6cb646d';
-  import * as colorScreen from './screen5.js?v=1ce6cb646d';
-  import { createBody, outOf, pluggedAt } from './body.js?v=1ce6cb646d';
-  import { createPress } from './press.js?v=1ce6cb646d';
-  import { createSound } from './sound.js?v=1ce6cb646d';
-  import { applyTuning, tuning } from './tuning.js?v=1ce6cb646d';
-  import { createTilt } from './tilt.js?v=1ce6cb646d';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=1ce6cb646d';
-  import { LAYOUT } from './model.js?v=1ce6cb646d';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=1ce6cb646d';
-  import { NAME } from './brands.js?v=1ce6cb646d';
-  import { COLOR, COLOR_KEY, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, IS_MINI, IS_NANO_3, IS_PHOTO, MODELS, SHOWN } from './generation.js?v=1ce6cb646d';
-  import { ASIDE, JACK_X } from './ports.js?v=1ce6cb646d';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=1ce6cb646d';
-  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=1ce6cb646d';
+  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, sayingOf, setCable, setEarphones, setLocked, tick, titleOf, tuned } from './ipod.js?v=bdd9e40557';
+  import * as grayScreen from './screen.js?v=bdd9e40557';
+  import * as colorScreen from './screen5.js?v=bdd9e40557';
+  import { createBody, outOf, pluggedAt } from './body.js?v=bdd9e40557';
+  import { createPress } from './press.js?v=bdd9e40557';
+  import { createSound } from './sound.js?v=bdd9e40557';
+  import { applyTuning, tuning } from './tuning.js?v=bdd9e40557';
+  import { createTilt } from './tilt.js?v=bdd9e40557';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=bdd9e40557';
+  import { LAYOUT } from './model.js?v=bdd9e40557';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=bdd9e40557';
+  import { NAME } from './brands.js?v=bdd9e40557';
+  import { COLOR, COLOR_KEY, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, IS_MINI, IS_NANO_3, IS_PHOTO, MODELS, SHOWN } from './generation.js?v=bdd9e40557';
+  import { ASIDE, JACK_X } from './ports.js?v=bdd9e40557';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=bdd9e40557';
+  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=bdd9e40557';
 
   const { WIDTH, HEIGHT, draw } = HAS_COLOR ? colorScreen : grayScreen;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -516,7 +530,7 @@
   }
   let earphones = false;
   const isIn = (name) => (name === 'cable' ? ipod.cable !== null : earphones);
-  const plugIn = (name, isPlugged) => act(() => { if (name === 'cable') setCable(ipod, isPlugged); else earphones = isPlugged; });
+  const plugIn = (name, isPlugged) => act(() => { if (name === 'cable') setCable(ipod, isPlugged); else setEarphones(ipod, earphones = isPlugged); });
   const PULLED_MM = 6; // let go nearer than this, and it goes back in
   let pull = null;
   for (const plug of plugs) {

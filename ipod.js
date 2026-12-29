@@ -1,14 +1,15 @@
-// Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first four iPod nanos. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=1ce6cb646d';
-import { MODEL, NAME, SERIAL } from './brands.js?v=1ce6cb646d';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=1ce6cb646d';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=1ce6cb646d';
-import { hasCover } from './covers.js?v=1ce6cb646d';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=1ce6cb646d';
-import { ALBUMS, PHOTOS } from './photos.js?v=1ce6cb646d';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=1ce6cb646d';
+// Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first five iPod nanos. No drawing and no browser code here.
+import { createGame, movePaddle, serve, step } from './brick.js?v=bdd9e40557';
+import { MODEL, NAME, SERIAL } from './brands.js?v=bdd9e40557';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=bdd9e40557';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=bdd9e40557';
+import { hasCover } from './covers.js?v=bdd9e40557';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=bdd9e40557';
+import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=bdd9e40557';
+import { ALBUMS, PHOTOS } from './photos.js?v=bdd9e40557';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=bdd9e40557';
 
-const HAS_LATER_NANO = IS_NANO_3 || IS_NANO_4;
+const HAS_LATER_NANO = IS_NANO_3 || IS_CURVED;
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
   'Treble Booster', 'Treble Reducer', 'Vocal Booster'];
@@ -19,7 +20,7 @@ const SETTINGS = {
   repeat: { label: 'Repeat', inline: true, values: ['Off', 'One', 'All'] },
   soundCheck: { label: 'Sound Check', inline: true, values: ['Off', 'On'] },
   equalizer: { label: 'EQ', values: EQUALIZERS, valueInLabel: !IS_NANO_2 && !HAS_LATER_NANO },
-  backlight: { label: IS_NANO_3 ? 'Backlight' : 'Backlight Timer', values: ['Off', '2 Seconds', '5 Seconds', '10 Seconds', 'Always On'] },
+  backlight: { label: IS_NANO_3 || IS_NANO_5 ? 'Backlight' : 'Backlight Timer', values: ['Off', '2 Seconds', '5 Seconds', '10 Seconds', 'Always On'] },
   readingSpeed: { label: 'Audiobooks', values: ['Normal', 'Slower', 'Faster'] },
   contrast: { label: 'Contrast', values: ['Normal', 'Darker', 'Lighter'] },
   clicker: { label: 'Clicker', inline: true, values: ['On', 'Off'] },
@@ -48,7 +49,11 @@ const SETTINGS = {
   fontSize: { label: 'Font Size', inline: true, values: ['Standard', 'Large'] },
   rotation: { label: 'Rotate', inline: true, values: ['Cover Flow', 'Off'] },
   previewPanel: { label: 'Preview Panel', inline: true, values: ['On', 'Off'] },
-  sortBy: { label: 'Sort By', inline: true, values: ['Last', 'First'] },
+  sortBy: { label: IS_NANO_5 ? 'Sort Contacts' : 'Sort By', inline: true, values: ['Last', 'First'] },
+  monoAudio: { label: 'Mono Audio', inline: true, values: ['Off', 'On'] },
+  spokenMenus: { label: 'Spoken Menus', inline: true, values: ['Off', 'On'] },
+  radioRegion: { label: 'Radio Regions', values: REGION_NAMES },
+  livePause: { label: 'Live Pause', inline: true, values: ['On', 'Off'] },
   sortNames: { label: 'Sort', inline: true, values: ['Last, First', 'First Last'] },
   displayNames: { label: 'Display', inline: true, values: ['First Last', 'Last, First'] },
 };
@@ -225,7 +230,7 @@ if (IS_SEVENTH) {
 
 // The fourth nano's, with Genius and Search, and with some of the settings on two pages of their own. The first update brought Cover Flow
 // into the menu, where before only turning the iPod sideways opened it. What the last one changed is not known.
-if (IS_NANO_4) {
+if (IS_CURVED) {
   const { menuChoices, subSettings, ...third } = RELEASES['1.0'];
   const music = ['genius', 'playlists', 'artists', 'albums', 'compilations', 'songs', 'genres', 'composers', 'audiobooks', 'search'];
   const extras = ['alarms', 'calendar', 'clock', 'contacts', 'games', 'notes'];
@@ -242,25 +247,38 @@ if (IS_NANO_4) {
   };
   RELEASES['1.0.4'] = RELEASES['1.0.3'];
 }
+// The fifth nano's is the fourth's with what its new parts can do. Its update changed nothing in the menus.
+if (IS_NANO_5) {
+  const { main, menuChoices, music, settings, subSettings, pages, extras, chosen, ...fourth } = RELEASES['1.0.3'];
+  const after = (list, id, ...more) => list.toSpliced(list.indexOf(id) + 1, 0, ...more);
+  const withMixes = after(music, 'coverFlow', 'geniusMixes');
+  const allExtras = [...after(extras, 'contacts', 'fitness'), 'screenLock', 'voiceMemos'];
+  RELEASES['1.0.1'] = RELEASES['1.0.2'] = {
+    ...fourth, music: withMixes, musicChoices: withMixes, main: after(main, 'podcasts', 'radio', 'camera'), extras: allExtras,
+    menuChoices: ['music', ...withMixes, 'videos', 'photos', 'podcasts', 'radio', 'camera', 'extras', ...allExtras, 'settings', 'shuffleSongs'],
+    settings: after(settings, 'general', 'radioRegion'), subSettings: [...subSettings, 'monoAudio', 'spokenMenus', 'livePause'], chosen: { ...chosen, backlight: '10 Seconds' },
+    pages: { playback: [...pages.playback, 'monoAudio'], general: [...pages.general, 'spokenMenus'] },
+  };
+}
 
 // What each generation came with, and what it could be updated to.
-export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'], mini: ['1.0', '1.2', '1.4.1'], mini2: ['1.3', '1.4.1'], nano: ['1.0', '1.1.1', '1.2', '1.3.1'], nano2: ['1.0', '1.1', '1.1.3'], nano3: ['1.0', '1.0.1', '1.0.2', '1.0.3', '1.1', '1.1.2', '1.1.3'], nano4: ['1.0.2', '1.0.3', '1.0.4'] }[SHOWN];
+export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'], mini: ['1.0', '1.2', '1.4.1'], mini2: ['1.3', '1.4.1'], nano: ['1.0', '1.1.1', '1.2', '1.3.1'], nano2: ['1.0', '1.1', '1.1.3'], nano3: ['1.0', '1.0.1', '1.0.2', '1.0.3', '1.1', '1.1.2', '1.1.3'], nano4: ['1.0.2', '1.0.3', '1.0.4'], nano5: ['1.0.1', '1.0.2'] }[SHOWN];
 // What Settings, then Main Menu can put on the main menu, in this order. Settings always stays there.
 const MENU_CHOICES = ['music', 'playlists', 'browse', 'artists', 'albums', 'songs', 'genres', 'composers', 'extras', 'clock', 'contacts', 'calendar', 'notes', 'games', 'settings', 'shuffleSongs', 'light'];
 const menuChoices = (version) => RELEASES[version].menuChoices ?? MENU_CHOICES;
 
-export const PHOTOS_ACROSS = IS_NANO_4 ? 4 : 5; // small ones in a row
-export const PHOTOS_DOWN = IS_NANO ? 4 : IS_NANO_4 ? 6 : 5; // and rows of them on the screen
+export const PHOTOS_ACROSS = IS_CURVED ? 4 : 5; // small ones in a row
+export const PHOTOS_DOWN = IS_NANO ? 4 : IS_NANO_5 ? 7 : IS_CURVED ? 6 : 5; // and rows of them on the screen
 export const VISIBLE_CLOCKS = 2;
 const BOOT_SECONDS = 2;
 const UPDATE_SECONDS = 4;
-export const VISIBLE_ROWS = IS_NANO_4 ? 10 : IS_NANO ? 6 : IS_MINI ? 5 : IS_PHOTO ? 7 : HAS_METAL_FRONT && !IS_NANO_3 ? 8 : HAS_COLOR ? 9 : 6;
+export const VISIBLE_ROWS = IS_NANO_5 ? 11 : IS_CURVED ? 10 : IS_NANO ? 6 : IS_MINI ? 5 : IS_PHOTO ? 7 : HAS_METAL_FRONT && !IS_NANO_3 ? 8 : HAS_COLOR ? 9 : 6;
 
-export const VISIBLE_SONGS = 6;
+export const VISIBLE_SONGS = IS_NANO_5 ? 7 : 6;
 const HAS_SONGS = ['songs', 'list', 'onTheGo', 'genius', 'albums', 'compilations'];
-// On the fourth nano songs and albums take two lines, the main menu leaves room for pictures, and an album in Cover Flow lies on its side.
-export const isTall = ({ id, card }) => IS_NANO_4 && !card && HAS_SONGS.includes(id);
-export const rowsShown = (screen) => (IS_NANO && screen.id === 'clock' ? VISIBLE_CLOCKS : !IS_NANO_4 ? VISIBLE_ROWS : isTall(screen) ? VISIBLE_SONGS : screen.id === 'main' ? 7 : screen.card ? 9 : VISIBLE_ROWS);
+// On the fourth and the fifth nano songs and albums take two lines, the main menu leaves room for pictures, and an album in Cover Flow lies on its side.
+export const isTall = ({ id, card }) => IS_CURVED && !card && HAS_SONGS.includes(id);
+export const rowsShown = (screen) => (IS_NANO && screen.id === 'clock' ? VISIBLE_CLOCKS : !IS_CURVED ? VISIBLE_ROWS : isTall(screen) ? VISIBLE_SONGS : screen.id === 'main' ? (IS_NANO_5 ? 9 : 7) : screen.id === 'effects' ? 16 : screen.card ? 9 : VISIBLE_ROWS);
 
 // From Rockbox. The rest of the wheel's feel is in tuning.js.
 export const COUNTS_PER_TURN = 96;
@@ -364,7 +382,7 @@ const DENSITY = { key: 'density', label: 'Actual Size', min: 2, max: 10, step: 0
 // The loudest that the wheel can make it.
 const VOLUME_LIMIT = { key: 'volumeLimit', min: 10, max: 100, step: 2, show: (v) => (v === 100 ? 'No Limit' : `${v}%`) };
 const BRIGHTNESS = { key: 'brightness', min: 0, max: 100, step: 4, show: (v) => `${v}%` };
-const holderOf = (ipod, control) => (control === DENSITY ? ipod.simulator : [VOLUME_LIMIT, BRIGHTNESS].includes(control) ? ipod : tuning);
+const holderOf = (ipod, control) => (control === DENSITY ? ipod.simulator : WALK_CONTROLS.includes(control) ? ipod.walk : [VOLUME_LIMIT, BRIGHTNESS].includes(control) ? ipod : tuning);
 // The control a "tune" screen changes: its value in words, and how far along its range it is.
 export function tuned(ipod, { control } = current(ipod)) {
   const value = holderOf(ipod, control)[control.key];
@@ -385,7 +403,7 @@ const NOTES = {
   Instructions: ['Your player can show', 'plain text files.', 'Turn on disk use, then', 'drag the files into its', 'Notes folder.', 'Eject it, and read them', 'on this screen.'].map((label) => ({ label })),
 };
 const textRows = (title, texts) => Object.keys(texts).map((label) => ({ label, open: { id: 'contact', title, lines: texts[label] } }));
-export const VISIBLE_LINES = IS_MINI || IS_NANO ? 6 : HAS_COLOR && !IS_PHOTO ? (IS_NANO_4 ? 13 : 10) : 8;
+export const VISIBLE_LINES = IS_MINI || IS_NANO ? 6 : HAS_COLOR && !IS_PHOTO ? (IS_NANO_5 ? 16 : IS_CURVED ? 13 : 10) : 8;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const dateText = (date) => `${MONTHS[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
 
@@ -425,11 +443,13 @@ const settingRows = (ipod, keys) => keys.map((key) => {
 });
 const photoRows = (ipod, { photos }) => photos.map((photo) => ({ label: photo.name }));
 const emptyList = (label) => ({ label, open: { id: 'list', title: label, songs: [] } });
+const dated = (ipod, date) => `${dateText(date)} ${timeText(ipod, date)}`;
 const SCREENS = {
   main: {
     title: NAME,
     rows: (ipod) => [
       ...ipod.main.map((id) => ACTIONS[id] ?? link(id)),
+      ...(ipod.walk?.on && !ipod.main.includes('pedometer') ? [link('pedometer')] : []),
       ...(ipod.queue ? [{ label: 'Now Playing', open: { id: 'nowPlaying' } }] : []),
     ],
   },
@@ -516,13 +536,13 @@ const SCREENS = {
   },
   playback: { title: 'Playback', rows: (ipod) => settingRows(ipod, RELEASES[ipod.version].pages.playback) },
   general: { title: 'General', rows: (ipod) => settingRows(ipod, RELEASES[ipod.version].pages.general) },
-  photos: { title: 'Photos', rows: () => [link('slideshow'), ...(HAS_PHOTOS ? [['Photo Library', PHOTOS], ...ALBUMS].map(([label, photos]) => ({ label, photos, open: { id: 'thumbs', title: label, photos } })) : [emptyList('Photo Library')])] },
+  photos: { title: 'Photos', rows: () => [link('slideshow'), ...(HAS_PHOTOS ? [[IS_NANO_5 ? 'All Photos' : 'Photo Library', PHOTOS], ...ALBUMS].map(([label, photos]) => ({ label, photos, open: { id: 'thumbs', title: label, photos } })) : [emptyList('Photo Library')])] },
   thumbs: { rows: photoRows }, // small, five in a row
   photo: { rows: photoRows }, // one alone
   slides: { rows: photoRows },
-  slideshow: { title: 'Slideshow Settings', rows: (ipod) => settingRows(ipod, ['slideTime', ...(HAS_PHOTOS ? ['slideMusic'] : []), 'slideRepeat', 'slideShuffle', 'transitions', ...(IS_NANO ? [] : ['tvOut', 'tvSignal'])]) },
-  videos: { title: 'Videos', rows: () => [...(IS_NANO_4 ? ['Movies', 'Rentals', 'TV Shows', 'Music Videos', 'Video Playlists'] : ['Video Playlists', 'Movies', 'Music Videos', 'TV Shows', 'Video Podcasts']).map(emptyList), link('videoSettings')] },
-  videoSettings: { title: 'Video Settings', rows: (ipod) => settingRows(ipod, VIDEO_SETTINGS) },
+  slideshow: { title: IS_NANO_5 ? 'Settings' : 'Slideshow Settings', rows: (ipod) => settingRows(ipod, ['slideTime', ...(HAS_PHOTOS ? ['slideMusic'] : []), 'slideRepeat', 'slideShuffle', 'transitions', ...(IS_NANO ? [] : ['tvOut', 'tvSignal'])]) },
+  videos: { title: 'Videos', rows: () => [...(IS_CURVED ? ['Movies', 'Rentals', 'TV Shows', 'Music Videos', 'Video Playlists'] : ['Video Playlists', 'Movies', 'Music Videos', 'TV Shows', 'Video Podcasts']).map(emptyList), ...(IS_NANO_5 ? [{ label: 'Camera Videos', open: { id: 'cameraRoll' } }] : []), link('videoSettings')] },
+  videoSettings: { title: IS_NANO_5 ? 'Settings' : 'Video Settings', rows: (ipod) => settingRows(ipod, VIDEO_SETTINGS) },
   dateTime: { title: 'Date & Time', rows: (ipod) => settingRows(ipod, ['time', 'timeInTitle']) },
   volumeLimit: { title: 'Volume Limit', rows: (ipod) => [{ label: 'Limit', value: VOLUME_LIMIT.show(ipod.volumeLimit), tune: VOLUME_LIMIT }] },
   brightness: { title: 'Brightness', rows: (ipod) => [{ label: 'Brightness', value: BRIGHTNESS.show(ipod.brightness), tune: BRIGHTNESS }] },
@@ -534,7 +554,7 @@ const SCREENS = {
       optionRow('software'),
       optionRow('size'),
       ...(ipod.simulator.size === 'Fill Screen' ? [] : [optionRow('view')]),
-      ...(IS_NANO_4 ? [{ label: 'Turn Sideways', open: { id: 'coverFlow' } }] : []), // which opens it on the real one
+      ...(IS_CURVED ? [{ label: 'Turn Sideways', open: { id: 'coverFlow' } }] : []), // which opens it on the real one
       ...(ipod.simulator.tilt === null ? [] : [{ label: 'Tilt', value: ipod.simulator.tilt ? 'On' : 'Off', tilt: true }]), // null: a device without it
       { label: 'Wheel', open: { id: 'tunings', title: 'Wheel', group: 'wheel' } },
       { label: 'Hold Times', open: { id: 'tunings', title: 'Hold Times', group: 'hold' } },
@@ -573,7 +593,8 @@ const SCREENS = {
   nowPlaying: { title: 'Now Playing', rows: () => [] },
   brick: { title: 'Brick', rows: () => [] },
 };
-const CAPACITY = { 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB', mini2: '5.6 GB', nano: '3.7 GB', nano2: IS_BLACK ? '7.4 GB' : '3.7 GB', nano3: COLOR === 'Silver' ? '3.7 GB' : '7.4 GB', nano4: '7.4 GB' }[SHOWN];
+if (IS_NANO_5) Object.assign(SCREENS, ownScreens({ link, emptyList, settingRows, dated }));
+const CAPACITY = { 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB', mini2: '5.6 GB', nano: '3.7 GB', nano2: IS_BLACK ? '7.4 GB' : '3.7 GB', nano3: COLOR === 'Silver' ? '3.7 GB' : '7.4 GB', nano4: '7.4 GB', nano5: '7.4 GB' }[SHOWN];
 // What the later nanos say and show of their memory: "part" of it is used.
 export function storage() {
   const all = parseFloat(CAPACITY);
@@ -581,8 +602,8 @@ export function storage() {
   return { used: `${(all - free).toFixed(1)} GB`, free: `${free.toFixed(1)} GB`, part: 1 - free / all };
 }
 const ABOUT_PAGES = [
-  () => (IS_NANO_4 ? Object.entries({ Audio: storage().used, Video: '0 KB', Photos: '0 KB', Other: '0 KB', 'Free Space': storage().free }).map(([label, value]) => ({ label, value })) : [{ label: 'Used', value: storage().used }, { label: 'Free', value: storage().free }]),
-  () => Object.entries({ Songs: songs.length, Videos: 0, Podcasts: 0, Photos: PHOTOS.length, Games: 1, Contacts: Object.keys(CONTACTS).length - 1 }).map(([label, count]) => ({ label, value: String(count) })),
+  () => (IS_CURVED ? Object.entries({ Audio: storage().used, Video: '0 KB', Photos: '0 KB', Other: '0 KB', 'Free Space': storage().free }).map(([label, value]) => ({ label, value })) : [{ label: 'Used', value: storage().used }, { label: 'Free', value: storage().free }]),
+  () => Object.entries({ Songs: songs.length, Videos: 0, Podcasts: 0, ...(IS_NANO_5 ? { 'iTunes U': 0 } : {}), Photos: PHOTOS.length, Games: 1, Contacts: Object.keys(CONTACTS).length - 1 }).map(([label, count]) => ({ label, value: String(count) })),
   ({ version }) => [{ label: 'Serial Number', value: SERIAL }, { label: 'Model', value: MODEL.replace(/LL$/, '') }, { label: 'Version', value: `${version} Mac` }],
 ];
 const ABOUT = (ipod) => [
@@ -610,6 +631,7 @@ export function createIpod(version = VERSIONS[0], random = Math.random) {
     // spotify is { connected, ownApp, note } once the page offers it; view is null when turned by hand.
     simulator: { size: SIZES[0], view: VIEWS[0], density: 96 / 25.4, speed: 0, tilt: null, spotify: null, underlined: false, request: null },
     idle: 0, sleepLeft: 0, clicks: 0, random, now: () => new Date(),
+    ...(IS_NANO_5 ? createOwn() : {}),
   };
 }
 
@@ -639,6 +661,11 @@ function select(screen, index) {
 function open(ipod, screen) {
   ipod.stack.push(entry(screen));
   screen.songs?.load?.();
+  if (IS_NANO_5) openOwn(ipod, screen);
+  if (screen.id === 'pedometer' && !ipod.walk.weight) { // it asks once
+    ipod.walk.weight = 150;
+    open(ipod, { id: 'tune', title: 'Weight', control: WEIGHT });
+  }
   if (screen.id === 'genius' && !screen.songs) Object.assign(current(ipod), ipod.genius); // the last one it made
   if (screen.id === 'brick') current(ipod).game = createGame();
   if (screen.id === 'coverFlow') current(ipod).at = 0; // the album in the middle, which glides to the selected one
@@ -740,6 +767,7 @@ function start(ipod, source, song) {
     source.load?.().then(() => { if (source.length && ipod.queue === queue && ipod.stack === stack) start(ipod, source); });
     return;
   }
+  if (IS_NANO_5) stopRadio(ipod);
   ipod.queue = { source, ...arrange(ipod, source, song), seconds: 0, shownFor: 0, wait: 0, playing: true, showRemaining: false, scrubbing: false, art: false, rating: false, shuffling: false };
   readDisk(ipod);
   if (!isScreenLocked(ipod)) open(ipod, { id: 'nowPlaying' });
@@ -772,7 +800,8 @@ export function switchVersion(ipod, version) {
 function restart(ipod, version, settings) {
   const { volume, volumeLimit, brightness, locked, lit, litSeconds, held, clicks, random, now, battery, cable, simulator, onTheGo, savedLists, ratings, clocks, stopwatch, sessions, combination } = ipod;
   const { main, music } = version === ipod.version ? ipod : RELEASES[version];
-  Object.assign(ipod, createIpod(version, random), { settings, booting: BOOT_SECONDS, volume, volumeLimit, brightness, locked, lit, litSeconds, held, clicks, now, battery, cable, simulator, onTheGo, savedLists, ratings, clocks, stopwatch, sessions, combination, main, music, stack: [mainOf(version), ...(isScreenLocked(ipod) ? [entry(lockedScreen())] : [])] });
+  const own = IS_NANO_5 ? keepOwn(ipod) : {};
+  Object.assign(ipod, createIpod(version, random), { settings, booting: BOOT_SECONDS, volume, volumeLimit, brightness, locked, lit, litSeconds, held, clicks, now, battery, cable, simulator, onTheGo, savedLists, ratings, clocks, stopwatch, sessions, combination, main, music, ...own, stack: [mainOf(version), ...(isScreenLocked(ipod) ? [entry(lockedScreen())] : [])] });
   settings.sleep = 'Off';
   setStartupVolume(ipod);
 }
@@ -803,6 +832,7 @@ function powerOff(ipod) {
   ipod.settings.sleep = 'Off';
   ipod.sleepLeft = 0;
   ipod.buffer = [];
+  if (IS_NANO_5) stopRadio(ipod);
   if (ipod.queue) Object.assign(ipod.queue, { playing: false, scrubbing: false });
 }
 
@@ -810,9 +840,12 @@ function powerOff(ipod) {
 export function cableMessage({ version, cable }) {
   const { cableMessages, menuAfterUpdate } = RELEASES[version];
   if (cable === null || !cableMessages) return null;
-  if (menuAfterUpdate) return cable < UPDATE_SECONDS ? HAS_METAL_FRONT ? { heading: 'Synchronizing', text: IS_NANO_4 ? 'Do not disconnect.' : 'Do not disconnect' } : { text: 'Do not disconnect.' } : null;
+  if (menuAfterUpdate) return cable < UPDATE_SECONDS ? HAS_METAL_FRONT ? { heading: 'Synchronizing', text: IS_CURVED ? 'Do not disconnect.' : 'Do not disconnect' } : { text: 'Do not disconnect.' } : null;
   return cable < UPDATE_SECONDS ? { text: 'Do not disconnect' } : { text: 'OK to disconnect', safe: true };
 }
+
+// Only the fifth nano has something to do with them: its radio needs them.
+export const setEarphones = (ipod, isIn) => IS_NANO_5 && setOwnEarphones(ipod, isIn, current(ipod));
 
 export function setCable(ipod, plugged) {
   const blocked = cableMessage(ipod);
@@ -820,6 +853,10 @@ export function setCable(ipod, plugged) {
   if (blocked) return restart(ipod, ipod.version, ipod.settings);
   if (!cableMessage(ipod)) return;
   releaseAll(ipod);
+  if (IS_NANO_5) {
+    stopRadio(ipod);
+    ipod.recording = null;
+  }
   ipod.on = true;
   if (RELEASES[ipod.version].menuAfterUpdate) ipod.stack = [mainOf(ipod.version)];
   if (ipod.queue) Object.assign(ipod.queue, { playing: false, scrubbing: false });
@@ -874,11 +911,13 @@ function tickHolds(ipod, seconds) {
   for (const button of ['menu', 'play', 'select']) {
     const hold = held[button];
     const songs = button === 'select' && !ipod.booting && queueable(ipod);
-    if (!hold || hold.used || ipod.booting || hold.seconds < (songs ? QUEUE_SECONDS : tuning[button] ?? HOLD_SELECT_SECONDS)) continue;
+    const own = IS_NANO_5 && button === 'select' && heldOwn(ipod, current(ipod));
+    if (!hold || hold.used || ipod.booting || hold.seconds < (songs || own ? QUEUE_SECONDS : tuning[button] ?? HOLD_SELECT_SECONDS)) continue;
     const secret = button === 'select' && current(ipod).id === 'about' && RELEASES[ipod.version].holdSelectOnAbout;
-    if (button === 'select' && !secret && !songs) continue;
+    if (button === 'select' && !secret && !songs && !own) continue;
     hold.used = true;
-    if (songs && RELEASES[ipod.version].hasGenius) {
+    if (own) open(ipod, own);
+    else if (songs && RELEASES[ipod.version].hasGenius) {
       const isPlaying = current(ipod).id === 'nowPlaying';
       open(ipod, { id: 'commands', songs, song: isPlaying ? songs[0] : rowsOf(ipod)[current(ipod).selected].start?.song, isPlaying });
     } else if (songs) queueSongs(ipod, songs);
@@ -926,8 +965,8 @@ function startMix(ipod, { label, play }) {
   ipod.queue.mix = label;
 }
 
-function seekDirection({ held, queue, booting }) {
-  if (!queue || booting) return 0;
+function seekDirection({ held, queue, booting, radio }) {
+  if (!queue || booting || radio?.on) return 0;
   const active = (button) => {
     const hold = held[button];
     if (!hold || hold.seconds < tuning.skip) return 0;
@@ -976,11 +1015,21 @@ function endQueue(ipod) {
   main.top = Math.min(main.top, Math.max(rowsOf(ipod, main).length - rowsShown(main), 0));
 }
 
+// Leaves a screen and opens another, as nano5.js says.
+function follow(ipod, { back, open: next }) {
+  if (back) ipod.stack.pop();
+  const { length } = rowsOf(ipod);
+  if (current(ipod).selected >= length) select(current(ipod), Math.max(length - 1, 0));
+  if (next) open(ipod, next);
+}
+
 export function press(ipod, button) {
   if (ipod.booting) return;
   const screen = current(ipod);
 
   if (screen.typing) return type(ipod, screen, button);
+  const answer = IS_NANO_5 && pressOwn(ipod, screen, button);
+  if (answer) return follow(ipod, answer);
 
   if (button === 'menu') {
     if (screen.locks) return;
@@ -1010,6 +1059,7 @@ export function press(ipod, button) {
   if (button === 'play') {
     if (row?.play) start(ipod, row.play);
     else if (row?.photos) startSlides(ipod, row.photos);
+    else if (ipod.radio?.on) pauseRadio(ipod);
     else if (ipod.queue) {
       ipod.queue.playing = !ipod.queue.playing;
       if (ipod.queue.playing) readDisk(ipod);
@@ -1017,7 +1067,9 @@ export function press(ipod, button) {
     return;
   }
 
-  if (screen.id === 'brick') {
+  if (row?.act) {
+    follow(ipod, row.act());
+  } else if (screen.id === 'brick') {
     serve(screen.game);
   } else if (screen.id === 'code') {
     enterNumber(ipod, screen);
@@ -1117,6 +1169,7 @@ export function press(ipod, button) {
     if (row.cycle === 'shuffle') rearrange(ipod);
   } else if (row?.choose) {
     ipod.settings[screen.setting] = row.choose;
+    if (screen.setting === 'radioRegion') tuneRadio(ipod, ipod.radio.at);
     if (screen.setting === 'backlight' && row.choose === 'Off') ipod.lit = false;
     if (screen.setting === 'sleep') ipod.sleepLeft = (parseInt(row.choose, 10) || 0) * 60;
     ipod.stack.pop();
@@ -1125,6 +1178,7 @@ export function press(ipod, button) {
       ipod.settings = defaults(ipod.version);
       Object.assign(ipod, { main: RELEASES[ipod.version].main, music: RELEASES[ipod.version].music, brightness: 100 });
       ipod.sleepLeft = 0;
+      if (IS_NANO_5) tuneRadio(ipod, ipod.radio.at);
       rearrange(ipod);
     }
     ipod.stack.pop();
@@ -1212,7 +1266,7 @@ export function turn(ipod, steps) {
   if (ipod.booting) return;
   const screen = current(ipod);
   if (screen.id === 'brick') return movePaddle(screen.game, steps);
-  if (screen.id === 'slides') return;
+  if (screen.id === 'slides' || IS_NANO_5 && turnOwn(ipod, screen, steps)) return;
   if (screen.id === 'code') {
     screen.digits[screen.at] = (((screen.digits[screen.at] + steps) % 10) + 10) % 10;
     return;
@@ -1339,9 +1393,10 @@ export function tick(ipod, seconds) {
   if (ipod.lit) ipod.artSeconds += seconds; // the pictures beside the menus keep still in the dark
 
   if (ipod.sleepLeft && (ipod.sleepLeft -= seconds) <= 0) return powerOff(ipod);
-  ipod.idle = ipod.queue?.playing || game?.moving || screen.playing || ipod.ringing || screen.id === 'timer' && ipod.stopwatch.since !== null ? 0 : ipod.idle + seconds;
+  ipod.idle = IS_NANO_5 && isBusy(ipod) || ipod.queue?.playing || game?.moving || screen.playing || ipod.ringing || screen.id === 'timer' && ipod.stopwatch.since !== null ? 0 : ipod.idle + seconds;
   if (ipod.idle >= IDLE_OFF_SECONDS) return powerOff(ipod);
 
+  if (IS_NANO_5 && tickOwn(ipod, seconds, screen, tuning.skip)) return powerOff(ipod);
   tickSong(ipod, seconds);
 }
 

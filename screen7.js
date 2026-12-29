@@ -1,10 +1,10 @@
 // What only the seventh generation's screen shows: Genius Mixes and Search. The rest is in screen5.js and screen6.js.
 // The mixes' places and colors were measured in a screen of Apple's guide. It does not show Search. See section 3 of docs/ipod-7g-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH, polygon, rounded, shaded, stroke } from './drawing.js?v=1ce6cb646d';
-import { IS_NANO_4 } from './generation.js?v=1ce6cb646d';
-import { SEARCH_KEYS, rowsOf } from './ipod.js?v=1ce6cb646d';
-import { ROW, SMALL, TITLE, pictureOf, rowBlue } from './screen6.js?v=1ce6cb646d';
-import { measure } from './smooth.js?v=1ce6cb646d';
+import { BLACK, HEIGHT, WHITE, WIDTH, polygon, rounded, shaded, stroke } from './drawing.js?v=bdd9e40557';
+import { IS_CURVED, IS_NANO_5 } from './generation.js?v=bdd9e40557';
+import { SEARCH_KEYS, rowsOf } from './ipod.js?v=bdd9e40557';
+import { ROW, SMALL, TITLE, pictureOf, rowBlue } from './screen6.js?v=bdd9e40557';
+import { measure } from './smooth.js?v=bdd9e40557';
 
 const PALE = [186, 187, 190];
 const COVERS = { x: 92, y: 59, size: 67, apart: 70 };
@@ -60,7 +60,7 @@ export function drawSign({ shape }, sign, x, y, color) {
   } else for (const down of [5, 9.5, 14]) draw(rounded(x + 1.5, y + down - 1, 11, 2, 0.5));
 }
 
-export const TYPING_ROWS = IS_NANO_4 ? 7 : 6; // how many results show above the letters
+export const TYPING_ROWS = IS_NANO_5 ? 9 : IS_CURVED ? 7 : 6; // how many results show above the letters
 const PANEL_Y = HEIGHT - 69;
 const AROUND = Math.floor(WIDTH / 40); // letters to each side of the chosen one
 // What has been typed, and under it the letters, which pass a mark in the middle.

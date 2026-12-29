@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coverOf, hasCover } from './covers.js?v=1ce6cb646d';
+import { coverOf, hasCover } from './covers.js?v=bdd9e40557';
 
 test('the invented albums have covers in every size, each its own', () => {
   const albums = ['Paper Lanterns', 'Second Shift', 'Études for Rain', 'Kilometre Zero', 'Big Yellow Field', 'Extra Mustard'];

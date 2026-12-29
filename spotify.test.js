@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createFollower, loadLibrary, resume, signOut, songsOf } from './spotify.js?v=1ce6cb646d';
+import { createFollower, loadLibrary, resume, signOut, songsOf } from './spotify.js?v=bdd9e40557';
 
 const settle = () => new Promise((done) => setImmediate(done));
 

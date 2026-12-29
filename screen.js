@@ -1,11 +1,11 @@
 // Draws the iPod's state into a buffer of LCD shades, 160 x 128 or on the mini 138 x 110: 0 clear, 2 gray, 3 dark.
-import { START_LOGO } from './brands.js?v=1ce6cb646d';
-import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=1ce6cb646d';
-import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=1ce6cb646d';
-import { CHICAGO, CHICAGO_LATER, LIGHT as CHICAGO_LIGHT, MINI, MINI_LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=1ce6cb646d';
-import { IS_MINI } from './generation.js?v=1ce6cb646d';
-import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=1ce6cb646d';
-import { LCD } from './view.js?v=1ce6cb646d';
+import { START_LOGO } from './brands.js?v=bdd9e40557';
+import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=bdd9e40557';
+import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=bdd9e40557';
+import { CHICAGO, CHICAGO_LATER, LIGHT as CHICAGO_LIGHT, MINI, MINI_LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=bdd9e40557';
+import { IS_MINI } from './generation.js?v=bdd9e40557';
+import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=bdd9e40557';
+import { LCD } from './view.js?v=bdd9e40557';
 
 export const { across: WIDTH, down: HEIGHT } = LCD;
 const GRAY = 2;

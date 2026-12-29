@@ -1,6 +1,6 @@
 // The pictures on the iPod photo, painted here because the real one came without any. Each is as wide as 4/3 of its height, and
 // places in it go from 0 at the top to 1 at the bottom.
-import { mix } from './drawing.js?v=1ce6cb646d';
+import { mix } from './drawing.js?v=bdd9e40557';
 
 const fract = (n) => n - Math.floor(n);
 const noise = (n) => fract(Math.sin(n * 91.7) * 4373.3);
@@ -100,7 +100,7 @@ export const PHOTOS = ALBUMS.flatMap(([, photos]) => photos);
 // A photo's colors, row by row, for a place of this size. What does not fit is cut off at both sides alike.
 const kept = new Map();
 export function photoAt({ name, colorAt }, wide, high) {
-  const key = `${name} ${wide}`;
+  const key = `${name} ${wide} ${high}`;
   if (!kept.has(key)) {
     const scale = Math.max(wide / (4 / 3), high);
     const [left, top] = [(4 / 3 - wide / scale) / 2, (1 - high / scale) / 2];

@@ -1,9 +1,9 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_TUBE } from './generation.js?v=1ce6cb646d';
-import { OVAL, OVAL_INSIDE, TOP, plugParts, portParts, stand } from './ports.js?v=1ce6cb646d';
-import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=1ce6cb646d';
-import { band, bent, boxDistance, curve, dome, dye, cap, face, outline, ovalEdge, range, spin, straight, surface, wall } from './shapes.js?v=1ce6cb646d';
-import { BODY } from './view.js?v=1ce6cb646d';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_TUBE } from './generation.js?v=bdd9e40557';
+import { OVAL, OVAL_INSIDE, TOP, plugParts, portParts, stand } from './ports.js?v=bdd9e40557';
+import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=bdd9e40557';
+import { band, bent, boxDistance, curve, dome, dye, cap, face, outline, ovalEdge, range, spin, straight, surface, wall } from './shapes.js?v=bdd9e40557';
+import { BODY } from './view.js?v=bdd9e40557';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
@@ -34,7 +34,13 @@ export const LAYOUT = IS_MINI ? {
   screenZ: BODY.front - 1.2,
   screenBorder: 1.1,
   front: BODY.front,
-} : IS_NANO_4 ? {
+} : IS_NANO_5 ? {
+  window: { width: 33.3, height: 50.2, y: -17.5, corner: 0.9 },
+  wheel: { y: 25.4, ring: 13.45, select: 6.45 },
+  screenZ: BODY.front - 1.2,
+  screenBorder: 1.6,
+  front: BODY.front,
+} : IS_CURVED ? {
   window: { width: 33.4, height: 43.2, y: -21, corner: 1.1 },
   wheel: { y: 21.9, ring: 14.3, select: 6.6 },
   screenZ: BODY.front - 1.2,
@@ -86,7 +92,7 @@ const SEAM = 4.2; // where the steel meets the white and clear front
 // A flat front with the window and wheel holes really cut out, so their edges stay smooth.
 function plate(shape, z, alsoAt = []) {
   const { window: glass, wheel } = LAYOUT;
-  const split = IS_MINI ? -7.9 : IS_NANO ? -9 : IS_NANO_3 ? 2.7 : IS_NANO_4 ? 4.1 : IS_FLAT ? -2.5 : -9.5;
+  const split = IS_MINI ? -7.9 : IS_NANO ? -9 : IS_NANO_3 ? 2.7 : IS_NANO_5 ? 9.8 : IS_CURVED ? 4.1 : IS_FLAT ? -2.5 : -9.5;
   const outer = boxDistance(shape);
   const hole = boxDistance({ halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner });
   const reach = (inside, y, angle) => {
@@ -193,7 +199,7 @@ function tubeParts() {
   };
 }
 
-// The fourth nano: a tube that is curved all round, cut off straight at both ends. Its front is built flat and then bent, glass and
+// The fourth and the fifth nano: a tube that is curved all round, cut off straight at both ends. Its front is built flat and then bent, glass and
 // wheel too. Only the screen behind the glass is flat.
 function ovalParts() {
   const { window: glass, front, screenZ } = LAYOUT;
@@ -229,7 +235,7 @@ function ovalParts() {
 
 const packed = (parts) => Object.entries(parts).map(([name, { kind, vertices }]) => ({ name, kind, vertices: new Float32Array(vertices.flat()) }));
 export function buildParts() {
-  if (HAS_DOCK) return packed(IS_NANO_4 ? ovalParts() : IS_TUBE ? tubeParts() : dockParts());
+  if (HAS_DOCK) return packed(IS_CURVED ? ovalParts() : IS_TUBE ? tubeParts() : dockParts());
   const { wheel, window: glass } = LAYOUT;
   const { ring, dish, dome: top } = HEIGHTS;
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };

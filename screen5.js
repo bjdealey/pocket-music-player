@@ -2,21 +2,22 @@
 // otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
 // The iPod photo and the nano have the same look on smaller screens, with places of their own; see section 3 of docs/ipod-photo-spec.md and
 // of docs/ipod-nano-spec.md. What only the nanos show is in screennano.js,
-// and what only the third and the fourth show in screennano3.js and screennano4.js.
-import { START_LOGO } from './brands.js?v=1ce6cb646d';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=1ce6cb646d';
-import { coverOf } from './covers.js?v=1ce6cb646d';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=1ce6cb646d';
-import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_PHOTO } from './generation.js?v=1ce6cb646d';
-import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, isTall, noteOf, nowPlaying, rowsOf, rowsShown, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=1ce6cb646d';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=1ce6cb646d';
-import * as plain from './screen6.js?v=1ce6cb646d';
-import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=1ce6cb646d';
-import * as nano from './screennano.js?v=1ce6cb646d';
-import * as short from './screennano3.js?v=1ce6cb646d';
-import * as tall from './screennano4.js?v=1ce6cb646d';
-import * as last from './screen7.js?v=1ce6cb646d';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=1ce6cb646d';
+// and what only the later ones show in screennano3.js, screennano4.js and screennano5.js.
+import { START_LOGO } from './brands.js?v=bdd9e40557';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=bdd9e40557';
+import { coverOf } from './covers.js?v=bdd9e40557';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=bdd9e40557';
+import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO } from './generation.js?v=bdd9e40557';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, isTall, noteOf, nowPlaying, rowsOf, rowsShown, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=bdd9e40557';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=bdd9e40557';
+import * as plain from './screen6.js?v=bdd9e40557';
+import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=bdd9e40557';
+import * as nano from './screennano.js?v=bdd9e40557';
+import * as short from './screennano3.js?v=bdd9e40557';
+import * as tall from './screennano4.js?v=bdd9e40557';
+import * as own from './screennano5.js?v=bdd9e40557';
+import * as last from './screen7.js?v=bdd9e40557';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=bdd9e40557';
 export { HEIGHT, WIDTH };
 
 const THUMBS = PHOTOS_DOWN * PHOTOS_ACROSS; // small photos on one screen
@@ -46,11 +47,11 @@ const PROSE = HAS_PHOTOS && !HAS_METAL_FRONT ? { ...LINE, weight: REGULAR } : LI
 
 const BAR_HIGH = IS_NANO ? 17 : IS_PHOTO ? 21 : 23;
 const LIST_Y = HAS_METAL_FRONT ? plain.BAR_HIGH : BAR_HIGH + 1;
-const ROW_HEIGHT = IS_NANO_4 ? 30 : IS_NANO ? 19 : IS_PHOTO ? 22 : IS_NANO_3 ? 24.4 : HAS_METAL_FRONT ? 24.8 : 24;
+const ROW_HEIGHT = IS_CURVED ? 30 : IS_NANO ? 19 : IS_PHOTO ? 22 : IS_NANO_3 ? 24.4 : HAS_METAL_FRONT ? 24.8 : 24;
 const LINE_HEIGHT = IS_NANO ? 17 : IS_PHOTO ? 19 : 21;
-const BASELINE = IS_NANO_4 ? 21 : IS_NANO ? 14 : HAS_METAL_FRONT || IS_PHOTO ? 16 : 18; // within a row
+const BASELINE = IS_CURVED ? 21 : IS_NANO ? 14 : HAS_METAL_FRONT || IS_PHOTO ? 16 : 18; // within a row
 const MARGIN = IS_NANO ? 5 : HAS_METAL_FRONT || IS_PHOTO ? 6 : 12;
-const SCROLLBAR = IS_NANO ? { x: 168, wide: 8 } : IS_NANO_4 ? { x: 228, wide: 12 } : IS_PHOTO ? { x: 210, wide: 10 } : { x: 308, wide: 12 };
+const SCROLLBAR = IS_NANO ? { x: 168, wide: 8 } : IS_CURVED ? { x: 228, wide: 12 } : IS_PHOTO ? { x: 210, wide: 10 } : { x: 308, wide: 12 };
 // In the title: how much nearer its signs are to the corner than on the fifth, where the battery lies and its size, how much room the
 // title has, and where a game's two numbers are.
 const BAR = IS_NANO ? { left: 6, up: 2, baseline: 13, wide: 124, battery: 152, cell: [18, 10], balls: 40, score: 140 } : IS_PHOTO ? { left: 6, up: 1, baseline: 16, wide: 150, battery: 191, cell: [23, 12], balls: 40, score: 180 } : { left: 0, up: 0, baseline: 18, wide: 210, battery: 286, cell: [23, 12], balls: 72, score: 248 };
@@ -59,20 +60,20 @@ const PLACE = IS_NANO ? [8, 33] : IS_PHOTO ? [9, 43] : [13, 47];
 const SIGNS = IS_NANO ? { repeat: 139, shuffle: 154, y: 24, scale: 0.65 } : IS_PHOTO ? { repeat: 179, shuffle: 196, y: 33, scale: 0.7 } : { repeat: 252, shuffle: 280, y: 33, scale: 1 };
 const LARGE = IS_NANO ? { size: 106, y: 22 } : IS_PHOTO ? { size: 146, y: 26 } : { size: 200, y: 32 };
 const ART = IS_NANO ? { x: 8, y: 42, size: 45 } : IS_PHOTO ? { x: 9, y: 60, size: 55 } : { x: 14, y: 60, size: 96 };
-const BARE = IS_NANO_4 ? { x: 10, wide: 220 } : IS_NANO ? { x: 8, wide: 160 } : IS_PHOTO ? { x: 9, wide: 202 } : { x: 13, wide: 294 };
+const BARE = IS_CURVED ? { x: 10, wide: 220 } : IS_NANO ? { x: 8, wide: 160 } : IS_PHOTO ? { x: 9, wide: 202 } : { x: 13, wide: 294 };
 const SONG = IS_NANO ? { x: 58, wide: 111, lines: [51, 69, 87] } : IS_PHOTO ? { x: 73, wide: 139, lines: [76, 98, 119] } : { x: 119, wide: 191, lines: [87, 116, 145] };
-const PROGRESS = IS_NANO_4 ? { x: 20, y: 140, wide: 200, high: 14 } : IS_NANO ? { x: 9, y: 103, wide: 158, high: 10 } : IS_PHOTO ? { x: 9, y: 140, wide: 203, high: 11 } : { x: 19, y: 182, wide: 281, high: 14 };
+const PROGRESS = IS_CURVED ? { x: 20, y: 140, wide: 200, high: 14 } : IS_NANO ? { x: 9, y: 103, wide: 158, high: 10 } : IS_PHOTO ? { x: 9, y: 140, wide: 203, high: 11 } : { x: 19, y: 182, wide: 281, high: 14 };
 const TIMES_Y = IS_NANO ? 128 : IS_PHOTO ? 170 : 218;
 const STARS = IS_NANO ? { x: 24, y: 98, apart: 26 } : IS_PHOTO ? { x: 46, y: 139, apart: 26 } : { x: 88, y: 178, apart: 30 };
 // The other screens.
-const TUNE = IS_NANO_4 ? { value: 120, bar: 140, note: 190 } : IS_NANO ? { value: 48, bar: 58, note: 86 } : IS_PHOTO ? { value: 56, bar: 72, note: 108 } : { value: 74, bar: 96, note: 146 };
+const TUNE = IS_CURVED ? { value: 120, bar: 140, note: 190 } : IS_NANO ? { value: 48, bar: 58, note: 86 } : IS_PHOTO ? { value: 56, bar: 72, note: 108 } : { value: 74, bar: 96, note: 146 };
 const BARRED = IS_NANO ? { x: 88, y: 66, text: 126 } : IS_PHOTO ? { x: 110, y: 82, text: 160 } : { x: 161, y: 107, text: 192 };
 const ARROW = IS_NANO ? { y: 9, long: 3.5, width: 2 } : { y: 10.6, long: 4.3, width: 2.4 }; // beside a row that opens a page
 const NOTE_HIGH = IS_NANO ? 14 : 19;
-const DIAL = IS_NANO_4 ? { y: 120, radius: 62, date: 220 } : IS_PHOTO ? { y: 74, radius: 44, date: 138 } : { y: 98, radius: 62, date: 190 };
-const MONTH = IS_NANO_4 ? { left: 1, top: 48, wide: 34, high: 40, letters: 40, number: 25 } : IS_NANO ? { left: 4, top: 33, wide: 24, high: 16, letters: 30, number: 12 } : IS_PHOTO ? { left: 5, top: 42, wide: 30, high: 22, letters: 37, number: 16 } : { left: 13, top: 48, wide: 42, high: 32, letters: 42, number: 21 };
-const LETTER = IS_NANO_4 ? [84, 124, 72] : IS_NANO ? [60, 47, 56] : [124, 84, 72]; // its box: left, top and size
-const LOGO_Y = IS_NANO_4 ? 110 : IS_NANO ? 25 : IS_PHOTO ? 47 : 72;
+const DIAL = IS_CURVED ? { y: 120, radius: 62, date: 220 } : IS_PHOTO ? { y: 74, radius: 44, date: 138 } : { y: 98, radius: 62, date: 190 };
+const MONTH = IS_CURVED ? { left: 1, top: 48, wide: 34, high: IS_NANO_5 ? 50 : 40, letters: 40, number: 25 } : IS_NANO ? { left: 4, top: 33, wide: 24, high: 16, letters: 30, number: 12 } : IS_PHOTO ? { left: 5, top: 42, wide: 30, high: 22, letters: 37, number: 16 } : { left: 13, top: 48, wide: 42, high: 32, letters: 42, number: 21 };
+const LETTER = IS_CURVED ? [84, HEIGHT / 2 - 36, 72] : IS_NANO ? [60, 47, 56] : [124, 84, 72]; // its box: left, top and size
+const LOGO_Y = IS_CURVED ? HEIGHT / 2 - 50 : IS_NANO ? 25 : IS_PHOTO ? 47 : 72;
 // Names too long for the screen wait, then move left, and come round again.
 const SCROLL_WAIT = 2;
 const SCROLL_SPEED = 45;
@@ -81,7 +82,7 @@ const SCROLL_GAP = 45;
 const shortDate = (date) => [date.getDate(), dateText(date).slice(0, 3), date.getFullYear()].join(' ');
 
 export function draw(ipod) {
-  const isSideways = IS_NANO_4 && ipod.on && !ipod.booting && !cableMessage(ipod) && (current(ipod).id === 'coverFlow' || Boolean(current(ipod).card));
+  const isSideways = IS_CURVED && ipod.on && !ipod.booting && !cableMessage(ipod) && (current(ipod).id === 'coverFlow' || Boolean(current(ipod).card));
   const pen = penFor(ROW, MARGIN, isSideways);
   const { words, plot, fill, shape, enlarged, text, fit, centered } = pen;
   if (!ipod.on) return words.fill(0xff000000);
@@ -101,22 +102,24 @@ export function draw(ipod) {
     short.drawAbout(pen, ipod);
     return words;
   }
-  if (IS_NANO_4 && !message) {
+  if (IS_CURVED && !message) {
     if (screen.id === 'about') return tall.drawAbout(pen, ipod), words;
-    if (screen.id === 'commands') {
+    if (['commands', 'radioChoices', 'memoChoices'].includes(screen.id)) {
       words.set(draw({ ...ipod, stack: ipod.stack.slice(0, -1) }));
       return tall.drawCommands(pen, ipod, screen, ROW_HEIGHT), words;
     }
+    if (IS_NANO_5 && own.drawOwn(pen, ipod, clock, scrolling)) return words;
     if (screen.id === 'nowPlaying') return tall.drawNowPlaying(pen, ipod, clock, scrolling), words;
   }
   if (HAS_METAL_FRONT && !message) {
     const half = plain.isHalf(screen);
     if (half && !(IS_NANO_3 && short.drawPanel(pen, ipod, screen))) plain.drawHalf(pen, ipod, screen);
     const title = screen.game ? `${screen.game.balls}    ${screen.game.score}` : ipod.settings.timeInTitle === 'On' ? timeText(ipod, ipod.now()) : titleOf(screen);
-    plain.drawTitle(pen, ipod, half ? plain.HALF : isSideways ? HEIGHT : WIDTH, isSideways ? '' : title, (x, y) => enlarged(LOCK, x, y, 1.1, [56, 58, 62]));
-    if (isSideways) centered(titleOf(ipod.stack.at(screen.card ? -2 : -1)), 14, TITLE, 200);
+    plain.drawTitle(pen, ipod, half ? plain.HALF : isSideways ? HEIGHT : WIDTH, isSideways || IS_NANO_5 && ipod.locked ? '' : title, (x, y) => enlarged(LOCK, IS_NANO_5 && !isSideways ? 8 : x, y, 1.1, [56, 58, 62]));
+    if (ipod.walk?.on) tall.drawShoe(pen.shape, (isSideways ? HEIGHT : WIDTH) - 70, 5, [84, 86, 90]);
+    if (isSideways) centered(IS_NANO_5 ? timeText(ipod, ipod.now()) : titleOf(ipod.stack.at(screen.card ? -2 : -1)), 14, TITLE, 200);
   } else if (!HAS_METAL_FRONT) drawTitle();
-  if (message && IS_NANO_4) tall.drawMessage(pen, titleOf({ id: 'main' }), message, ipod.battery);
+  if (message && IS_CURVED) tall.drawMessage(pen, titleOf({ id: 'main' }), message, ipod.battery);
   else if (message && HAS_METAL_FRONT) plain.drawMessage(pen, titleOf({ id: 'main' }), message);
   else if (message) drawCable(message);
   else if (screen.game) drawBrick(screen.game);
@@ -134,7 +137,7 @@ export function draw(ipod) {
     const scrolls = all > rowsShown(screen);
     tall.drawSongs(pen, ipod, screen, scrolls ? SCROLLBAR.x : WIDTH);
     if (scrolls) drawScrollbar(screen.top, rowsShown(screen), all);
-  } else if (IS_NANO_4 && screen.id === 'main') drawMain();
+  } else if (IS_CURVED && screen.id === 'main') drawMain();
   else if (screen.id === 'clock' && IS_NANO) {
     const rows = rowsOf(ipod).length;
     const scrolls = rows > VISIBLE_CLOCKS;
@@ -151,7 +154,7 @@ export function draw(ipod) {
     drawBar(tuned(ipod).part, TUNE.bar);
   } else if (screen.id === 'thumbs') {
     drawThumbs(pen, screen, LIST_Y);
-    if (!IS_NANO_4 || screen.photos.length > THUMBS) drawScrollbar(Math.min(screen.top, Math.max(screen.photos.length - THUMBS, 0)), THUMBS, Math.max(screen.photos.length, THUMBS + 1));
+    if (!IS_CURVED || screen.photos.length > THUMBS) drawScrollbar(Math.min(screen.top, Math.max(screen.photos.length - THUMBS, 0)), THUMBS, Math.max(screen.photos.length, THUMBS + 1));
   } else drawList(rowsOf(ipod), screen);
   if (!message && noteOf(ipod)) drawNote(noteOf(ipod), screen.id === 'tune' ? TUNE.note : LIST_Y + rowsOf(ipod).length * ROW_HEIGHT + NOTE_HIGH + 5);
   if (!message && screen.id === 'spotify') enlarged(SPOTIFY_LOGO, WIDTH / 2 - (IS_NANO ? 40 : 60), HEIGHT - (IS_NANO ? 30 : 54), IS_NANO ? 1 : 1.5, BLACK);
@@ -193,11 +196,11 @@ export function draw(ipod) {
     if (charging) enlarged(BOLT, x + (wide - 9) / 2, y + 1, (1.05 * high) / 12, [24, 34, 20]);
   }
 
-  // The fourth nano's, with pictures under it unless they are turned off.
+  // The fourth and the fifth nano's, with pictures under it unless they are turned off.
   function drawMain() {
     const rows = rowsOf(ipod);
     if (ipod.settings.previewPanel === 'Off') return drawList(rows, { selected: screen.selected, top: Math.min(screen.top, Math.max(rows.length - VISIBLE_ROWS, 0)) }, LIST_Y, VISIBLE_ROWS, ROW_HEIGHT, tall.MENU);
-    drawList(rows, screen, LIST_Y, rowsShown(screen), 220 / 7, tall.MENU);
+    drawList(rows, screen, LIST_Y, rowsShown(screen), (tall.PREVIEW.y - LIST_Y) / rowsShown(screen), tall.MENU);
     tall.drawPreview(pen, ipod, rows[screen.selected]);
   }
 
@@ -209,22 +212,22 @@ export function draw(ipod) {
     const right = wide - (scrolls ? 5 : 7) - (IS_PHOTO ? 2 : IS_NANO ? -2 : 0);
     rows.slice(top, top + visible).forEach((row, i) => {
       const y = Math.round(listY + 0.2 + i * rowHigh);
-      const down = IS_NANO_4 ? y + 3 : y; // of the signs at the right
+      const down = IS_CURVED ? y + 3 : y; // of the signs at the right
       if (row.centered) return centered(row.label, y + BASELINE);
       const isSelected = !isPlain(screen) && top + i === selected;
       const color = isSelected ? WHITE : BLACK;
-      if (isSelected && IS_NANO_4) fill(0, y, wide, 30, tall.rowBlue(y));
+      if (isSelected && IS_CURVED) fill(0, y, wide, 30, tall.rowBlue(y));
       else if (isSelected && HAS_METAL_FRONT) fill(0, y, wide, 23, plain.rowBlue(y));
       else if (isSelected) fill(0, y, wide, ROW_HEIGHT, shaded([y, [100, 160, 234]], [y + ROW_HEIGHT - 2, [36, 100, 212]], [y + ROW_HEIGHT - 1, [44, 92, 176]]));
       const value = isHalf && !IS_NANO_3 ? undefined : row.value; // the right half tells it
-      const small = isHalf || IS_NANO_4 ? TITLE : ROW;
+      const small = isHalf || IS_CURVED ? TITLE : ROW;
       const isCheck = HAS_METAL_FRONT && (row.onMenu || row.onMusicMenu);
       const extra = row.open ? 8 : isCheck ? 12 : value ? measure(value, small) : 0;
       if (isCheck) {
         if (value === 'On') shape([right - 14, down + 4, right + 1, down + 19], stroke(2.6, [[right - 11, down + 11.5], [right - 7.5, down + 15.5], [right - 1.5, down + 6.5]]), color);
       } else if (row.open && HAS_METAL_FRONT) isSelected && shape([right - 9, down + 4, right + 4, down + 19], stroke(3, [[right - 4, down + 7.4], [right + 0.7, down + 12], [right - 4, down + 16.6]]), color);
       else if (row.open) drawArrow(right, y + ARROW.y, color);
-      else if (value) text(value, right - extra, y + BASELINE, (isHalf || IS_NANO_4) && !isSelected ? [36, 100, 212] : color, small);
+      else if (value) text(value, right - extra, y + BASELINE, (isHalf || IS_CURVED) && !isSelected ? [36, 100, 212] : color, small);
       if (isSelected && Math.floor(ipod.flash * 8) % 2) return; // just added to the On-The-Go playlist
       if (row.apart) fill(0, y, wide, 1, [176, 184, 194]);
       const left = MARGIN + (row.sign ? 19 : 0);

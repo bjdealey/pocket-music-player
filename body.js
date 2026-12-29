@@ -1,19 +1,20 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=1ce6cb646d';
-import { BODY, EYE, LCD, axes } from './view.js?v=1ce6cb646d';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=1ce6cb646d';
-import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_RED, IS_SEVENTH, IS_TUBE } from './generation.js?v=1ce6cb646d';
-import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=1ce6cb646d';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=1ce6cb646d';
-import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP } from './ports3.js?v=1ce6cb646d';
-import { paintRoom } from './room.js?v=1ce6cb646d';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=1ce6cb646d';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=bdd9e40557';
+import { BODY, EYE, LCD, axes } from './view.js?v=bdd9e40557';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=bdd9e40557';
+import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_RED, IS_SEVENTH, IS_TUBE } from './generation.js?v=bdd9e40557';
+import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=bdd9e40557';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=bdd9e40557';
+import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP } from './ports3.js?v=bdd9e40557';
+import { paintRoom } from './room.js?v=bdd9e40557';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=bdd9e40557';
 
 // What each color is made of, measured in photos: the front with Select, the wheel, its print and the dark around it.
-const FACE = IS_NANO_4 ? { Silver: 'vec3(.83, .835, .845)', Black: 'vec3(.255, .255, .262)', Purple: 'vec3(.36, .24, .74)', Blue: 'vec3(.17, .53, .80)', Green: 'vec3(.52, .80, .25)', Yellow: 'vec3(.93, .78, .17)', Orange: 'vec3(.93, .50, .13)', Red: 'vec3(.80, .12, .12)', Pink: 'vec3(.89, .16, .59)' }[COLOR] : IS_NANO_3 ? { Silver: 'vec3(.885, .893, .905)', Blue: 'vec3(.58, .83, .84)', Green: 'vec3(.62, .85, .67)', Pink: 'vec3(.82, .38, .62)', Black: 'vec3(.235, .245, .265)', Red: 'vec3(.66, .16, .25)' }[COLOR] : IS_NANO_2 ? { Silver: 'vec3(.89, .898, .90)', Blue: 'vec3(.29, .69, .90)', Green: 'vec3(.70, .90, .38)', Pink: 'vec3(.89, .32, .64)', Black: 'vec3(.10, .14, .18)', Red: 'vec3(.80, .13, .14)' }[COLOR] : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.46, .79, .93)', Pink: 'vec3(.93, .625, .785)', Green: 'vec3(.80, .87, .46)' }[COLOR] : IS_MINI ? { Silver: 'vec3(.87, .88, .885)', Gold: 'vec3(.88, .83, .60)', Blue: 'vec3(.63, .81, .89)', Pink: 'vec3(.935, .745, .83)', Green: 'vec3(.83, .88, .585)' }[COLOR] : !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.885, .893, .905)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.44, .434, .428)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.03, .03, .033)';
-const HAS_DARK_WHEEL = IS_BLACK || IS_NANO_4 && COLOR === 'Silver';
-const WHEEL_FACE = (IS_NANO_2 || IS_NANO_3 || IS_NANO_4) && HAS_DARK_WHEEL ? 'vec3(.125, .13, .14)' : IS_TUBE ? 'vec3(.93, .93, .922)' : IS_RED ? 'vec3(.80, .115, .13)' : IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.06, .06, .062)' : 'vec3(.17, .17, .175)') : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : IS_FLAT && !IS_NANO ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)';
-const WHEEL_PRINT = IS_NANO_2 || IS_NANO_4 ? (HAS_DARK_WHEEL ? 'vec3(.80)' : 'vec3(.64, .65, .655)') : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.20, .65, .80)', Pink: 'vec3(.86, .45, .62)', Green: 'vec3(.56, .66, .28)' }[COLOR] : IS_MINI ? 'vec3(.62, .625, .625)' : HAS_METAL_FRONT && !IS_BLACK ? 'vec3(.50, .525, .55)' : 'vec3(.95)';
+const FACE = IS_NANO_5 ? { Silver: 'vec3(.83, .835, .845)', Black: 'vec3(.27, .27, .278)', Purple: 'vec3(.23, .13, .60)', Blue: 'vec3(.07, .40, .82)', Green: 'vec3(.07, .43, .17)', Yellow: 'vec3(.90, .68, .09)', Orange: 'vec3(.87, .40, .07)', Red: 'vec3(.74, .06, .09)', Pink: 'vec3(.84, .09, .43)' }[COLOR] : IS_CURVED ? { Silver: 'vec3(.83, .835, .845)', Black: 'vec3(.255, .255, .262)', Purple: 'vec3(.36, .24, .74)', Blue: 'vec3(.17, .53, .80)', Green: 'vec3(.52, .80, .25)', Yellow: 'vec3(.93, .78, .17)', Orange: 'vec3(.93, .50, .13)', Red: 'vec3(.80, .12, .12)', Pink: 'vec3(.89, .16, .59)' }[COLOR] : IS_NANO_3 ? { Silver: 'vec3(.885, .893, .905)', Blue: 'vec3(.58, .83, .84)', Green: 'vec3(.62, .85, .67)', Pink: 'vec3(.82, .38, .62)', Black: 'vec3(.235, .245, .265)', Red: 'vec3(.66, .16, .25)' }[COLOR] : IS_NANO_2 ? { Silver: 'vec3(.89, .898, .90)', Blue: 'vec3(.29, .69, .90)', Green: 'vec3(.70, .90, .38)', Pink: 'vec3(.89, .32, .64)', Black: 'vec3(.10, .14, .18)', Red: 'vec3(.80, .13, .14)' }[COLOR] : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.46, .79, .93)', Pink: 'vec3(.93, .625, .785)', Green: 'vec3(.80, .87, .46)' }[COLOR] : IS_MINI ? { Silver: 'vec3(.87, .88, .885)', Gold: 'vec3(.88, .83, .60)', Blue: 'vec3(.63, .81, .89)', Pink: 'vec3(.935, .745, .83)', Green: 'vec3(.83, .88, .585)' }[COLOR] : !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.885, .893, .905)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.44, .434, .428)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.03, .03, .033)';
+const CAMERA_PLATE = { middle: [13, 29.6], wide: 5.2, high: 12.45, corner: 2.6 };
+const HAS_DARK_WHEEL = IS_BLACK || IS_CURVED && COLOR === 'Silver';
+const WHEEL_FACE = (IS_NANO_2 || IS_NANO_3 || IS_CURVED) && HAS_DARK_WHEEL ? 'vec3(.125, .13, .14)' : IS_TUBE ? 'vec3(.93, .93, .922)' : IS_RED ? 'vec3(.80, .115, .13)' : IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.06, .06, .062)' : 'vec3(.17, .17, .175)') : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : IS_FLAT && !IS_NANO ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)';
+const WHEEL_PRINT = IS_NANO_2 || IS_CURVED ? (HAS_DARK_WHEEL ? 'vec3(.80)' : 'vec3(.64, .65, .655)') : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.20, .65, .80)', Pink: 'vec3(.86, .45, .62)', Green: 'vec3(.56, .66, .28)' }[COLOR] : IS_MINI ? 'vec3(.62, .625, .625)' : HAS_METAL_FRONT && !IS_BLACK ? 'vec3(.50, .525, .55)' : 'vec3(.95)';
 const GAP_SHADE = HAS_DARK_WHEEL ? '.03' : HAS_CLICK_WHEEL ? '.42' : '.13';
 const BACK = IS_RED && IS_FLAT ? 'vec3(.17, .17, .18)' : 'vec3(.80, .80, .795)'; // the fifth's Black/Red has a black back too
 const PRESS_MM = 0.6;
@@ -68,7 +69,7 @@ const boxed = ({ middle: [x, y], wide, high, corner = high / 2 }) => [x - wide /
 const TOP_EDGE = HAS_DOCK ? `
 const float TOP_STEEL = .68;
 float besideCable(vec2 p) { return 1.; } // the cable is at the other end
-float fromPorts(vec2 p) { return ${IS_NANO_3 ? '9.' : IS_NANO || IS_NANO_4 ? within(SLOT, 'p') : `min(${IS_FLAT ? '' : `min(${within(boxed(IS_MINI ? PLATE_MINI : REMOTE), 'p')}, `}length(p - ${pair([JACK_X, LINE])}) - ${float(JACK.radius)}${IS_FLAT ? '' : ')'}, ${within(SLOT, 'p')})`}; }
+float fromPorts(vec2 p) { return ${IS_NANO_3 ? '9.' : IS_NANO || IS_CURVED ? within(SLOT, 'p') : `min(${IS_FLAT ? '' : `min(${within(boxed(IS_MINI ? PLATE_MINI : REMOTE), 'p')}, `}length(p - ${pair([JACK_X, LINE])}) - ${float(JACK.radius)}${IS_FLAT ? '' : ')'}, ${within(SLOT, 'p')})`}; }
 float rimHeight(float away) { return 0.; }
 bool isRim(float away) { return away > 0.; }
 float besideJack(vec2 p) { return fromPorts(p) > ${float(-REMOTE.rim)} ? .05 : -3.; }
@@ -170,8 +171,13 @@ float printShadow() {
   }
   return ink / 256.;
 }`;
-// Aluminium, blasted with fine beads: a dull metal with a grain that fades where screen pixels are too few to draw it.
-const ALUMINIUM = !HAS_ALUMINIUM ? '' : `
+// Aluminium, blasted with fine beads: a dull metal with a grain that fades where screen pixels are too few to draw it. The fifth nano's is
+// polished under its color, so it has no grain, and a gloss on top.
+const ALUMINIUM = !HAS_ALUMINIUM ? '' : IS_NANO_5 ? `
+    color = ${FACE};
+    metal = 1.;
+    rough = .3;
+    blasted = true;` : `
     vec2 bead = (own.xy - (own.z - ${float(LAYOUT.front)}) * ownNormal.xy) * 11.; // so that it does not streak round the edge
     float shown = 1. - smoothstep(.35, 1.1, max(fwidth(bead.x), fwidth(bead.y)));
     vec2 speck = vec2(grain(bead), grain(bead + 57.)) - .5;
@@ -180,12 +186,28 @@ const ALUMINIUM = !HAS_ALUMINIUM ? '' : `
     metal = 1.;
     rough = .82;
     blasted = true;`;
-// How far forward the front lies here. The fourth nano's curves.
-const FRONT_Z = IS_NANO_4 ? 'frontAt(own.x)' : float(LAYOUT.front);
-const FRONT_AT = !IS_NANO_4 ? '' : `
+// How far forward the front lies here. The fourth and the fifth nano's curves.
+const FRONT_Z = IS_CURVED ? 'frontAt(own.x)' : float(LAYOUT.front);
+const FRONT_AT = !IS_CURVED ? '' : `
 float frontAt(float x) { return ${float(OVAL.halfHeight)} * pow(max(1. - pow(abs(x) / ${float(OVAL.halfWidth)}, ${float(OVAL.power)}), 0.), ${float(1 / OVAL.power)}); }`;
 const ETCHED = !IS_TUBE ? '' : `
-    color = mix(color, vec3(${IS_NANO_2 || IS_NANO_4 ? '1.2' : '.96'}), .8 * ${inked('back', 'vec2(-own.x, own.y)')} * step(ownNormal.z, -.9)); // where the color is taken off`;
+    color = mix(color, vec3(${IS_NANO_2 || IS_CURVED ? '1.2' : '.96'}), .8 * ${inked('back', 'vec2(-own.x, own.y)')} * step(ownNormal.z, -.9)); // where the color is taken off`;
+// The fifth nano's camera, in a plate of polished steel set flush into the back, with its microphone above it.
+const CAMERA = !IS_NANO_5 ? '' : `
+    vec2 fromLens = own.xy - ${pair([CAMERA_PLATE.middle[0], 33.2])};
+    float plate = ${within(boxed(CAMERA_PLATE), 'own.xy')};
+    if (ownNormal.z < -.5 && plate < .06) {
+      float lens = length(fromLens), hole = length(own.xy - ${pair([CAMERA_PLATE.middle[0], 26])});
+      color = vec3(.90, .90, .89) * mix(.3, 1., smoothstep(.0, .09, abs(plate)));
+      blasted = false;
+      rough = .22;
+      color = mix(vec3(.05), color, smoothstep(.27, .33, hole));
+      if (lens < 1.65) {
+        color = mix(vec3(.012, .013, .02), vec3(.075), smoothstep(.68, .74, lens)) * mix(.35, 1., smoothstep(.02, .1, abs(lens - 1.55)));
+        metal = 0.;
+        rough = .05;
+      }
+    }`;
 // The first nano's plate is set into the front as well as into the steel.
 const AROUND_PLATE = !IS_NANO || IS_NANO_2 ? '' : `
     if (own.y > ${float(BODY.height / 2 - 1.3)} && ${within(boxed(PLATE_NANO), 'own.xz')} < -.02) discard;`;
@@ -202,11 +224,11 @@ const STRIP_BELOW = !IS_NANO_3 ? '' : `
       }
       open = mix(.35, 1., smoothstep(.03, .1, abs(strip)));
     }`;
-const PANEL = HAS_CLICK_WHEEL ? `${ALUMINIUM}${ETCHED}${AROUND_PLATE}
+const PANEL = HAS_CLICK_WHEEL ? `${ALUMINIUM}${ETCHED}${CAMERA}${AROUND_PLATE}
     // The sides of the well that the wheel lies in, and the soft shade of its edge.
     float beside = length(fromWheel) - ${float(LAYOUT.wheel.ring)};
     if (own.z > 0. && beside < .2 && ownNormal.z < .5) open = mix(.45, .85, smoothstep(-.5, 0., own.z - ${FRONT_Z}));
-    else if (ownNormal.z > ${IS_NANO_4 ? '.95' : '.99'}) open = 1. - .08 * near(beside, .05, .7);` : HAS_DOCK ? `if (ownNormal.z > .99) {
+    else if (ownNormal.z > ${IS_CURVED ? '.95' : '.99'}) open = 1. - .08 * near(beside, .05, .7);` : HAS_DOCK ? `if (ownNormal.z > .99) {
       vec2 p = own.xy;
       const vec2 STEP = vec2(.06, 0.);
       vec2 slope = vec2(hollow(p + STEP.xy) - hollow(p - STEP.xy), hollow(p + STEP.yx) - hollow(p - STEP.yx)) / (2. * STEP.x);
@@ -308,10 +330,10 @@ varying float low;
 const vec2 HALF = vec2(${float(BODY.width / 2)}, ${float(BODY.height / 2)});
 // Moves the edges outwards, with their profile as it is. The window and the wheel lie further in and stay.
 vec2 stretched(vec2 p) {
-  const float EDGE = ${IS_NANO_4 ? '1.5' : IS_TUBE ? float(TUBE.corner * 0.975) : '3.5'};
+  const float EDGE = ${IS_CURVED ? '1.5' : IS_TUBE ? float(TUBE.corner * 0.975) : '3.5'};
   vec2 q = abs(p), arc = q - HALF + ${float(CORNER)};
   bool atCorner = arc.x > 0. && arc.y > 0.;
-  vec2 moves = atCorner ? vec2(step(${float(CORNER)} - EDGE, length(arc))) : step(HALF - ${IS_TUBE && !IS_NANO_4 ? 'vec2(EDGE, 3.5)' : 'EDGE'}, q);
+  vec2 moves = atCorner ? vec2(step(${float(CORNER)} - EDGE, length(arc))) : step(HALF - ${IS_TUBE && !IS_CURVED ? 'vec2(EDGE, 3.5)' : 'EDGE'}, q);
   return p + sign(p) * moves * wider;
 }
 void main() {
@@ -484,7 +506,7 @@ float portHeight(vec2 p) {
   if (isRim(away)) return rimHeight(away);
   if (p.x ${ASIDE < 0 ? '>' : '<'} ${float(ASIDE / 2)}) return besideJack(p);
   vec2 knob = p - vec2(holdAt, 0.);
-  return ${HAS_DOCK ? '' : `${within(RIDGE, 'knob')} < 0. ? .4 : `}${within(KNOB, 'knob')} < 0. ? ${IS_NANO_4 ? float(KNOB_UP) : '.12'} : -1.2;
+  return ${HAS_DOCK ? '' : `${within(RIDGE, 'knob')} < 0. ? .4 : `}${within(KNOB, 'knob')} < 0. ? ${IS_CURVED ? float(KNOB_UP) : '.12'} : -1.2;
 }
 // How much light reaches a place on the top edge: the sun, seen across the real heights, and the sky beside the rims.
 float portLight(vec2 p, float z) {
@@ -573,7 +595,8 @@ ${HAS_ALUMINIUM ? `  // The blasted metal shows little of the room. Mostly it ha
     vec3 toSun = normalize(normalize(SUN) * 130. - at);
     float sheen = pow(max(dot(n, normalize(toSun + toEye)), 0.), 7.);
     steel = mix(steel, color * (.39 + .1 * sky + .16 * max(dot(n, toSun), 0.) + .52 * sheen), .9);
-    steel = mix(steel, 1. - .25 * exp(-(steel - .75) / .25), step(.75, steel));
+    steel = mix(steel, 1. - .25 * exp(-(steel - .75) / .25), step(.75, steel));${IS_NANO_5 ? `
+    steel += gleam(r, 1.5) * (.07 + .6 * grazing) + .16 * windowPane(r, SUN, vec2(.42, .3), .06);` : ''}
   }
 ` : ''}  gl_FragColor = vec4(mix(mix(plastic, steel, metal) * open, vec3(1., .3, .24), glow), 1.);
 }`;
