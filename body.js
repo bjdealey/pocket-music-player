@@ -1,18 +1,18 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=63505fb653';
-import { BODY, EYE, LCD, axes } from './view.js?v=63505fb653';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=63505fb653';
-import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_RED, IS_SEVENTH } from './generation.js?v=63505fb653';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=63505fb653';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=63505fb653';
-import { DOCK, JACK, REMOTE } from './ports3.js?v=63505fb653';
-import { paintRoom } from './room.js?v=63505fb653';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=63505fb653';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=150c33b6e2';
+import { BODY, EYE, LCD, axes } from './view.js?v=150c33b6e2';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=150c33b6e2';
+import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_RED, IS_SEVENTH } from './generation.js?v=150c33b6e2';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=150c33b6e2';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=150c33b6e2';
+import { DOCK, JACK, PLATE_MINI, REMOTE } from './ports3.js?v=150c33b6e2';
+import { paintRoom } from './room.js?v=150c33b6e2';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=150c33b6e2';
 
 // What each color is made of, measured in photos: the front with Select, the wheel, its print and the dark around it.
-const FACE = !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.885, .893, .905)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.44, .434, .428)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.03, .03, .033)';
-const WHEEL_FACE = IS_RED ? 'vec3(.80, .115, .13)' : IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.06, .06, .062)' : 'vec3(.17, .17, .175)') : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : IS_FLAT ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)';
-const WHEEL_PRINT = HAS_METAL_FRONT && !IS_BLACK ? 'vec3(.50, .525, .55)' : 'vec3(.95)';
+const FACE = IS_MINI ? { Silver: 'vec3(.87, .88, .885)', Gold: 'vec3(.88, .83, .60)', Blue: 'vec3(.63, .81, .89)', Pink: 'vec3(.935, .745, .83)', Green: 'vec3(.83, .88, .585)' }[COLOR] : !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.885, .893, .905)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.44, .434, .428)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.03, .03, .033)';
+const WHEEL_FACE = IS_MINI ? 'vec3(.93, .93, .922)' : IS_RED ? 'vec3(.80, .115, .13)' : IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.06, .06, .062)' : 'vec3(.17, .17, .175)') : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : IS_FLAT ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)';
+const WHEEL_PRINT = IS_MINI ? 'vec3(.62, .625, .625)' : HAS_METAL_FRONT && !IS_BLACK ? 'vec3(.50, .525, .55)' : 'vec3(.95)';
 const GAP_SHADE = IS_BLACK ? '.03' : HAS_CLICK_WHEEL ? '.42' : '.13';
 const BACK = IS_RED && IS_FLAT ? 'vec3(.17, .17, .18)' : 'vec3(.80, .80, .795)'; // the fifth's Black/Red has a black back too
 const PRESS_MM = 0.6;
@@ -67,7 +67,7 @@ const boxed = ({ middle: [x, y], wide, high, corner = high / 2 }) => [x - wide /
 const TOP_EDGE = HAS_DOCK ? `
 const float TOP_STEEL = .68;
 float besideCable(vec2 p) { return 1.; } // the cable is at the other end
-float fromPorts(vec2 p) { return min(${IS_FLAT ? '' : `min(${within(boxed(REMOTE), 'p')}, `}length(p - ${pair([JACK_X, LINE])}) - ${float(JACK.radius)}${IS_FLAT ? '' : ')'}, ${within(SLOT, 'p')}); }
+float fromPorts(vec2 p) { return min(${IS_FLAT ? '' : `min(${within(boxed(IS_MINI ? PLATE_MINI : REMOTE), 'p')}, `}length(p - ${pair([JACK_X, LINE])}) - ${float(JACK.radius)}${IS_FLAT ? '' : ')'}, ${within(SLOT, 'p')}); }
 float rimHeight(float away) { return 0.; }
 bool isRim(float away) { return away > 0.; }
 float besideJack(vec2 p) { return fromPorts(p) > ${float(-REMOTE.rim)} ? .05 : -3.; }
@@ -170,7 +170,7 @@ float printShadow() {
   return ink / 256.;
 }`;
 // Aluminium, blasted with fine beads: a dull metal with a grain that fades where screen pixels are too few to draw it.
-const ALUMINIUM = !HAS_METAL_FRONT ? '' : `
+const ALUMINIUM = !HAS_ALUMINIUM ? '' : `
     vec2 bead = (own.xy - (own.z - ${float(LAYOUT.front)}) * ownNormal.xy) * 11.; // so that it does not streak round the edge
     float shown = 1. - smoothstep(.35, 1.1, max(fwidth(bead.x), fwidth(bead.y)));
     vec2 speck = vec2(grain(bead), grain(bead + 57.)) - .5;
@@ -179,7 +179,9 @@ const ALUMINIUM = !HAS_METAL_FRONT ? '' : `
     metal = 1.;
     rough = .82;
     blasted = true;`;
-const PANEL = HAS_CLICK_WHEEL ? `${ALUMINIUM}
+const ETCHED = !IS_MINI ? '' : `
+    color = mix(color, vec3(.96), .8 * ${inked('back', 'vec2(-own.x, own.y)')} * step(ownNormal.z, -.9)); // where the color is taken off`;
+const PANEL = HAS_CLICK_WHEEL ? `${ALUMINIUM}${ETCHED}
     // The sides of the well that the wheel lies in, and the soft shade of its edge.
     float beside = length(fromWheel) - ${float(LAYOUT.wheel.ring)};
     if (own.z > 0. && beside < .2 && ownNormal.z < .5) open = mix(.45, .85, smoothstep(-.5, 0., own.z - ${float(LAYOUT.front)}));
@@ -285,10 +287,10 @@ varying float low;
 const vec2 HALF = vec2(${float(BODY.width / 2)}, ${float(BODY.height / 2)});
 // Moves the edges outwards, with their profile as it is. The window and the wheel lie further in and stay.
 vec2 stretched(vec2 p) {
-  const float EDGE = 3.5;
+  const float EDGE = ${IS_MINI ? '5.75' : '3.5'};
   vec2 q = abs(p), arc = q - HALF + ${float(CORNER)};
   bool atCorner = arc.x > 0. && arc.y > 0.;
-  vec2 moves = atCorner ? vec2(step(${float(CORNER)} - EDGE, length(arc))) : step(HALF - EDGE, q);
+  vec2 moves = atCorner ? vec2(step(${float(CORNER)} - EDGE, length(arc))) : step(HALF - ${IS_MINI ? 'vec2(EDGE, 3.5)' : 'EDGE'}, q);
   return p + sign(p) * moves * wider;
 }
 void main() {
@@ -472,7 +474,7 @@ float portLight(vec2 p, float z) {
     far *= 1.13;
   }
   float beside = fromPorts(p) - .7;
-  return (1. - .24 * smoothstep(.35, 1.4, horizon * slope)) * (1. - .09 * step(0., beside) * near(beside, 0., 1.1));
+  return (1. - .24 * smoothstep(.35, 1.4, horizon * slope)) * (1. - ${IS_MINI ? '0.' : '.09'} * step(0., beside) * near(beside, 0., 1.1));
 }
 
 ${PRINT_SHADOW}
@@ -504,10 +506,11 @@ void main() {
   // Light enters the gap around the ring through the clear front, so it is gray where the others are nearly black.
   if (kind == 6) { gl_FragColor = vec4(vec3(length(fromWheel) > 25. ? OUTER_GAP : ${GAP_SHADE}), 1.); return; }
 
-  vec3 color = ${HAS_METAL_FRONT ? 'vec3(.955, .957, .955)' : FACE};
+  vec3 color = ${HAS_ALUMINIUM ? 'vec3(.955, .957, .955)' : FACE};
   float metal = 0., rough = .05, open = 1., glow = 0.;
-${HAS_METAL_FRONT ? '  bool blasted = false;\n' : ''}  if (kind == 0) {
-    color = dyed.rgb;
+${HAS_ALUMINIUM ? '  bool blasted = false;\n' : ''}  if (kind == 0) {
+    color = dyed.rgb;${IS_MINI ? `
+    color = mix(color, vec3(.52, .53, .55), ${inked('top', 'own.xz')} * step(ownNormal.y, -.9)); // printed on the cap` : ''}
     metal = dyed.a;
     rough = .22;
     // Less light reaches the bottom of the ports.
@@ -543,7 +546,7 @@ ${SHADES}  vec3 r = reflect(-toEye, n);
   // Bright white levels off instead of burning out, so that shapes stay visible from the side.
   plastic = mix(plastic, 1. - .08 * exp(-(plastic - .92) / .08), step(.92, plastic));
   vec3 steel = color * (seen(r, 9. * rough) + .06 * smoothstep(0., .3, rough));
-${HAS_METAL_FRONT ? `  // The blasted metal shows little of the room. Mostly it has a wide, soft sheen from the lamp, and its bright places level off.
+${HAS_ALUMINIUM ? `  // The blasted metal shows little of the room. Mostly it has a wide, soft sheen from the lamp, and its bright places level off.
   if (blasted) {
     vec3 toSun = normalize(normalize(SUN) * 130. - at);
     float sheen = pow(max(dot(n, normalize(toSun + toEye)), 0.), 7.);

@@ -1,15 +1,18 @@
 // The openings of the models with a dock connector: on the top edge the remote's socket, which the last two lack, the headphone jack and the
 // Hold slot, each set straight into the steel, and on the bottom edge the dock connector with its cable. See section 1 of docs/ipod-3g-spec.md
 // and of the later ones.
-import { HAS_CLICK_WHEEL, IS_BLACK, IS_FLAT } from './generation.js?v=63505fb653';
-import { CORD, DARK, GOLD, JACK_X, KNOB, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, TOP, WHITE, distanceTo, shapeOf, slab, stand } from './ports.js?v=63505fb653';
-import { cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=63505fb653';
+import { HAS_CLICK_WHEEL, IS_BLACK, IS_FLAT, IS_MINI } from './generation.js?v=150c33b6e2';
+import { CORD, DARK, GOLD, HOLD_IS_LEFT, JACK_X, KNOB, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, TOP, WHITE, distanceTo, shapeOf, slab, stand } from './ports.js?v=150c33b6e2';
+import { cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=150c33b6e2';
 
 // From the fifth on, black ones have black frames and a black Hold switch. The fourth's stay white.
-const [FRAME, SWITCH] = IS_FLAT && IS_BLACK ? [[0.07, 0.07, 0.072, 0], [0.09, 0.09, 0.092, 0]] : [WHITE, [0.6, 0.61, 0.635, 0]];
-export const REMOTE = { middle: [-6.65, LINE], wide: 6.8, high: 3.5, rim: 0.75 };
-export const JACK = IS_FLAT ? { radius: 2.4, bore: 1.85 } : { radius: 2.6, bore: 1.8 };
-export const DOCK = IS_FLAT ? { middle: [0, LINE], wide: 23, high: 4, corner: 1.2, rim: 0.7 } : { middle: [0, HAS_CLICK_WHEEL ? LINE + 0.15 : -0.9], wide: 24.2, high: 4.4, corner: 1.5, rim: 0.95 };
+const GRAY = [0.6, 0.61, 0.635, 0];
+const [FRAME, SWITCH] = IS_MINI ? [GRAY, GRAY] : IS_FLAT && IS_BLACK ? [[0.07, 0.07, 0.072, 0], [0.09, 0.09, 0.092, 0]] : [WHITE, GRAY];
+export const REMOTE = IS_MINI ? { middle: [11.8, LINE], wide: 5.8, high: 2.9, rim: 0.3 } : { middle: [-6.65, LINE], wide: 6.8, high: 3.5, rim: 0.75 };
+// The mini's remote socket and jack lie in one gray plate, level with the white cap around it.
+export const PLATE_MINI = { middle: [14.85, LINE], wide: 13.1, high: 5.2 };
+export const JACK = IS_MINI ? { radius: 2.1, bore: 1.8 } : IS_FLAT ? { radius: 2.4, bore: 1.85 } : { radius: 2.6, bore: 1.8 };
+export const DOCK = IS_MINI ? { middle: [0, LINE], wide: 22.4, high: 2.9, corner: 0.9, rim: 0.1 } : IS_FLAT ? { middle: [0, LINE], wide: 23, high: 4, corner: 1.2, rim: 0.7 } : { middle: [0, HAS_CLICK_WHEEL ? LINE + 0.15 : -0.9], wide: 24.2, high: 4.4, corner: 1.5, rim: 0.95 };
 // The plug of Apple's dock connector to FireWire cable, as CABLE in ports.js: how far each part reaches, and half its width.
 export const DOCK_CABLE = { shell: 5.5, wide: 13, high: 3.1, corner: 1.4, body: 17.5, sleeve: 27, sleeveWidth: 2.5, cord: 1.6 };
 const DEEP = 6.5; // estimated
@@ -18,7 +21,8 @@ const DEEP = 6.5; // estimated
 const hang = (vertices) => vertices.map(([x, y, z, nx, ny, nz, ...rest]) => [x, TOP + z, y, nx, nz, ny, ...rest]);
 const pill = ({ middle, wide, high, corner = high / 2 }) => distanceTo({ middle, halfWidth: wide / 2, halfHeight: high / 2, corner });
 // A frame with a soft edge that lines an opening down to its floor, and the thin dark gap between it and the steel.
-const lined = (middle, edge, rim, deep) => [
+// The mini's openings are cut into flat plastic, so they only have a wall.
+const lined = (middle, edge, rim, deep, tint = FRAME) => IS_MINI ? dye(collar(middle, edge, [[-rim, -deep], [-rim, -0.1], [0.03 - rim, -0.03], [0.1 - rim, 0], [0, 0]]), tint) : [
   ...dye(collar(middle, edge, [[-rim, -deep], [-rim, -0.12], [0.03 - rim, -0.03], [0.12 - rim, 0.05], [-0.12, 0.05], [-0.03, 0], [0, -0.1], [0, -0.6]]), (v) => (v[2] < -2 && FRAME === WHITE ? SHADE : FRAME)),
   ...dye(collar(middle, edge, [[0, -0.5], [0.1, -0.5], [0.1, -0.06]]), DARK),
 ];
@@ -35,12 +39,13 @@ export function dockPorts() {
     ...dye(face(REMOTE.middle, null, (x, y) => remote(x, y) + REMOTE.rim, -3), SHADE),
     ...[-1.1, 1.1].flatMap((x) => [-0.55, 0.55].flatMap((y) => slab([remoteX + x - 0.55, remoteX + x + 0.55], [LINE + y - 0.22, LINE + y + 0.22], [-3, -1.6], GOLD, 0.05))),
   ];
-  const end = IS_FLAT ? [SLOT[0] + 1.2, (x) => x - SLOT[0] - 2.6] : [SLOT[1] - 1.2, (x) => SLOT[1] - 2.6 - x];
+  const end = HOLD_IS_LEFT ? [SLOT[0] + 1.2, (x) => x - SLOT[0] - 2.6] : [SLOT[1] - 1.2, (x) => SLOT[1] - 2.6 - x];
   const top = [
     ...(IS_FLAT ? [] : remoteParts()),
+    ...(IS_MINI ? plateMini() : []),
     // The Hold slot: steel sides, and an orange end that shows when the switch is on.
-    ...dye(collar(slotShape.middle, slot, [[0, -1.2], [0, -0.1], [0.1, 0]]), STEEL),
-    ...dye(face(slotShape.middle, null, slot, -1.2), SHADE),
+    ...dye(collar(slotShape.middle, slot, [[0, -1.2], [0, -0.1], [0.1, 0]]), IS_MINI ? WHITE : STEEL),
+    ...dye(face(slotShape.middle, null, slot, -1.2), IS_MINI ? WHITE : SHADE),
     ...dye(face([end[0], LINE], null, (x, y) => Math.max(slot(x, y), end[1](x)), -1.1), ORANGE),
   ];
   const jackParts = [
@@ -53,7 +58,7 @@ export function dockPorts() {
   const dock = pill(DOCK);
   const [dockX, dockY] = DOCK.middle;
   const connector = [
-    ...lined(DOCK.middle, dock, DOCK.rim, 1.2),
+    ...lined(DOCK.middle, dock, DOCK.rim, 1.2, WHITE),
     ...dye(collar(DOCK.middle, (x, y) => dock(x, y) + DOCK.rim, [[0, -DEEP], [0, -1.2]]), DARK),
     ...dye(face(DOCK.middle, null, (x, y) => dock(x, y) + DOCK.rim, -DEEP), DARK),
     ...slab([dockX - 8.6, dockX + 8.6], [dockY - 0.75, dockY - 0.05], [-DEEP, -1.4], [0.2, 0.2, 0.21, 0], 0.1),
@@ -67,6 +72,29 @@ export function dockPorts() {
     dock: { kind: 'fitting', vertices: hang(connector) },
   };
 }
+
+// The faces of the mini's two caps around their openings, and the gray plate in the upper one. "shape" is the inside of the tube.
+export function miniCaps(shape) {
+  const edge = distanceTo({ middle: [0, 0], ...shape });
+  // One hole for each half of a face: left or right of "at".
+  const halves = (outer, at, high, holes) => holes.flatMap(([middle, hole], i) => face(middle, hole, (x, y) => Math.max(outer(x, y), i ? at - x : x - at), 0, [[at, -high], [at, high]]));
+  const [slot, plate] = [shapeOf(SLOT.slice(0, 2), SLOT.slice(2, 4), SLOT[4]), pill(PLATE_MINI)];
+  const [x] = DOCK.middle;
+  return [
+    ...stand(halves(edge, 0, shape.halfHeight, [[slot.middle, (px, py) => distanceTo(slot)(px, py) - 0.1], [PLATE_MINI.middle, plate]])),
+    ...hang(face([x, LINE], pill(DOCK), edge, 0)),
+  ];
+}
+// The gray plate itself.
+const plateMini = () => {
+  const [plate, remote] = [pill(PLATE_MINI), pill(REMOTE)];
+  const at = (REMOTE.middle[0] + REMOTE.wide / 2 + JACK_X - JACK.radius) / 2;
+  const corners = [[at, -PLATE_MINI.high / 2], [at, PLATE_MINI.high / 2]];
+  return dye([
+    ...face(REMOTE.middle, remote, (x, y) => Math.max(plate(x, y), x - at), 0, corners),
+    ...face([JACK_X, LINE], (x, y) => Math.hypot(x - JACK_X, y - LINE) - JACK.radius, (x, y) => Math.max(plate(x, y), at - x), 0, corners),
+  ], GRAY);
+};
 
 export function dockCable() {
   const { shell, wide, high, corner, body, sleeve, sleeveWidth, cord } = DOCK_CABLE;

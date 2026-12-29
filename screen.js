@@ -1,31 +1,36 @@
-// Draws the iPod's state into a 160 x 128 buffer of LCD shades: 0 clear, 2 gray, 3 dark.
-import { START_LOGO } from './brands.js?v=63505fb653';
-import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=63505fb653';
-import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=63505fb653';
-import { CHICAGO, CHICAGO_LATER, LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=63505fb653';
-import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=63505fb653';
+// Draws the iPod's state into a buffer of LCD shades, 160 x 128 or on the mini 138 x 110: 0 clear, 2 gray, 3 dark.
+import { START_LOGO } from './brands.js?v=150c33b6e2';
+import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=150c33b6e2';
+import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=150c33b6e2';
+import { CHICAGO, CHICAGO_LATER, LIGHT as CHICAGO_LIGHT, MINI, MINI_LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=150c33b6e2';
+import { IS_MINI } from './generation.js?v=150c33b6e2';
+import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=150c33b6e2';
+import { LCD } from './view.js?v=150c33b6e2';
 
-export const WIDTH = 160;
-export const HEIGHT = 128;
+export const { across: WIDTH, down: HEIGHT } = LCD;
 const GRAY = 2;
 const DARK = 3;
 
-const TITLE_Y = 3;
-const TITLE_WIDTH = 104; // centered, this clears the play icon and the charging bolt
-const RULE_Y = 16;
-const LIST_Y = 18;
+const LIGHT = IS_MINI ? MINI_LIGHT : CHICAGO_LIGHT;
+// The mini's places were measured in photos, but for the calendar, the clock and the cable's messages.
+const TITLE_Y = IS_MINI ? 6 : 3;
+const [PLAY_Y, BATTERY_Y] = IS_MINI ? [3, 4] : [2, 2];
+const TITLE_WIDTH = IS_MINI ? 82 : 104; // centered, this clears the play icon and the charging bolt
+const RULE_Y = IS_MINI ? 18 : 16;
+const LIST_Y = RULE_Y + 2;
 const ROW_HEIGHT = 18;
 const TEXT_IN_ROW = 5;
 const MARGIN = 6;
-const SCROLLBAR_X = 151;
-const SONG_LINES = [38, 55, 72];
+const SCROLLBAR_X = IS_MINI ? 130 : 151;
+const SONG_LINES = IS_MINI ? [42, 58] : [38, 55, 72]; // no room for the album on the mini
+const COUNT_Y = IS_MINI ? 24 : 22;
 const LINE_HEIGHT = 13;
 
 // Names too long for the screen wait, then move left, and come round again.
 const SCROLL_WAIT = 2;
 const SCROLL_SPEED = 30;
 const SCROLL_GAP = 30;
-const CALENDAR = { left: 3, top: 34, width: 22, height: 15 };
+const CALENDAR = IS_MINI ? { left: 2, top: 36, width: 19, height: 12 } : { left: 3, top: 34, width: 22, height: 15 };
 
 const CHEVRON = ['##...', '.##..', '..##.', '...##', '..##.', '.##..', '##...'];
 const LARGE_CHEVRON = ['.#....', '###...', '.###..', '..###.', '...###', '..###.', '.###..', '###...', '.#....'];
@@ -34,6 +39,7 @@ const LARGE_CHEVRON = ['.#....', '###...', '.###..', '..###.', '...###', '..###.
 const LOOKS = {
   early: { face: CHICAGO, chevron: CHEVRON, mainRight: 155, scrolledValues: 145, bar: 99, times: 112, positionLeft: 5, positionFace: SMALL_WIDE },
   later: { face: CHICAGO_LATER, chevron: LARGE_CHEVRON, mainRight: 157, scrolledValues: 142, bar: 94, times: 109, positionLeft: 4, positionFace: SMALL_BOLD },
+  mini: { face: MINI, chevron: LARGE_CHEVRON, mainRight: 133, scrolledValues: 121, bar: 85, times: 98, positionLeft: 7, positionFace: SMALL_BOLD },
 };
 
 const PLAY = ['#........', '###......', '#####....', '#######..', '#########', '#######..', '#####....', '###......', '#........'];
@@ -95,7 +101,7 @@ export function draw(ipod) {
   const bitmap = (rows, x, y, shade) =>
     rows.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && plot(x + dx, y + dy, shade)));
   const release = RELEASES[ipod.version];
-  const look = LOOKS[release.look ?? 'early'];
+  const look = LOOKS[IS_MINI ? 'mini' : release.look ?? 'early'];
   const measure = (string, font = look.face) => widthOf(string, font);
   const text = (string, x, y, shade = DARK, font = look.face) => eachPixel(string, font, (dx, dy) => plot(x + dx, y + dy, shade));
   const centered = (string, y, width = WIDTH - 2 * MARGIN) => {
@@ -105,22 +111,23 @@ export function draw(ipod) {
 
   if (!ipod.on) return pixels;
   if (ipod.booting) {
-    bitmap(START_LOGO, Math.round((WIDTH - START_LOGO[0].length) / 2), 31);
+    bitmap(START_LOGO, Math.round((WIDTH - START_LOGO[0].length) / 2), IS_MINI ? 27 : 31);
     return pixels;
   }
 
   const screen = current(ipod);
   const message = cableMessage(ipod);
   if (!screen.game && !message) centered(titleOf(screen), TITLE_Y, TITLE_WIDTH);
-  if (ipod.queue && !message) bitmap(ipod.queue.playing ? PLAY : PAUSE, 10, TITLE_Y - 1);
-  if (ipod.locked && release.showsLock) bitmap(LOCK, 24, TITLE_Y - 1);
-  bitmap(BATTERY, 137, TITLE_Y - 1);
+  if (ipod.queue && !message) bitmap(ipod.queue.playing ? PLAY : PAUSE, 10, PLAY_Y);
+  if (ipod.locked && release.showsLock) bitmap(LOCK, IS_MINI ? 20 : 24, PLAY_Y);
+  const batteryX = WIDTH - 23;
+  bitmap(BATTERY, batteryX, BATTERY_Y);
   const charging = (ipod.battery.charging || ipod.cable !== null) && ipod.battery.level < 1;
-  if (release.solidBattery) fill(139, TITLE_Y + 1, Math.max(Math.round(ipod.battery.level * 15), 1), 6, charging ? GRAY : DARK);
-  else for (let i = 0; i < Math.ceil(ipod.battery.level * BATTERY_BARS); i++) fill(139 + i * 4, TITLE_Y + 1, 3, 6, charging ? GRAY : DARK);
+  if (release.solidBattery) fill(batteryX + 2, BATTERY_Y + 2, Math.max(Math.round(ipod.battery.level * 15), 1), 6, charging ? GRAY : DARK);
+  else for (let i = 0; i < Math.ceil(ipod.battery.level * BATTERY_BARS); i++) fill(batteryX + 2 + i * 4, BATTERY_Y + 2, 3, 6, charging ? GRAY : DARK);
   if (charging) {
-    BOLT.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && fill(133 + dx, dy + 2, 3, 1, 0))); // clear beside the bolt
-    bitmap(BOLT, 134, 2);
+    BOLT.forEach((row, dy) => [...row].forEach((c, dx) => c === '#' && fill(batteryX - 4 + dx, dy + BATTERY_Y, 3, 1, 0))); // clear beside the bolt
+    bitmap(BOLT, batteryX - 3, BATTERY_Y);
   }
   fill(0, RULE_Y, WIDTH, 1);
 
@@ -128,15 +135,15 @@ export function draw(ipod) {
   else if (screen.game) drawBrick(screen.game);
   else if (screen.id === 'nowPlaying') drawNowPlaying();
   else if (screen.id === 'clock') {
-    drawClock(ipod.now(), release.timerInClock ? [26, 78] : [48, 111]);
-    if (release.timerInClock) drawList(rowsOf(ipod), screen, 104);
+    drawClock(ipod.now(), IS_MINI ? [27, 66] : release.timerInClock ? [26, 78] : [48, 111]);
+    if (release.timerInClock) drawList(rowsOf(ipod), screen, IS_MINI ? 88 : 104);
   }
   else if (screen.id === 'calendar') drawCalendar(screen.day);
   else if (screen.id === 'contact') drawText(rowsOf(ipod), screen.top);
   else if (screen.id === 'tune') drawTune(tuned(ipod));
   else drawList(rowsOf(ipod), screen);
-  if (!message && noteOf(ipod)) drawNote(noteOf(ipod), screen.id === 'tune' ? 80 : LIST_Y + rowsOf(ipod).length * ROW_HEIGHT + 9);
-  if (!message && screen.id === 'spotify') bitmap(SPOTIFY_LOGO, Math.round((WIDTH - SPOTIFY_LOGO[0].length) / 2), 95);
+  if (!message && noteOf(ipod)) drawNote(noteOf(ipod), screen.id === 'tune' ? 80 : LIST_Y + rowsOf(ipod).length * ROW_HEIGHT + (IS_MINI ? 3 : 9));
+  if (!message && screen.id === 'spotify') bitmap(SPOTIFY_LOGO, Math.round((WIDTH - SPOTIFY_LOGO[0].length) / 2), IS_MINI ? 85 : 95);
   return pixels;
 
   function drawList(rows, { selected, top }, listY = LIST_Y) {
@@ -165,7 +172,7 @@ export function draw(ipod) {
 
   function drawTune({ text: value, part }) {
     centered(value, 32);
-    drawBar(8, 56, 144, part, GRAY);
+    drawBar(8, 56, WIDTH - 16, part, GRAY);
   }
 
   function drawNote(note, y) {
@@ -212,10 +219,10 @@ export function draw(ipod) {
         const inked = message.safe
           ? Math.min(...check.slice(1).map((end, i) => distance([x, y], check[i], end))) <= 3
           : (far < 29 && far > 24) || (far <= 24 && Math.abs(x - y) <= 2);
-        if (inked) plot(WIDTH / 2 + x, 60 + y);
+        if (inked) plot(WIDTH / 2 + x, (IS_MINI ? 55 : 60) + y);
       }
     }
-    centered(message.text, 104);
+    centered(message.text, IS_MINI ? 93 : 104);
   }
 
   function drawClock(now, [timeY, dateY]) {
@@ -232,7 +239,7 @@ export function draw(ipod) {
 
   function drawCalendar(day) {
     const { left, top, width, height } = CALENDAR;
-    [...'SMTWTFS'].forEach((letter, i) => text(letter, left + i * width + Math.round((width - measure(letter)) / 2), 22));
+    [...'SMTWTFS'].forEach((letter, i) => text(letter, left + i * width + Math.round((width - measure(letter)) / 2), COUNT_Y));
     const month = [day.getFullYear(), day.getMonth()];
     const first = new Date(...month, 1).getDay();
     const days = new Date(month[0], month[1] + 1, 0).getDate();
@@ -244,7 +251,7 @@ export function draw(ipod) {
       const isSelected = date === day.getDate();
       if (isSelected) fill(x + 1, y + 1, width - 1, height - 1);
       const number = String(date);
-      text(number, x + 3 + Math.floor((10 - measure(number, SMALL_LIGHT)) / 2), y + 4, isSelected ? 0 : DARK, SMALL_LIGHT);
+      text(number, x + 3 + Math.floor((10 - measure(number, SMALL_LIGHT)) / 2), y + (IS_MINI ? 3 : 4), isSelected ? 0 : DARK, SMALL_LIGHT);
     }
   }
 
@@ -263,22 +270,24 @@ export function draw(ipod) {
   function drawNowPlaying() {
     const { queue } = ipod;
     const song = nowPlaying(ipod);
-    text(`${queue.index + 1} of ${queue.list.length}`, look.positionLeft, 22, DARK, look.positionFace);
-    [song.title, song.artist, song.album].forEach((line, i) => scrolling(line, SONG_LINES[i]));
+    text(`${queue.index + 1} of ${queue.list.length}`, look.positionLeft, COUNT_Y, DARK, look.positionFace);
+    SONG_LINES.forEach((y, i) => scrolling([song.title, song.artist, song.album][i], y));
 
     const beside = RELEASES[ipod.version].times === 'beside';
-    if (!beside && ipod.settings.shuffle !== 'Off') bitmap(SHUFFLE, 143, 21);
-    if (!beside && ipod.settings.repeat !== 'Off') bitmap(REPEAT, 128, 22);
+    const [barX, barWidth, barShade] = IS_MINI ? [8, 122, DARK] : [7, 144, GRAY];
+    if (!beside && ipod.settings.shuffle !== 'Off') bitmap(SHUFFLE, IS_MINI ? 122 : 143, IS_MINI ? COUNT_Y : 21);
+    if (!beside && ipod.settings.repeat !== 'Off') bitmap(REPEAT, IS_MINI ? 107 : 128, COUNT_Y);
     if (ipod.volumeBar) {
       if (beside) drawBar(46, 98, 107, ipod.volume / 100, DARK);
-      else drawBar(7, look.bar, 144, ipod.volume / 100, GRAY);
+      else drawBar(barX, look.bar, barWidth, ipod.volume / 100, barShade);
       return;
     }
     if (queue.rating) {
       const stars = ipod.ratings.get(song) ?? 0;
+      const starsX = WIDTH / 2 - 40;
       for (let i = 0; i < 5; i++) {
-        if (i < stars) bitmap(STAR, 40 + i * 17, look.bar - 1);
-        else fill(44 + i * 17, look.bar + 3, 3, 3);
+        if (i < stars) bitmap(STAR, starsX + i * 17, look.bar - 1);
+        else fill(starsX + 4 + i * 17, look.bar + 3, 3, 3);
       }
       return;
     }
@@ -290,23 +299,23 @@ export function draw(ipod) {
       text(time, 39 - measure(time), 98);
       drawBar(46, 98, 107, done, DARK);
     } else {
-      drawBar(7, look.bar, 144, done, GRAY);
-      text(elapsed, 7, look.times);
-      text(remaining, 151 - measure(remaining), look.times);
+      drawBar(barX, look.bar, barWidth, done, barShade);
+      text(elapsed, barX, look.times);
+      text(remaining, barX + barWidth - measure(remaining), look.times);
     }
   }
 
   function drawBrick({ bricks, paddle, ball, balls, score }) {
     const top = RULE_Y + 1;
     text(balls, 36, TITLE_Y);
-    text(score, 129 - measure(score), TITLE_Y);
+    text(score, WIDTH - 31 - measure(score), TITLE_Y);
     bricks.forEach((whole, i) => {
       const y = top + BRICK.top + Math.floor(i / COLUMNS) * BRICK.height;
       if (whole) fill(BRICK.left + (i % COLUMNS) * BRICK.width, y, BRICK.width - 2, BRICK.height - 3);
     });
     fill(Math.round(paddle), top + PADDLE.y, PADDLE.width, PADDLE.height);
     if (balls) fill(Math.round(ball.x), top + Math.round(ball.y), BALL, BALL);
-    else centered('Game Over', top + 62);
+    else centered('Game Over', top + (IS_MINI ? 46 : 62));
   }
 
   function drawBar(x, y, width, done, shade) {

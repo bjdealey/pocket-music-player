@@ -1,7 +1,7 @@
 // Tools for drawing on the color screens: 320 x 240 pixels, or 220 x 176 on the photo, each one word with red in its lowest byte.
-import { distance } from './clock.js?v=63505fb653';
-import { eachPixel, measure } from './smooth.js?v=63505fb653';
-import { LCD } from './view.js?v=63505fb653';
+import { distance } from './clock.js?v=150c33b6e2';
+import { eachPixel, measure } from './smooth.js?v=150c33b6e2';
+import { LCD } from './view.js?v=150c33b6e2';
 
 export const { across: WIDTH, down: HEIGHT } = LCD;
 export const BLACK = [0, 0, 0];

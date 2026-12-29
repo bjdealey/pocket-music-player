@@ -1,17 +1,17 @@
 // Draws the iPod's state for the color screens. What only the later ones show is in screen6.js and screen7.js, and what this file does
 // otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
 // The iPod photo has the same look on a smaller screen, with places of its own; see section 3 of docs/ipod-photo-spec.md.
-import { START_LOGO } from './brands.js?v=63505fb653';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=63505fb653';
-import { coverOf } from './covers.js?v=63505fb653';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=63505fb653';
-import { HAS_METAL_FRONT, IS_PHOTO } from './generation.js?v=63505fb653';
-import { PHOTOS_ACROSS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=63505fb653';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=63505fb653';
-import * as plain from './screen6.js?v=63505fb653';
-import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=63505fb653';
-import { TYPING_ROWS, drawMixes, drawSign, drawTyping } from './screen7.js?v=63505fb653';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=63505fb653';
+import { START_LOGO } from './brands.js?v=150c33b6e2';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=150c33b6e2';
+import { coverOf } from './covers.js?v=150c33b6e2';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=150c33b6e2';
+import { HAS_METAL_FRONT, IS_PHOTO } from './generation.js?v=150c33b6e2';
+import { PHOTOS_ACROSS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=150c33b6e2';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=150c33b6e2';
+import * as plain from './screen6.js?v=150c33b6e2';
+import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=150c33b6e2';
+import { TYPING_ROWS, drawMixes, drawSign, drawTyping } from './screen7.js?v=150c33b6e2';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=150c33b6e2';
 export { HEIGHT, WIDTH };
 
 const THUMBS = 5 * PHOTOS_ACROSS; // small photos on one screen

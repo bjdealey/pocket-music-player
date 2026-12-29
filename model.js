@@ -1,14 +1,22 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT } from './generation.js?v=63505fb653';
-import { plugParts, portParts } from './ports.js?v=63505fb653';
-import { dockCable, dockPorts } from './ports3.js?v=63505fb653';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=63505fb653';
-import { BODY } from './view.js?v=63505fb653';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_MINI } from './generation.js?v=150c33b6e2';
+import { TOP, WHITE, plugParts, portParts, stand } from './ports.js?v=150c33b6e2';
+import { dockCable, dockPorts, miniCaps } from './ports3.js?v=150c33b6e2';
+import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=150c33b6e2';
+import { BODY } from './view.js?v=150c33b6e2';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
-export const CORNER = HAS_METAL_FRONT ? 6.7 : 6;
-export const LAYOUT = HAS_METAL_FRONT ? {
+export const CORNER = IS_MINI ? 0 : HAS_METAL_FRONT ? 6.7 : 6;
+// The mini is a tube, so its size across and its depth give its shape: how round its sides are, and how thick the metal is.
+export const TUBE = { corner: 5.9, thick: 0.5 };
+export const LAYOUT = IS_MINI ? {
+  window: { width: 34.3, height: 26.4, y: -26.8, corner: 1 },
+  wheel: { y: 17.1, ring: 19.2, select: 6.35 },
+  screenZ: BODY.front - 1.6,
+  screenBorder: 0.3,
+  front: BODY.front,
+} : HAS_METAL_FRONT ? {
   window: { width: 52.6, height: 40.3, y: -27.4, corner: 1.1 },
   wheel: { y: 21.6, ring: 19.05, select: 6.95 },
   screenZ: 3.8,
@@ -54,7 +62,7 @@ const SEAM = 4.2; // where the steel meets the white and clear front
 // A flat front with the window and wheel holes really cut out, so their edges stay smooth.
 function plate(shape, z, alsoAt = []) {
   const { window: glass, wheel } = LAYOUT;
-  const split = IS_FLAT ? -2.5 : -9.5;
+  const split = IS_MINI ? -7.9 : IS_FLAT ? -2.5 : -9.5;
   const outer = boxDistance(shape);
   const hole = boxDistance({ halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner });
   const reach = (inside, y, angle) => {
@@ -128,9 +136,42 @@ function dockParts() {
   };
 }
 
+// The mini: a flattened metal tube with holes for the window and the wheel, and a white plastic cap in each end.
+function miniParts() {
+  const { window: glass, front, screenZ } = LAYOUT;
+  const { corner, thick } = TUBE;
+  const [half, soft, lip, sunk] = [BODY.width / 2, 0.12, front - 0.8, 0.25]; // sunk: how deep the clear window lies in its hole
+  const end = BODY.height / 2 - TOP;
+  // Lying down, as the ports are built: the end of the tube faces up.
+  const inside = (by) => ({ halfWidth: half - by, halfHeight: front - by, corner: corner - by });
+  const upper = stand([
+    ...wall(inside(0), [...straight(-TOP, end - soft), ...curve(soft, end - soft, soft, 1)]),
+    ...band(inside(soft), inside(thick), end),
+    ...wall(inside(thick), straight(-0.3, end), -1),
+  ]);
+  const lower = upper.map(([x, y, z, nx, ny, nz, ...rest]) => [x, -y, z, nx, -ny, nz, ...rest]);
+  const isFlat = (triangle) => triangle.every(([, , z, , , nz]) => z > front - 1e-6 && nz > 1 - 1e-9); // the plate takes its place
+  const tube = [...upper, ...lower].map((_, i, all) => (i % 3 ? [] : all.slice(i, i + 3))).filter((triangle) => triangle.length && !isFlat(triangle)).flat();
+  const flat = { halfWidth: half - corner, halfHeight: BODY.height / 2 - soft, corner: 0 };
+  const corners = [-1, 1].flatMap((x) => [-1, 1].map((y) => [x * flat.halfWidth, y * flat.halfHeight]));
+  const hole = { halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner };
+  const pane = (z) => cap({ ...hole, y: 0 }, 0, z, 1).map((v) => v.with(1, v[1] + glass.y));
+  return {
+    panel: { kind: 'panel', vertices: [...tube, ...plate(flat, front, corners), ...wall(hole, straight(lip, front), -1)] },
+    caps: { kind: 'fitting', vertices: dye(miniCaps(inside(thick)), WHITE) },
+    surround: { kind: 'fitting', vertices: dye([...wall(hole, straight(screenZ, lip), -1)], [0.065, 0.06, 0.058, 0]) },
+    screen: { kind: 'screen', vertices: pane(screenZ) },
+    ...clickWheel(front),
+    ...dockPorts(),
+    ...plugParts(),
+    cable: dockCable(),
+    clear: { kind: 'clear', vertices: pane(front - sunk) },
+  };
+}
+
 const packed = (parts) => Object.entries(parts).map(([name, { kind, vertices }]) => ({ name, kind, vertices: new Float32Array(vertices.flat()) }));
 export function buildParts() {
-  if (HAS_DOCK) return packed(dockParts());
+  if (HAS_DOCK) return packed(IS_MINI ? miniParts() : dockParts());
   const { wheel, window: glass } = LAYOUT;
   const { ring, dish, dome: top } = HEIGHTS;
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };
