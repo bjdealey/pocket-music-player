@@ -9,4 +9,3 @@ export const START_LOGO = Array.from({ length: 55 }, (_, row) => '#'.repeat(2 * 
 export function etching() {}
 export function fireWireSymbol() {}
 export async function loadSongs() {}
-export async function clickSound() {}

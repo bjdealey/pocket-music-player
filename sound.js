@@ -1,12 +1,12 @@
-// Plays streamed previews where a song has one, a small made-up tune where it does not, and the clicker.
-import { clickSound } from './brands.js?v=2f20417cc6';
+// Plays streamed previews where a song has one, a small made-up tune where it does not, and the noises of the case.
+import { SHOWN } from './generation.js?v=e4444c4459';
+import { noisesOf, samplesOf } from './noises.js?v=e4444c4459';
 
 const SCALE = [0, 2, 4, 7, 9];
 const CHORDS = [0, 9, 5, 7];
 const AHEAD_SECONDS = 1.5; // hidden tabs only wake once a second
 const DRIFT_SECONDS = 0.25;
 const PREVIEW_DRIFT_SECONDS = 0.5;
-const CLICK_LEVEL = 0.3;
 
 function seedOf(text) {
   let seed = 7;
@@ -40,10 +40,13 @@ export function notesAt({ seed, key }, step) {
 }
 
 export function createSound() {
-  let context, music, clicker;
+  let context, music;
   let playing = null; // the current unbroken stretch of one song
   let clicksHeard = 0;
-  let clickSample = null;
+  let isSpotify = false; // its audio may not be mixed with other sound
+  const noises = noisesOf(SHOWN);
+  const buffers = {};
+  const isDown = {}; // the parts that are pressed, switched on or plugged in
   let previewSong = null;
   const preview = typeof Audio === 'undefined' ? null : new Audio();
   preview?.addEventListener('durationchange', () => {
@@ -51,12 +54,6 @@ export function createSound() {
   });
   // Offline, or gone from the server: the generated tune takes over.
   preview?.addEventListener('error', () => { previewSong.preview = null; });
-
-  // Without a recorded click, a short tone stands in.
-  async function loadClick() {
-    const data = await clickSound();
-    if (data) clickSample = await context.decodeAudioData(await (await fetch(data)).arrayBuffer());
-  }
 
   // Returns true while the preview should play but has not loaded far enough.
   function updatePreview(song, seconds, audible, volume) {
@@ -113,20 +110,17 @@ export function createSound() {
     }
   }
 
-  function click() {
-    const now = context.currentTime;
-    if (clickSample) {
-      const source = new AudioBufferSourceNode(context, { buffer: clickSample });
-      source.connect(new GainNode(context, { gain: CLICK_LEVEL })).connect(clicker);
-      source.start();
-      return;
+  // The noises come from the case, so the volume does not affect them.
+  function make(name) {
+    if (!context || isSpotify || !noises[name]) return;
+    if (!buffers[name]) {
+      const samples = samplesOf(noises[name], context.sampleRate);
+      buffers[name] = new AudioBuffer({ length: samples.length, sampleRate: context.sampleRate });
+      buffers[name].copyToChannel(samples, 0);
     }
-    const tone = new OscillatorNode(context, { type: 'square', frequency: 2400 });
-    const shape = new GainNode(context, { gain: 0.05 });
-    shape.gain.exponentialRampToValueAtTime(0.0005, now + 0.012);
-    tone.connect(shape).connect(clicker);
-    tone.start(now);
-    tone.stop(now + 0.012);
+    const source = new AudioBufferSourceNode(context, { buffer: buffers[name] });
+    source.connect(context.destination);
+    source.start();
   }
 
   return {
@@ -136,18 +130,25 @@ export function createSound() {
         context = new AudioContext();
         music = new GainNode(context, { gain: 0 });
         music.connect(context.destination);
-        clicker = context.destination; // the real clicker is a speaker in the case, so volume does not affect it
-        loadClick().catch(() => {});
       }
       if (context.state !== 'running') context.resume();
+    },
+    // Tells where a moving part is now: a button, "hold", "cable" or "earphones". It makes its noise when that has changed.
+    touch(part, down) {
+      if (Boolean(isDown[part]) === down) return;
+      isDown[part] = down;
+      if (part === 'hold') make('hold');
+      else if (part === 'cable' || part === 'earphones') make(part + (down ? 'In' : 'Out'));
+      else make(down ? 'press' : 'release');
     },
     // Returns true when the song has to wait for its preview to load.
     update({ song, seconds, audible, volume, clicks }) {
       const loudness = (volume / 100) ** 2;
       const loading = updatePreview(song, seconds, audible, loudness);
       const tuneAudible = audible && !song.preview && !song.uri; // spotify.js plays songs with a uri
+      isSpotify = Boolean(audible && song.uri);
       if (context?.state === 'running') {
-        if (clicks > clicksHeard && !(audible && song.uri)) click();
+        if (clicks > clicksHeard) make('click');
         music.gain.setTargetAtTime(loudness, context.currentTime, 0.02);
         const drifted = playing && Math.abs(context.currentTime - playing.startedAt - seconds) > DRIFT_SECONDS;
         if (!tuneAudible || playing?.song !== song || drifted) stop();
