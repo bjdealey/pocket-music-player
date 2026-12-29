@@ -1,7 +1,6 @@
 // The smooth lettering of the color screen, drawn from scratch after the lettering in Apple's guide: a humanist sans serif with thick
 // uprights, thinner crossbars and ends cut square. Places are in pixels at size 18, from the left end of the baseline, with y going down.
-import { distance } from './clock.js?v=723420de59';
-import { plain } from './font.js?v=723420de59';
+import { distance } from './clock.js?v=468bc98a20';
 
 const DRAWN_AT = 18;
 export const BOLD = 2.45; // how wide an upright is
@@ -121,7 +120,63 @@ const LETTERS = {
   '°': [5.9, round(2.9, -9.7, 1.6, 1.7)],
 };
 
-const letter = (char) => LETTERS[char] ?? LETTERS['?'];
+const once = (make) => {
+  const made = new Map();
+  return (...key) => {
+    const name = key.join(' ');
+    if (!made.has(name)) made.set(name, make(...key));
+    return made.get(name);
+  };
+};
+
+const halfTurn = ([advance, ...strokes]) => [advance, ...strokes.map((line) => line.map(([x, y]) => [advance - x, -8.6 - y]))];
+Object.assign(LETTERS, {
+  '¿': halfTurn(LETTERS['?']),
+  '¡': halfTurn(LETTERS['!']),
+  '–': [9, bar(-4.3, 0.6, 8.4)],
+  '—': [18, bar(-4.3, 0.6, 17.4)],
+  ł: [5.6, stem(2.8, -12.6), [[0.6, -5], [5, -7.6]]],
+  Ł: [...LETTERS.L, [[0.6, -4.6], [5.6, -7.8]]],
+  ß: [10.4, stem(2.6, -8.6), [...bend([2.6, -8], [2.6, -11], [3.6, -11.9], [5.2, -11.9], [6.8, -11.9], [7.8, -11], [7.8, -9.8], [7.8, -8], [5.4, -8], [5.4, -6.4], [5.4, -4.8], [8.7, -5], [8.7, -2.9], [8.7, -1.4], [7.5, -0.85], [6.4, -0.85], [5.8, -0.85], [5.3, -1], [4.8, -1.2])]],
+});
+const thin = (line) => Object.assign(line, { pen: 0.66 }); // drawn with a narrower pen, where the usual one would fill the gaps
+const beside = (left, right, by) => [by + right[0], ...left.slice(1), ...right.slice(1).map((line) => line.map(([x, y]) => [x + by, y]))];
+Object.assign(LETTERS, {
+  ø: [...LETTERS.o, thin([[8.9, -9.6], [1.3, 0.8]])],
+  Ø: [...LETTERS.O, thin([[11.4, -12.8], [2.4, 0.8]])],
+  æ: beside(LETTERS.a, LETTERS.e, 5), œ: beside(LETTERS.o, LETTERS.e, 6.4), Œ: beside(LETTERS.C, LETTERS.E, 6.4),
+  Æ: [15.4, [[1.3, 0], [7, -12]], stem(8.6, -12), bar(-4.1, 3.2, 8.6), bar(-11.1, 6.6, 14.1), bar(-6.3, 8.6, 13.7), bar(-0.9, 8.6, 14.4)],
+});
+// Accents, from the middle of the letter and up from its top, except those that hang from the baseline.
+const HOOK = '\u0327', TAIL = '\u0328';
+const ACCENTS = {
+  '\u0300': [[[0.8, -1.5], [-0.8, -3.7]]],
+  '\u0301': [[[-0.8, -1.5], [0.8, -3.7]]],
+  '\u0302': [thin([[-2.5, -1.2], [0, -4.1], [2.5, -1.2]])],
+  '\u0303': [thin(bend([-3, -1.4], [-2.2, -5.4], [1.4, 0.2], [3, -3.8]))],
+  '\u0304': [bar(-2.5, -2.4, 2.4)],
+  '\u0306': [thin(bend([-2.5, -4.2], [-1.9, -1], [1.9, -1], [2.5, -4.2]))],
+  '\u0307': [dot(0, -2.7)],
+  '\u0308': [dot(-2, -2.7), dot(2, -2.7)],
+  '\u030a': [thin(round(0, -3, 1.75, 1.55))],
+  '\u030b': [thin([[-1.9, -1.4], [-0.5, -3.9]]), thin([[1.1, -1.4], [2.5, -3.9]])],
+  '\u030c': [thin([[-2.5, -4.1], [0, -1.3], [2.5, -4.1]])],
+  [HOOK]: [thin([[0.2, 0], ...bend([0.2, 1], [2.4, 1.2], [2, 3.7], [-1.6, 3.1])])],
+  [TAIL]: [thin(bend([1.6, 0], [0, 1.6], [0.6, 3.3], [2.8, 2.9]))],
+};
+const letter = once((char) => {
+  const [base, ...accents] = char.normalize('NFD');
+  if (!LETTERS[base] || !accents.length) return LETTERS[base] ?? LETTERS['?'];
+  const [advance, ...drawn] = LETTERS[base];
+  const strokes = 'ij'.includes(base) && accents.some((accent) => accent < HOOK) ? drawn.slice(0, 1) : drawn; // the accent takes the dot's place
+  const [xs, ys] = [0, 1].map((axis) => strokes.flat().map((point) => point[axis]));
+  const middle = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const top = Math.min(...ys) < -9.5 ? -12 : -8.6;
+  return [advance, ...strokes, ...accents.flatMap((accent) => (ACCENTS[accent] ?? [])
+    .map((line) => Object.assign(line.map(([x, y]) => [x + middle, accent === HOOK || accent === TAIL ? y : y + top]), { pen: line.pen })))];
+});
+// An accent that has no letter of its own to sit on is left out.
+const tidy = (text) => String(text).normalize('NFC').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'").replaceAll('…', '...').replace(/[“”]/g, '"');
 // Thinner letters stand closer, by this much on each side.
 const closer = (weight) => (BOLD - weight) * 0.2;
 const advance = (char, { size, weight }) => (letter(char)[0] - 2 * closer(weight)) * (size / DRAWN_AT);
@@ -148,14 +203,6 @@ function inked(points, weight) {
 }
 
 const FINE = 4; // how many places are tried across a pixel, which is also how finely a letter can be placed
-const once = (make) => {
-  const made = new Map();
-  return (...key) => {
-    const name = key.join(' ');
-    if (!made.has(name)) made.set(name, make(...key));
-    return made.get(name);
-  };
-};
 // Where a letter has ink, tried FINE times across and down each pixel.
 const sampled = once((char, size, weight) => {
   const scale = size / DRAWN_AT;
@@ -164,7 +211,7 @@ const sampled = once((char, size, weight) => {
   const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
   const [left, top] = [Math.floor((Math.min(...xs) - weight) * scale), Math.floor((Math.min(...ys) - weight) * scale)];
   const [wide, high] = points.length ? [Math.ceil((Math.max(...xs) + weight) * scale) + 1 - left, Math.ceil((Math.max(...ys) + weight) * scale) - top] : [0, 0];
-  const inks = strokes.map((line) => inked(line, weight));
+  const inks = strokes.map((line) => inked(line, weight * (line.pen ?? 1)));
   const hits = Uint8Array.from({ length: wide * high * FINE * FINE }, (_, i) => {
     const x = (left + ((i % (wide * FINE)) + 0.5) / FINE) / scale + closer(weight);
     const y = (top + (Math.floor(i / (wide * FINE)) + 0.5) / FINE) / scale;
@@ -184,12 +231,12 @@ const traced = once((char, size, weight, shift) => {
 });
 
 const ROW = { size: DRAWN_AT, weight: BOLD };
-export const measure = (text, style = ROW) => [...plain(text)].reduce((sum, char) => sum + advance(char, style), 0);
+export const measure = (text, style = ROW) => [...tidy(text)].reduce((sum, char) => sum + advance(char, style), 0);
 
 // Calls plot(x, y, cover) for every pixel of a line of text, from the left end of its baseline.
 export function eachPixel(text, style, plot) {
   let pen = 0;
-  for (const char of plain(text)) {
+  for (const char of tidy(text)) {
     const place = Math.round(pen * FINE);
     const { left, top, wide, cover } = traced(char, style.size, style.weight, place % FINE);
     const x = Math.floor(place / FINE) + left;

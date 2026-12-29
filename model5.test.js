@@ -164,3 +164,20 @@ test('round letters are closed, uprights are thicker than crossbars, and both en
   assert.ok(thick > thin * 1.25, `${thick} ${thin}`);
   assert.deepEqual([H(16, -1), H(16, 1), H(16, -119), H(16, -121)], [1, 0, 1, 0]);
 });
+
+test('accents are drawn on the letter, and do not move the ones after it', () => {
+  const drawn = (char) => {
+    const ink = new Map();
+    eachPixel(char, { size: 18, weight: 2.45 }, (x, y, part) => ink.set(`${x},${y}`, part));
+    return [...ink].sort().join();
+  };
+  const unknown = drawn('?');
+  for (const char of 'éóáíŸúñöýÉÚäãêÂÁçåžşęőūăż') {
+    const base = char.normalize('NFD')[0];
+    assert.notEqual(drawn(char), drawn(base), char);
+    assert.equal(measure(char), measure(base), char);
+    assert.equal(drawn(char.normalize('NFD')), drawn(char), char);
+  }
+  for (const char of 'øØłŁßæÆœŒ¿¡–—') assert.notEqual(drawn(char), unknown, char);
+  assert.equal(drawn('x\u0301'), drawn('x')); // has no letter of its own
+});
