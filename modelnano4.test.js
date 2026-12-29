@@ -165,6 +165,19 @@ test('Cover Flow lies on its side: its bar runs down the right edge', () => {
   assert.equal(draw(ipod).length, WIDTH * HEIGHT);
 });
 
+test('the song and artist are underlined while the link over them is pointed at, also when they start on half a pixel', () => {
+  for (const title of ['Song', 'Songs', 'A song', 'Two songs']) {
+    const ipod = createIpod();
+    open(ipod, 'Music', 'Songs');
+    press(ipod, 'select');
+    Object.assign(nowPlaying(ipod), { title, artist: title });
+    const white = (y) => draw(ipod).slice(y * WIDTH, (y + 1) * WIDTH).filter((pixel) => pixel === 0xffffffff).length;
+    const before = [280, 296].map(white);
+    ipod.simulator.underlined = true;
+    [280, 296].forEach((y, i) => assert.ok(white(y) > before[i] + 15, `${title} at ${y}`));
+  }
+});
+
 test('a cable shows a message, which goes away', () => {
   const ipod = createIpod();
   setCable(ipod, true);
