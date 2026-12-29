@@ -1,5 +1,5 @@
 // Plays streamed previews where a song has one, a small made-up tune where it does not, and the clicker.
-import { clickSound } from './brands.js?v=8e6499c8f8';
+import { clickSound } from './brands.js?v=0151728e85';
 
 const SCALE = [0, 2, 4, 7, 9];
 const CHORDS = [0, 9, 5, 7];

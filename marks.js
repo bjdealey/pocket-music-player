@@ -1,17 +1,17 @@
 // Everything printed or etched on the body, drawn from photos of real units. One picture holds all of it; only its
 // opacity is used. Places are in millimetres from the body's center. See section 1 of docs/ipod-1g-spec.md.
-import { etching, fireWireSymbol } from './brands.js?v=8e6499c8f8';
-import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_PHOTO } from './generation.js?v=8e6499c8f8';
-import { LAYOUT } from './model.js?v=8e6499c8f8';
-import { ASIDE, LINE, RIDGE } from './ports.js?v=8e6499c8f8';
-import { BOLD, eachPixel, measure } from './smooth.js?v=8e6499c8f8';
+import { etching, fireWireSymbol } from './brands.js?v=0151728e85';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_PHOTO } from './generation.js?v=0151728e85';
+import { LAYOUT } from './model.js?v=0151728e85';
+import { ASIDE, LINE, RIDGE } from './ports.js?v=0151728e85';
+import { BOLD, eachPixel, measure } from './smooth.js?v=0151728e85';
 
 export const MARKS_SIZE = [4096, 2048];
 export const MARKS_SCALE = 32; // pixels per millimetre
 const { y: wheelY, inner, ring } = LAYOUT.wheel;
 // low, high: the area in millimetres. corner: where it lies in the picture. The back is seen from behind, so its x runs the other way.
 export const AREAS = {
-  back: { low: [-18, IS_NANO || IS_NANO_3 ? -18.6 : HAS_DOCK ? -16 : -13], high: [18, IS_NANO ? 40 : 46], corner: [0, 0] },
+  back: { low: [-18, IS_NANO || IS_NANO_3 || IS_NANO_4 ? -18.6 : HAS_DOCK ? -16 : -13], high: [18, IS_NANO ? 40 : 46], corner: [0, 0] },
   ...(HAS_DOCK && !HAS_CLICK_WHEEL ? {} : { ring: { low: [-26, wheelY - 26], high: [26, wheelY + 26], corner: [1216, 0] } }),
   ...(HAS_DOCK ? {
     ...(HAS_CLICK_WHEEL ? {} : { buttons: { low: [-26, -8], high: [26, 4], corner: [1216, 0] } }),
@@ -64,7 +64,7 @@ export function paintMarks() {
   if (HAS_DOCK) {
     // The color models have the lettering of the fifth's screen on the wheel: capitals 1.9 mm high.
     const smoothMenu = () => {
-      const high = IS_NANO_3 ? 1.6 : IS_NANO ? 1.75 : 1.9;
+      const high = IS_NANO_3 || IS_NANO_4 ? 1.6 : IS_NANO ? 1.75 : 1.9;
       const style = { size: (high * MARKS_SCALE * 18) / 12, weight: BOLD };
       const { e, f } = c.getTransform();
       c.setTransform(1, 0, 0, 1, Math.round(e - measure('MENU', style) / 2), Math.round(f + (high / 2) * MARKS_SCALE));
@@ -74,9 +74,9 @@ export function paintMarks() {
       ? line('M-3.63 .7V-.7L-2.85 .3L-2.07-.7V.7 M-.27-.7H-1.13V.7H-.27 M-1.13-.03H-.36 M.57 .7V-.7L1.73 .7V-.7 M2.62-.7V.17A.5 .53 0 0 0 3.62 .17V-.7', 0.34)
       : line('M-2.86 .65V-.65L-2.18 .3L-1.5-.65V.65 M-.02-.57H-.78V.57H-.02 M-.78-.02H-.12 M.72 .65V-.57L1.6 .57V-.65 M2.12-.65V.17A.4 .4 0 0 0 2.94 .17V-.65', 0.26));
     if (HAS_CLICK_WHEEL) area(AREAS.ring, () => {
-      const [far, aside] = IS_NANO_3 ? [11.05, 10.35] : IS_NANO_2 ? [12.3, 11.5] : IS_NANO ? [12.6, 11.7] : IS_MINI ? [16, 15.2] : HAS_METAL_FRONT ? [16.05, 15.15] : IS_FLAT ? [15.6, 15.5] : [18.35, 17.65];
+      const [far, aside] = IS_NANO_4 ? [11.65, 10.95] : IS_NANO_3 ? [11.05, 10.35] : IS_NANO_2 ? [12.3, 11.5] : IS_NANO ? [12.6, 11.7] : IS_MINI ? [16, 15.2] : HAS_METAL_FRONT ? [16.05, 15.15] : IS_FLAT ? [15.6, 15.5] : [18.35, 17.65];
       at(0, wheelY - far, menu);
-      const size = IS_NANO_3 ? 1 : IS_NANO ? 1.1 : 1.2;
+      const size = IS_NANO_3 || IS_NANO_4 ? 1 : IS_NANO ? 1.1 : 1.2;
       at(0.04, wheelY + far, () => symbol(play), size);
       at(aside, wheelY, () => symbol(skip), size);
       at(-aside, wheelY, () => { c.scale(-1, 1); symbol(skip); }, size);
@@ -88,8 +88,8 @@ export function paintMarks() {
       at(0.5 * apart, y, () => symbol(play));
       at(1.5 * apart, y, () => symbol(skip));
     });
-    // Etched into the steel beside the openings. The third nano has nothing there.
-    if (!IS_NANO_3) area(AREAS.top, () => {
+    // Etched into the steel beside the openings. The later nanos have nothing there.
+    if (!IS_NANO_3 && !IS_NANO_4) area(AREAS.top, () => {
       const [phones, word] = IS_NANO ? [null, IS_NANO_2 ? -5.15 : -3.7] : IS_MINI ? [5.3, -5.4] : HAS_METAL_FRONT ? [18.2, -7.2] : IS_FLAT ? [17.63, -6.9] : [-12.57, 8];
       if (!IS_NANO) at(phones, LINE, () => headphones(0));
       at(word, LINE, () => { c.translate(-15.1, -6.435); hold(IS_NANO ? 0.27 : 0.2); }, 1.04);

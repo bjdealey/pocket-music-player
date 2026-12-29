@@ -1,7 +1,7 @@
-// Tools for drawing on the color screens: 320 x 240 pixels, 220 x 176 on the photo or 176 x 132 on the nano, each one word with red in its lowest byte.
-import { distance } from './clock.js?v=8e6499c8f8';
-import { eachPixel, measure } from './smooth.js?v=8e6499c8f8';
-import { LCD } from './view.js?v=8e6499c8f8';
+// Tools for drawing on the color screens: 320 x 240 pixels, 220 x 176 on the photo, 176 x 132 on the first nanos or 240 x 320 on the fourth, each one word with red in its lowest byte.
+import { distance } from './clock.js?v=0151728e85';
+import { eachPixel, measure } from './smooth.js?v=0151728e85';
+import { LCD } from './view.js?v=0151728e85';
 
 export const { across: WIDTH, down: HEIGHT } = LCD;
 export const BLACK = [0, 0, 0];
@@ -38,12 +38,14 @@ export const star = (x, y, size) => {
 };
 
 // A white screen and what draws on it. "style" is the lettering where none is named, "margin" what stays free beside a centered line.
-export function penFor(style, margin) {
+// "isTurned" is for an iPod that is held sideways, with its wheel at the right: then it draws on a screen as wide as this one is high.
+export function penFor(style, margin, isTurned = false) {
+  const [across, down] = isTurned ? [HEIGHT, WIDTH] : [WIDTH, HEIGHT];
   const words = new Uint32Array(WIDTH * HEIGHT).fill(0xffffffff);
   const bytes = new Uint8ClampedArray(words.buffer);
   const plot = (x, y, color, part = 1) => {
-    if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT || part <= 0) return;
-    const at = (y * WIDTH + x) * 4;
+    if (x < 0 || x >= across || y < 0 || y >= down || part <= 0) return;
+    const at = (isTurned ? x * WIDTH + WIDTH - 1 - y : y * WIDTH + x) * 4;
     for (let i = 0; i < 3; i++) bytes[at + i] += (color[i] - bytes[at + i]) * Math.min(part, 1);
   };
   const colorOf = (color, x, y) => (typeof color === 'function' ? color(x, y) : color);
@@ -67,7 +69,7 @@ export function penFor(style, margin) {
         const [u, v] = [(x + 0.5) / scale - 0.5, (y + 0.5) / scale - 0.5];
         const [i, j] = [Math.floor(u), Math.floor(v)];
         const ink = (at(i, j) * (i + 1 - u) + at(i + 1, j) * (u - i)) * (j + 1 - v) + (at(i, j + 1) * (i + 1 - u) + at(i + 1, j + 1) * (u - i)) * (v - j);
-        plot(Math.round(left) + x, Math.round(top) + y, colorOf(color, x, y), (ink - 0.5) * scale + 0.5);
+        plot(Math.round(left) + x, Math.round(top) + y, colorOf(color, x, y), (ink - 0.5) * Math.max(scale, 1) + 0.5);
       }
     }
   };
@@ -78,9 +80,9 @@ export function penFor(style, margin) {
     while (cut && measure(`${cut}...`, look) > width) cut = cut.slice(0, -1);
     return `${cut.trimEnd()}...`;
   };
-  const centered = (string, y, look = style, width = WIDTH - 2 * margin, color = BLACK) => {
+  const centered = (string, y, look = style, width = across - 2 * margin, color = BLACK) => {
     const fitted = fit(string, width, look);
-    text(fitted, (WIDTH - measure(fitted, look)) / 2, y, color, look);
+    text(fitted, (across - measure(fitted, look)) / 2, y, color, look);
   };
   return { words, plot, fill, shape, enlarged, text, fit, centered };
 }

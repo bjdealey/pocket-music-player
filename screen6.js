@@ -1,15 +1,15 @@
 // What the sixth and seventh generations' screens show: menus on its left half, tilted covers, Cover Flow, and gray-blue screens for messages.
 // screen5.js draws the rest. Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-6g-spec.md.
-import { coverOf } from './covers.js?v=8e6499c8f8';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=8e6499c8f8';
-import { IS_NANO_3, IS_SEVENTH } from './generation.js?v=8e6499c8f8';
-import { nowPlaying, rowsOf, songsWithCovers } from './ipod.js?v=8e6499c8f8';
-import { LIGHT, measure } from './smooth.js?v=8e6499c8f8';
+import { coverOf } from './covers.js?v=0151728e85';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=0151728e85';
+import { IS_NANO_3, IS_NANO_4, IS_SEVENTH } from './generation.js?v=0151728e85';
+import { nowPlaying, rowsOf, songsWithCovers } from './ipod.js?v=0151728e85';
+import { LIGHT, measure } from './smooth.js?v=0151728e85';
 
 const BOLD = 2.4; // of the second set of letters
 const styled = (size, weight = BOLD) => ({ size, weight, face: 'plain' });
-export const TITLE = styled(14);
-export const ROW = styled(17.3);
+export const TITLE = styled(IS_NANO_4 ? 15 : 14);
+export const ROW = styled(IS_NANO_4 ? 18.4 : 17.3);
 export const LINE = styled(16.2, LIGHT);
 export const SMALL = styled(14, LIGHT);
 export const BIG = styled(52);
@@ -19,7 +19,7 @@ const DIM = [82, 82, 84];
 
 export const BAR_HIGH = 20;
 export const HALF = 160;
-export const isHalf = ({ id }) => ['main', 'music', 'videos', 'photos', 'extras', 'settings'].includes(id);
+export const isHalf = ({ id }) => !IS_NANO_4 && ['main', 'music', 'videos', 'photos', 'extras', 'settings'].includes(id);
 
 const ROW_BLUE = IS_SEVENTH ? [[0, [139, 195, 216]], [2, [64, 171, 224]], [8, [60, 163, 224]], [21, [25, 133, 210]], [22, [24, 100, 160]]] : [[0, [145, 199, 235]], [1, [78, 155, 209]], [2, [64, 154, 217]], [20, [36, 105, 198]], [21, [44, 104, 182]], [22, [36, 77, 129]]];
 export const rowBlue = (y) => shaded(...ROW_BLUE.map(([at, color]) => [y + at, color]));
@@ -225,7 +225,9 @@ export function drawNowPlaying(pen, ipod, clock, scrolling) {
   text(left, 303 - measure(left, TIME), 218, BLACK, TIME);
 }
 
-const FLOW = { size: 124, top: 34, side: 100, beside: 44 }; // the front cover, and how high the near edge of the others is and how wide they look
+// The front cover; how high the near edge of the others is, and the far one as a part of that, and how wide they look; how far the first of
+// them and the next ones are, and how much higher they stand; and the two lines.
+const FLOW = IS_NANO_4 ? { size: 128, top: 42, side: 132, far: 0.86, beside: 40, first: 84, next: 28, lift: -1, name: 206, artist: 224 } : { size: 124, top: 34, side: 100, far: 0.76, beside: 44, first: 88, next: 30, lift: 6, name: 212, artist: 230 };
 // Albums side by side, the one in the middle facing you. "at" is where the row has glided to.
 export function drawFlow(pen, ipod, { at }, hidden) {
   const rows = rowsOf(ipod, { id: 'coverFlow' });
@@ -237,22 +239,22 @@ export function drawFlow(pen, ipod, { at }, hidden) {
     if (hidden && i === middle) continue;
     const off = i - at;
     const turned = Math.min(Math.abs(off), 1);
-    const x = HALF + Math.sign(off) * (turned * 88 + Math.max(Math.abs(off) - 1, 0) * 30);
+    const x = HALF + Math.sign(off) * (turned * FLOW.first + Math.max(Math.abs(off) - 1, 0) * FLOW.next);
     const wide = FLOW.size + (FLOW.beside - FLOW.size) * turned;
-    const [far, close] = [0.76, 1].map((part) => FLOW.size + (FLOW.side * part - FLOW.size) * turned);
+    const [far, close] = [FLOW.far, 1].map((part) => FLOW.size + (FLOW.side * part - FLOW.size) * turned);
     const highs = off < 0 ? [close, far] : [far, close];
     const base = FLOW.top + FLOW.size;
     // The outer edge is nearer, so it reaches lower too.
-    const drop = (high) => base - (close - high) / 2 - 6 * turned;
+    const drop = (high) => base - (close - high) / 2 - FLOW.lift * turned;
     drawCover(pen, rows[i].play[0], FLOW.size, [x - wide / 2, x + wide / 2], highs.map((high) => drop(high) - high), highs, 44);
   }
   const row = rows[middle];
   if (!row || hidden) return;
-  pen.centered(row.label, 212, ROW);
-  pen.centered(row.play[0].artist, 230, TITLE, 288, DIM);
+  pen.centered(row.label, FLOW.name, ROW);
+  pen.centered(row.play[0].artist, FLOW.artist, IS_NANO_4 ? LINE : TITLE, 288, IS_NANO_4 ? BLACK : DIM);
 }
 
-const CARD = { x: 40, y: 28, wide: 240, head: 34, row: IS_NANO_3 ? 18 : 20 };
+const CARD = { x: 40, y: 28, wide: 240, head: 34, row: IS_NANO_3 || IS_NANO_4 ? 18 : 20 };
 // The back of an album in Cover Flow: its songs. It turns round while "turned" goes from 0 to 1.
 export function drawCard(pen, ipod, screen, visible) {
   const { shape, fill, text, fit } = pen;

@@ -1,11 +1,11 @@
 // The screens of the photo and the nanos for photos: the pictures in rows, one picture alone, and the slideshow. See section 3 of docs/ipod-photo-spec.md and docs/ipod-nano-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH } from './drawing.js?v=8e6499c8f8';
-import { IS_NANO, IS_NANO_3 } from './generation.js?v=8e6499c8f8';
-import { PHOTOS_ACROSS, PHOTOS_DOWN, TRANSITION_SECONDS } from './ipod.js?v=8e6499c8f8';
-import { photoAt } from './photos.js?v=8e6499c8f8';
+import { BLACK, HEIGHT, WHITE, WIDTH } from './drawing.js?v=0151728e85';
+import { IS_NANO, IS_NANO_3, IS_NANO_4 } from './generation.js?v=0151728e85';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, TRANSITION_SECONDS } from './ipod.js?v=0151728e85';
+import { photoAt } from './photos.js?v=0151728e85';
 
-const [ACROSS, DOWN] = IS_NANO ? [35, 28] : IS_NANO_3 ? [61, 44] : [42, 31]; // from one small picture to the next
-const HIGH = IS_NANO ? 132 : IS_NANO_3 ? 240 : 165;
+const [ACROSS, DOWN] = IS_NANO ? [35, 28] : IS_NANO_4 ? [60, 50] : IS_NANO_3 ? [61, 44] : [42, 31]; // from one small picture to the next
+const HIGH = IS_NANO ? 132 : IS_NANO_4 ? 180 : IS_NANO_3 ? 240 : 165;
 const FULL = { high: HIGH, top: Math.floor((HEIGHT - HIGH) / 2) };
 
 export function drawThumbs({ plot, fill }, { photos, selected, top }, listY) {

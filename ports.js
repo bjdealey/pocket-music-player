@@ -1,21 +1,25 @@
 // The top edge: FireWire socket, headphone jack and Hold switch, in a white plate, or on the second generation each in a white frame
 // of its own, with a cover over the socket. Sizes were measured from photos of real units' top edges; how deep things go is
 // estimated. See section 1 of docs/ipod-1g-spec.md and of docs/ipod-2g-spec.md. The parts of the models with a dock connector are in ports3.js.
-import { GENERATION, HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3 } from './generation.js?v=8e6499c8f8';
-import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=8e6499c8f8';
-import { BODY } from './view.js?v=8e6499c8f8';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4 } from './generation.js?v=0151728e85';
+import { boxDistance, cap, collar, curve, dye, face, spin, straight, wall } from './shapes.js?v=0151728e85';
+import { BODY } from './view.js?v=0151728e85';
 
 const IS_SECOND = GENERATION === 2;
 export const TOP = BODY.height / 2 - 0.05; // from the body's center to the plate
 export const HOLD_IS_LEFT = IS_FLAT || IS_MINI;
-export const HOLD_TRAVEL_MM = IS_NANO ? -1.5 : IS_NANO_3 ? -1.7 : HOLD_IS_LEFT ? -1.8 : HAS_DOCK ? 1.8 : IS_SECOND ? 1.5 : 1.7;
+export const HOLD_TRAVEL_MM = IS_NANO || IS_NANO_4 ? -1.5 : IS_NANO_3 ? -1.7 : HOLD_IS_LEFT ? -1.8 : HAS_DOCK ? 1.8 : IS_SECOND ? 1.5 : 1.7;
 export const PLATE = { half: 24, back: -7.05, front: 4.15, corner: 2 };
+
+// The fourth nano's outline as its ends show it, and that of the plate set into each end.
+export const OVAL = { halfWidth: BODY.width / 2, halfHeight: BODY.front, power: 2.75 };
+export const OVAL_INSIDE = { halfWidth: 17.4, halfHeight: 2.4, power: 2.75 };
 
 // The jack is in the middle, with the FireWire socket and the Hold slot equally far to each side, all on one line. The fifth and sixth
 // generations and the mini have the Hold slot on the left and the jack on the right. The nanos' jack is in the bottom edge, and the third one's Hold slot too.
-export const JACK_X = IS_NANO_3 ? 19.7 : IS_NANO_2 ? 16.7 : IS_NANO ? 14.8 : IS_MINI ? 18.7 : IS_FLAT ? 22.9 : 0;
-export const ASIDE = IS_NANO_3 ? -19.1 : IS_NANO_2 ? -13.1 : IS_NANO ? -11.1 : IS_MINI ? -14.5 : HAS_METAL_FRONT ? -16.4 : IS_FLAT ? -16.5 : HAS_DOCK ? 17.7 : IS_SECOND ? 16.2 : 15.9;
-export const LINE = IS_NANO_3 ? -0.2 : IS_NANO_2 ? 0 : IS_NANO ? -1.1 : IS_MINI ? 0 : HAS_METAL_FRONT ? -0.5 : IS_FLAT ? 0.3 : HAS_CLICK_WHEEL ? BODY.front - 8.75 : HAS_DOCK ? -1.15 : IS_SECOND ? -1.3 : -1.75;
+export const JACK_X = IS_NANO_4 ? 12.3 : IS_NANO_3 ? 19.7 : IS_NANO_2 ? 16.7 : IS_NANO ? 14.8 : IS_MINI ? 18.7 : IS_FLAT ? 22.9 : 0;
+export const ASIDE = IS_NANO_4 ? -12.75 : IS_NANO_3 ? -19.1 : IS_NANO_2 ? -13.1 : IS_NANO ? -11.1 : IS_MINI ? -14.5 : HAS_METAL_FRONT ? -16.4 : IS_FLAT ? -16.5 : HAS_DOCK ? 17.7 : IS_SECOND ? 16.2 : 15.9;
+export const LINE = IS_NANO_4 ? 0 : IS_NANO_3 ? -0.2 : IS_NANO_2 ? 0 : IS_NANO ? -1.1 : IS_MINI ? 0 : HAS_METAL_FRONT ? -0.5 : IS_FLAT ? 0.3 : HAS_CLICK_WHEEL ? BODY.front - 8.75 : HAS_DOCK ? -1.15 : IS_SECOND ? -1.3 : -1.75;
 export const JACK_LINE = IS_NANO && !IS_NANO_2 ? -0.35 : LINE;
 // The second generation's openings in the steel: two boxes and a circle, all as high, each with a frame this wide.
 export const OPENING = { wide: 16.2, high: 8.7, corner: 1.4, frame: 0.5 };
@@ -33,8 +37,9 @@ const BORE = 1.8;
 export const PLUG_MM = 14;
 export const WELL = IS_SECOND ? OPENING.high / 2 - OPENING.frame : 3.75;
 // The Hold slot, and its switch and ridge where they sit when Hold is on: left, right, back, front, corner.
-export const SLOT = IS_NANO_3 ? [ASIDE - 2.5, ASIDE + 2.5, LINE - 1.7, LINE + 1.7, 1.7] : IS_NANO_2 ? [ASIDE - 5.2, ASIDE + 5.2, LINE - 1.35, LINE + 1.35, 1.35] : IS_NANO ? [ASIDE - 4.4, ASIDE + 4.4, LINE - 1.25, LINE + 1.25, 1.25] : IS_MINI ? [ASIDE - 6, ASIDE + 6, -1.8, 1.8, 1.8] : IS_FLAT ? [ASIDE - 6.15, ASIDE + 6.15, LINE - 1.65, LINE + 1.65, 1.65] : HAS_DOCK ? [ASIDE - 6.5, ASIDE + 6.5, LINE - 1.9, LINE + 1.9, 1.9] : IS_SECOND ? [ASIDE - 7.6, ASIDE + 7.6, LINE - 3.85, LINE + 3.85, 0.9] : [ASIDE - 6.275, ASIDE + 6.275, LINE - 3.7, LINE + 3.7, 1];
+export const SLOT = IS_NANO_4 ? [ASIDE - 2.15, ASIDE + 2.15, -1.45, 1.45, 1.4] : IS_NANO_3 ? [ASIDE - 2.5, ASIDE + 2.5, LINE - 1.7, LINE + 1.7, 1.7] : IS_NANO_2 ? [ASIDE - 5.2, ASIDE + 5.2, LINE - 1.35, LINE + 1.35, 1.35] : IS_NANO ? [ASIDE - 4.4, ASIDE + 4.4, LINE - 1.25, LINE + 1.25, 1.25] : IS_MINI ? [ASIDE - 6, ASIDE + 6, -1.8, 1.8, 1.8] : IS_FLAT ? [ASIDE - 6.15, ASIDE + 6.15, LINE - 1.65, LINE + 1.65, 1.65] : HAS_DOCK ? [ASIDE - 6.5, ASIDE + 6.5, LINE - 1.9, LINE + 1.9, 1.9] : IS_SECOND ? [ASIDE - 7.6, ASIDE + 7.6, LINE - 3.85, LINE + 3.85, 0.9] : [ASIDE - 6.275, ASIDE + 6.275, LINE - 3.7, LINE + 3.7, 1];
 export const KNOB = HOLD_IS_LEFT ? [SLOT[0] + 0.1 - HOLD_TRAVEL_MM, SLOT[1] - 0.1, SLOT[2] + 0.1, SLOT[3] - 0.1, SLOT[4] - 0.1] : HAS_DOCK ? [SLOT[0] + 0.1, SLOT[1] - 1.82, LINE - 1.8, LINE + 1.8, 1.8] : IS_SECOND ? [8.75, 22.15, LINE - 3.75, LINE + 3.75, 0.8] : [9.75, 20.35, -5.36, 1.86, 0.85];
+export const KNOB_UP = IS_NANO_4 ? 0.7 : 0.12; // how far it stands up
 export const RIDGE = IS_SECOND ? [15.03, 15.87, LINE - 3.25, LINE + 3.25, 0.4] : [10.2, 10.85, -4.75, 1.25, 0.25];
 
 // What plugs in, as measured in photos of Apple's own cables: how far each part reaches above the plate, and half its width.

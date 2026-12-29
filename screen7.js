@@ -1,9 +1,10 @@
 // What only the seventh generation's screen shows: Genius Mixes and Search. The rest is in screen5.js and screen6.js.
 // The mixes' places and colors were measured in a screen of Apple's guide. It does not show Search. See section 3 of docs/ipod-7g-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH, polygon, rounded, shaded, stroke } from './drawing.js?v=8e6499c8f8';
-import { SEARCH_KEYS, rowsOf } from './ipod.js?v=8e6499c8f8';
-import { ROW, SMALL, TITLE, pictureOf, rowBlue } from './screen6.js?v=8e6499c8f8';
-import { measure } from './smooth.js?v=8e6499c8f8';
+import { BLACK, HEIGHT, WHITE, WIDTH, polygon, rounded, shaded, stroke } from './drawing.js?v=0151728e85';
+import { IS_NANO_4 } from './generation.js?v=0151728e85';
+import { SEARCH_KEYS, rowsOf } from './ipod.js?v=0151728e85';
+import { ROW, SMALL, TITLE, pictureOf, rowBlue } from './screen6.js?v=0151728e85';
+import { measure } from './smooth.js?v=0151728e85';
 
 const PALE = [186, 187, 190];
 const COVERS = { x: 92, y: 59, size: 67, apart: 70 };
@@ -59,22 +60,23 @@ export function drawSign({ shape }, sign, x, y, color) {
   } else for (const down of [5, 9.5, 14]) draw(rounded(x + 1.5, y + down - 1, 11, 2, 0.5));
 }
 
-export const TYPING_ROWS = 6; // how many results show above the letters
-const PANEL_Y = 171;
-const AROUND = 8; // letters to each side of the chosen one
+export const TYPING_ROWS = IS_NANO_4 ? 7 : 6; // how many results show above the letters
+const PANEL_Y = HEIGHT - 69;
+const AROUND = Math.floor(WIDTH / 40); // letters to each side of the chosen one
 // What has been typed, and under it the letters, which pass a mark in the middle.
 export function drawTyping({ fill, shape, text }, { typed, at }) {
   fill(0, PANEL_Y, WIDTH, HEIGHT - PANEL_Y, shaded([PANEL_Y, [214, 217, 221]], [HEIGHT, [160, 164, 170]]));
   fill(0, PANEL_Y, WIDTH, 1, [120, 124, 130]);
-  shape([8, 177, 312, 203], rounded(10, 178, 300, 23, 4), [130, 134, 140]);
-  shape([8, 177, 312, 203], rounded(11, 179, 298, 21, 3.5), WHITE);
-  text(typed, 17, 195, BLACK, ROW);
-  fill(18 + Math.round(measure(typed, ROW)), 182, 1, 15, [36, 105, 198]);
-  shape([148, 206, 172, 236], rounded(149, 208, 22, 24, 3), rowBlue(208));
+  const box = [8, PANEL_Y + 6, WIDTH - 8, PANEL_Y + 32];
+  shape(box, rounded(10, PANEL_Y + 7, WIDTH - 20, 23, 4), [130, 134, 140]);
+  shape(box, rounded(11, PANEL_Y + 8, WIDTH - 22, 21, 3.5), WHITE);
+  text(typed, 17, PANEL_Y + 24, BLACK, ROW);
+  fill(18 + Math.round(measure(typed, ROW)), PANEL_Y + 11, 1, 15, [36, 105, 198]);
+  shape([WIDTH / 2 - 12, PANEL_Y + 35, WIDTH / 2 + 12, PANEL_Y + 65], rounded(WIDTH / 2 - 11, PANEL_Y + 37, 22, 24, 3), rowBlue(PANEL_Y + 37));
   for (let i = -AROUND; i <= AROUND; i++) {
     const key = SEARCH_KEYS[at + i];
     if (!key) continue;
     const style = i ? SMALL : ROW;
-    text(key, WIDTH / 2 + i * 17 + Math.sign(i) * 4 - measure(key, style) / 2, 226, i ? [50, 52, 56] : WHITE, style);
+    text(key, WIDTH / 2 + i * 17 + Math.sign(i) * 4 - measure(key, style) / 2, PANEL_Y + 55, i ? [50, 52, 56] : WHITE, style);
   }
 }

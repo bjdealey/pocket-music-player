@@ -1,9 +1,9 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_TUBE } from './generation.js?v=8e6499c8f8';
-import { TOP, plugParts, portParts, stand } from './ports.js?v=8e6499c8f8';
-import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=8e6499c8f8';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=8e6499c8f8';
-import { BODY } from './view.js?v=8e6499c8f8';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_4, IS_TUBE } from './generation.js?v=0151728e85';
+import { OVAL, OVAL_INSIDE, TOP, plugParts, portParts, stand } from './ports.js?v=0151728e85';
+import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=0151728e85';
+import { band, bent, boxDistance, curve, dome, dye, cap, face, outline, ovalEdge, range, spin, straight, surface, wall } from './shapes.js?v=0151728e85';
+import { BODY } from './view.js?v=0151728e85';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
@@ -34,6 +34,12 @@ export const LAYOUT = IS_MINI ? {
   screenZ: BODY.front - 1.2,
   screenBorder: 1.1,
   front: BODY.front,
+} : IS_NANO_4 ? {
+  window: { width: 33.4, height: 43.2, y: -21, corner: 1.1 },
+  wheel: { y: 21.9, ring: 14.3, select: 6.6 },
+  screenZ: BODY.front - 1.2,
+  screenBorder: 1.55,
+  front: BODY.front, // in the middle: it curves back towards both sides
 } : HAS_METAL_FRONT ? {
   window: { width: 52.6, height: 40.3, y: -27.4, corner: 1.1 },
   wheel: { y: 21.6, ring: 19.05, select: 6.95 },
@@ -80,7 +86,7 @@ const SEAM = 4.2; // where the steel meets the white and clear front
 // A flat front with the window and wheel holes really cut out, so their edges stay smooth.
 function plate(shape, z, alsoAt = []) {
   const { window: glass, wheel } = LAYOUT;
-  const split = IS_MINI ? -7.9 : IS_NANO ? -9 : IS_NANO_3 ? 2.7 : IS_FLAT ? -2.5 : -9.5;
+  const split = IS_MINI ? -7.9 : IS_NANO ? -9 : IS_NANO_3 ? 2.7 : IS_NANO_4 ? 4.1 : IS_FLAT ? -2.5 : -9.5;
   const outer = boxDistance(shape);
   const hole = boxDistance({ halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner });
   const reach = (inside, y, angle) => {
@@ -187,9 +193,43 @@ function tubeParts() {
   };
 }
 
+// The fourth nano: a tube that is curved all round, cut off straight at both ends. Its front is built flat and then bent, glass and
+// wheel too. Only the screen behind the glass is flat.
+function ovalParts() {
+  const { window: glass, front, screenZ } = LAYOUT;
+  const [side, soft, lip] = [18, 0.1, front - 0.8]; // side: how far from the middle the bent front reaches
+  const end = BODY.height / 2 - TOP;
+  const swept = (edge, rows, flip = 1) => surface(rows, edge, ({ inset, z, side: out, front: up }, o) => [o.x - o.dx * inset, o.y - o.dy * inset, z, flip * o.dx * out, flip * o.dy * out, up]);
+  const [round, inside] = [OVAL, OVAL_INSIDE].map((oval) => ovalEdge(oval, 0, 2 * Math.PI));
+  const from = Math.acos((side / OVAL.halfWidth) ** (OVAL.power / 2));
+  const upper = stand([
+    ...swept(ovalEdge(OVAL, Math.PI - from, 2 * Math.PI + from), straight(-TOP, end - soft)),
+    ...swept(round, curve(soft, end - soft, soft, 1)),
+    ...surface([round, inside], [...round.keys()], (edge, i) => (edge === round ? [edge[i].x - edge[i].dx * soft, edge[i].y - edge[i].dy * soft, end, 0, 0, 1] : [edge[i].x, edge[i].y, end, 0, 0, 1])),
+    ...swept(inside, straight(-0.3, end), -1),
+  ]);
+  const lower = upper.map(([x, y, z, nx, ny, nz, ...rest]) => [x, -y, z, nx, -ny, nz, ...rest]);
+  const flat = { halfWidth: side, halfHeight: BODY.height / 2 - soft, corner: 0 };
+  const corners = [-1, 1].flatMap((x) => [-1, 1].map((y) => [x * flat.halfWidth, y * flat.halfHeight]));
+  const hole = { halfWidth: glass.width / 2, halfHeight: glass.height / 2, y: glass.y, corner: glass.corner };
+  const pane = (z) => cap({ ...hole, y: 0 }, 0, z, 1).map((v) => v.with(1, v[1] + glass.y));
+  const wheel = Object.entries(clickWheel(front)).map(([name, { kind, vertices }]) => [name, { kind, vertices: bent(vertices, OVAL) }]);
+  return {
+    panel: { kind: 'panel', vertices: [...upper, ...lower, ...bent([...plate(flat, front, corners), ...wall(hole, straight(lip, front), -1)], OVAL)] },
+    caps: { kind: 'fitting', vertices: dye(tubeCaps(OVAL_INSIDE), CAP) },
+    surround: { kind: 'fitting', vertices: dye(bent(wall(hole, straight(screenZ - 1.2, lip), -1), OVAL), [0.065, 0.06, 0.058, 0]) },
+    screen: { kind: 'screen', vertices: pane(screenZ) },
+    ...Object.fromEntries(wheel),
+    ...dockPorts(),
+    ...plugParts(),
+    cable: dockCable(),
+    clear: { kind: 'clear', vertices: bent(pane(front - 0.04), OVAL) },
+  };
+}
+
 const packed = (parts) => Object.entries(parts).map(([name, { kind, vertices }]) => ({ name, kind, vertices: new Float32Array(vertices.flat()) }));
 export function buildParts() {
-  if (HAS_DOCK) return packed(IS_TUBE ? tubeParts() : dockParts());
+  if (HAS_DOCK) return packed(IS_NANO_4 ? ovalParts() : IS_TUBE ? tubeParts() : dockParts());
   const { wheel, window: glass } = LAYOUT;
   const { ring, dish, dome: top } = HEIGHTS;
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };

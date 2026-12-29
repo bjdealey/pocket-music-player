@@ -45,6 +45,41 @@ export const boxDistance = ({ halfWidth, halfHeight, y = 0, corner }) => (px, py
   return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - corner;
 };
 
+// An oval with flatter sides and rounder ends than an ellipse has: a superellipse. "ovalHeight" is how far it reaches up at x, and
+// "ovalDistance" is about how far a place lies outside it, never more than that.
+export const ovalHeight = ({ halfWidth, halfHeight, power }, x) => halfHeight * Math.max(1 - Math.abs(x / halfWidth) ** power, 0) ** (1 / power);
+export const ovalDistance = ({ halfWidth, halfHeight, power }) => (x, y) => ((Math.abs(x / halfWidth) ** power + Math.abs(y / halfHeight) ** power) ** (1 / power) - 1) * halfHeight;
+// Its edge between two angles, with the direction it faces.
+export const ovalEdge = ({ halfWidth, halfHeight, power }, from, to) => range(400).map((part) => {
+  const angle = from + (to - from) * part;
+  const [x, y] = [Math.cos(angle), Math.sin(angle)].map((way) => Math.sign(way) * Math.abs(way) ** (2 / power));
+  const [dx, dy] = [[x, halfWidth], [y, halfHeight]].map(([way, half]) => Math.sign(way) * Math.abs(way) ** (power - 1) / half);
+  const length = Math.hypot(dx, dy);
+  return { x: x * halfWidth, y: y * halfHeight, dx: dx / length, dy: dy / length };
+});
+
+// Cuts triangles until none is wider than this, so that they can be bent. Each edge is cut by its own width alone, so no gaps open.
+export function finer(vertices, wide) {
+  const result = [];
+  const cut = (triangle) => {
+    const widths = triangle.map((from, i) => Math.abs(triangle[(i + 1) % 3][0] - from[0]));
+    const i = widths.indexOf(Math.max(...widths));
+    if (widths[i] <= wide) return result.push(...triangle);
+    const [a, b, c] = [triangle[i], triangle[(i + 1) % 3], triangle[(i + 2) % 3]];
+    const middle = a.map((part, k) => (part + b[k]) / 2);
+    cut([a, middle, c]);
+    cut([middle, b, c]);
+  };
+  for (let i = 0; i < vertices.length; i += 3) cut(vertices.slice(i, i + 3));
+  return result;
+}
+// Bends what was built flat over the top of an oval.
+export const bent = (vertices, oval) => finer(vertices, 1).map(([x, y, z, nx, ny, nz, ...rest]) => {
+  const slope = (ovalHeight(oval, x + 1e-3) - ovalHeight(oval, x - 1e-3)) / 2e-3;
+  const length = Math.hypot(nx - slope * nz, ny, nz) || 1;
+  return [x, y, z + ovalHeight(oval, x) - oval.halfHeight, (nx - slope * nz) / length, ny / length, nz / length, ...rest];
+});
+
 // Spins a profile of [radius, z] around a point. Gap leaves a straight slit at each end of the arc.
 export function spin(profile, { x = 0, y = 0, from = 0, to = 360, gap = 0 } = {}) {
   const rows = profile.map(([radius, z], i) => {
