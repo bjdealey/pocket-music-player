@@ -1,7 +1,7 @@
 // The photo's own screens: the pictures in rows, one picture alone, and the slideshow. See section 3 of docs/ipod-photo-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH } from './drawing.js?v=150c33b6e2';
-import { PHOTOS_ACROSS, TRANSITION_SECONDS } from './ipod.js?v=150c33b6e2';
-import { photoAt } from './photos.js?v=150c33b6e2';
+import { BLACK, HEIGHT, WHITE, WIDTH } from './drawing.js?v=f9933d77a5';
+import { PHOTOS_ACROSS, TRANSITION_SECONDS } from './ipod.js?v=f9933d77a5';
+import { photoAt } from './photos.js?v=f9933d77a5';
 
 const [ACROSS, DOWN] = [42, 31]; // from one small picture to the next
 const FULL = { high: 165, top: Math.floor((HEIGHT - 165) / 2) };

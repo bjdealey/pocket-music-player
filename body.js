@@ -1,18 +1,18 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=150c33b6e2';
-import { BODY, EYE, LCD, axes } from './view.js?v=150c33b6e2';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=150c33b6e2';
-import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_RED, IS_SEVENTH } from './generation.js?v=150c33b6e2';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=150c33b6e2';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=150c33b6e2';
-import { DOCK, JACK, PLATE_MINI, REMOTE } from './ports3.js?v=150c33b6e2';
-import { paintRoom } from './room.js?v=150c33b6e2';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=150c33b6e2';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=f9933d77a5';
+import { BODY, EYE, LCD, axes } from './view.js?v=f9933d77a5';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=f9933d77a5';
+import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_MINI_2, IS_RED, IS_SEVENTH } from './generation.js?v=f9933d77a5';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=f9933d77a5';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=f9933d77a5';
+import { DOCK, JACK, PLATE_MINI, REMOTE } from './ports3.js?v=f9933d77a5';
+import { paintRoom } from './room.js?v=f9933d77a5';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=f9933d77a5';
 
 // What each color is made of, measured in photos: the front with Select, the wheel, its print and the dark around it.
-const FACE = IS_MINI ? { Silver: 'vec3(.87, .88, .885)', Gold: 'vec3(.88, .83, .60)', Blue: 'vec3(.63, .81, .89)', Pink: 'vec3(.935, .745, .83)', Green: 'vec3(.83, .88, .585)' }[COLOR] : !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.885, .893, .905)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.44, .434, .428)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.03, .03, .033)';
+const FACE = IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.46, .79, .93)', Pink: 'vec3(.93, .625, .785)', Green: 'vec3(.80, .87, .46)' }[COLOR] : IS_MINI ? { Silver: 'vec3(.87, .88, .885)', Gold: 'vec3(.88, .83, .60)', Blue: 'vec3(.63, .81, .89)', Pink: 'vec3(.935, .745, .83)', Green: 'vec3(.83, .88, .585)' }[COLOR] : !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.885, .893, .905)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.44, .434, .428)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.03, .03, .033)';
 const WHEEL_FACE = IS_MINI ? 'vec3(.93, .93, .922)' : IS_RED ? 'vec3(.80, .115, .13)' : IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.06, .06, .062)' : 'vec3(.17, .17, .175)') : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : IS_FLAT ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)';
-const WHEEL_PRINT = IS_MINI ? 'vec3(.62, .625, .625)' : HAS_METAL_FRONT && !IS_BLACK ? 'vec3(.50, .525, .55)' : 'vec3(.95)';
+const WHEEL_PRINT = IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.20, .65, .80)', Pink: 'vec3(.86, .45, .62)', Green: 'vec3(.56, .66, .28)' }[COLOR] : IS_MINI ? 'vec3(.62, .625, .625)' : HAS_METAL_FRONT && !IS_BLACK ? 'vec3(.50, .525, .55)' : 'vec3(.95)';
 const GAP_SHADE = IS_BLACK ? '.03' : HAS_CLICK_WHEEL ? '.42' : '.13';
 const BACK = IS_RED && IS_FLAT ? 'vec3(.17, .17, .18)' : 'vec3(.80, .80, .795)'; // the fifth's Black/Red has a black back too
 const PRESS_MM = 0.6;

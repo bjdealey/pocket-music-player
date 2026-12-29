@@ -1,11 +1,11 @@
-// Menu model for the first seven generations of the iPod, the iPod photo and the iPod mini. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=150c33b6e2';
-import { MODEL, NAME, SERIAL } from './brands.js?v=150c33b6e2';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_MINI, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=150c33b6e2';
-import { hasCover } from './covers.js?v=150c33b6e2';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=150c33b6e2';
-import { ALBUMS, PHOTOS } from './photos.js?v=150c33b6e2';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=150c33b6e2';
+// Menu model for the first seven generations of the iPod, the iPod photo and both iPod minis. No drawing and no browser code here.
+import { createGame, movePaddle, serve, step } from './brick.js?v=f9933d77a5';
+import { MODEL, NAME, SERIAL } from './brands.js?v=f9933d77a5';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_MINI, IS_MINI_2, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=f9933d77a5';
+import { hasCover } from './covers.js?v=f9933d77a5';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=f9933d77a5';
+import { ALBUMS, PHOTOS } from './photos.js?v=f9933d77a5';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=f9933d77a5';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',
@@ -123,10 +123,12 @@ if (IS_PHOTO) {
   RELEASES['1.1'] = { ...RELEASES['1.0'], transitions: ['Off', 'Random', ...TRANSITIONS], chosen: { transitions: 'Random' } };
   RELEASES['1.2.1'] = { ...RELEASES['1.1'], hasPodcasts: true };
 } else if (IS_MINI) {
-  // The mini's own, which also starts from 1.0: that of the third generation, and then of the fourth, but for the audiobooks' speed.
-  RELEASES['1.0'] = { ...RELEASES['2.1'], clicker: RELEASES['3.0'].clicker };
+  // The minis' own, which also starts from 1.0: that of the third generation, and then of the fourth. Apple lists the audiobooks' speed
+  // and clicks in the headphones only for the second mini.
+  RELEASES['1.0'] = RELEASES['2.1'];
   RELEASES['1.2'] = { ...RELEASES['1.0'], main: RELEASES['2.3'].main, extras: RELEASES['2.3'].extras, savesPlaylists: true, title: `${NAME} mini` };
-  RELEASES['1.4.1'] = { ...RELEASES['1.2'], hasPodcasts: true };
+  RELEASES['1.3'] = { ...RELEASES['3.0'], title: `${NAME} mini` };
+  RELEASES['1.4.1'] = { ...RELEASES[IS_MINI_2 ? '1.3' : '1.2'], hasPodcasts: true };
 } else if (HAS_COLOR) {
   RELEASES['1.0'] = {
     ...RELEASES['3.1.1'],
@@ -170,7 +172,7 @@ if (IS_SEVENTH) {
 }
 
 // What each generation came with, and what it could be updated to.
-export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'], mini: ['1.0', '1.2', '1.4.1'] }[SHOWN];
+export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'], mini: ['1.0', '1.2', '1.4.1'], mini2: ['1.3', '1.4.1'] }[SHOWN];
 // What Settings, then Main Menu can put on the main menu, in this order. Settings always stays there.
 const MENU_CHOICES = ['music', 'playlists', 'browse', 'artists', 'albums', 'songs', 'genres', 'composers', 'extras', 'clock', 'contacts', 'calendar', 'notes', 'games', 'settings', 'shuffleSongs', 'light'];
 const menuChoices = (version) => RELEASES[version].menuChoices ?? MENU_CHOICES;
@@ -433,7 +435,7 @@ const ABOUT = (ipod) => [
   { label: RELEASES[ipod.version].title ?? NAME, centered: true },
   { label: 'Songs', value: String(songs.length) },
   ...(IS_PHOTO ? [{ label: 'Photos', value: String(PHOTOS.length) }] : HAS_COLOR ? [{ label: 'Videos', value: '0' }, { label: 'Photos', value: '0' }] : []),
-  { label: 'Capacity', value: { 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB' }[SHOWN] },
+  { label: 'Capacity', value: { 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB', mini2: '5.6 GB' }[SHOWN] },
   { label: 'Available', value: available },
   { label: 'Version', value: ipod.version },
   { label: 'S/N', value: SERIAL },
