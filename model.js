@@ -1,13 +1,13 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=088b0a33b9';
-import { plugParts, portParts } from './ports.js?v=088b0a33b9';
-import { dockCable, dockPorts } from './ports3.js?v=088b0a33b9';
-import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=088b0a33b9';
-import { BODY } from './view.js?v=088b0a33b9';
+import { HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=6183026430';
+import { plugParts, portParts } from './ports.js?v=6183026430';
+import { dockCable, dockPorts } from './ports3.js?v=6183026430';
+import { band, boxDistance, curve, dome, dye, cap, face, outline, range, spin, straight, surface, wall } from './shapes.js?v=6183026430';
+import { BODY } from './view.js?v=6183026430';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
-export const CORNER = 6;
+export const CORNER = HAS_METAL_FRONT ? 6.7 : 6;
 export const LAYOUT = HAS_METAL_FRONT ? {
   window: { width: 52.6, height: 40.3, y: -27.4, corner: 1.1 },
   wheel: { y: 21.6, ring: 19.05, select: 6.95 },
@@ -107,7 +107,7 @@ function clickWheel(front) {
 function dockParts() {
   const { window: glass, front, screenZ } = LAYOUT;
   const [seam, lip, bend] = [HAS_METAL_FRONT ? 3.15 : HAS_COLOR ? 3.05 : HAS_CLICK_WHEEL ? 2.55 : 2.95, front - 0.18, HAS_METAL_FRONT ? 2.2 : HAS_CLICK_WHEEL ? 3 : 3.95];
-  const [inset, round] = HAS_METAL_FRONT ? [2.8, 1.7] : HAS_COLOR ? [0.6, 0.6] : [3.2, 4]; // how far in and how far back the front's edges curve
+  const [inset, round] = HAS_METAL_FRONT ? [3.7, 2.05] : HAS_COLOR ? [0.6, 0.6] : [3.2, 4]; // how far in and how far back the front's edges curve
   const box = { halfWidth: BODY.width / 2, halfHeight: BODY.height / 2, corner: CORNER };
   const shell = { halfWidth: box.halfWidth - 0.08, halfHeight: box.halfHeight - 0.08, corner: CORNER - 0.08 };
   const flat = { halfWidth: shell.halfWidth - inset + 0.03, halfHeight: shell.halfHeight - inset + 0.03, corner: shell.corner - inset + 0.03 };
@@ -116,7 +116,7 @@ function dockParts() {
   const top = HAS_CLICK_WHEEL ? plate(flat, front, corners) : face([0, glass.y], boxDistance(hole), boxDistance(flat), front, corners);
   const pane = (z) => cap({ ...hole, y: 0 }, 0, z, 1).map((v) => v.with(1, v[1] + glass.y));
   return {
-    panel: { kind: 'panel', vertices: [...wall(shell, [...straight(seam, front - round), ...curve(inset, front - round, round, 1)]), ...top, ...wall(hole, straight(lip, front), -1)] },
+    panel: { kind: 'panel', vertices: [...wall(shell, [...straight(seam, front - round), ...curve(inset, front - round, round, 1, HAS_METAL_FRONT ? 0.28 : 0)]), ...top, ...wall(hole, straight(lip, front), -1)] },
     surround: { kind: 'fitting', vertices: dye([...wall(hole, straight(screenZ, lip), -1)], [0.065, 0.06, 0.058, 0]) },
     screen: { kind: 'screen', vertices: pane(screenZ) },
     ...(HAS_CLICK_WHEEL ? clickWheel(front) : {}),

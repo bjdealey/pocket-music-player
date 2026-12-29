@@ -1,13 +1,13 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=088b0a33b9';
-import { BODY, EYE, LCD, axes } from './view.js?v=088b0a33b9';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=088b0a33b9';
-import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=088b0a33b9';
-import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=088b0a33b9';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=088b0a33b9';
-import { DOCK, JACK, REMOTE } from './ports3.js?v=088b0a33b9';
-import { paintRoom } from './room.js?v=088b0a33b9';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=088b0a33b9';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=6183026430';
+import { BODY, EYE, LCD, axes } from './view.js?v=6183026430';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=6183026430';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=6183026430';
+import { CORNER, HEIGHTS, LAYOUT, buildParts } from './model.js?v=6183026430';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, LINE, OPENING, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=6183026430';
+import { DOCK, JACK, REMOTE } from './ports3.js?v=6183026430';
+import { paintRoom } from './room.js?v=6183026430';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=6183026430';
 
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
@@ -169,9 +169,9 @@ const ALUMINIUM = !HAS_METAL_FRONT ? '' : `
     float shown = 1. - smoothstep(.35, 1.1, max(fwidth(bead.x), fwidth(bead.y)));
     vec2 speck = vec2(grain(bead), grain(bead + 57.)) - .5;
     n = normalize(n + turn * vec3(speck, 0.) * .05 * shown);
-    color = vec3(.90, .895, .89) * (1. + .1 * shown * speck.x);
+    color = vec3(.885, .893, .905) * (1. + .22 * shown * speck.x);
     metal = 1.;
-    rough = .72;
+    rough = .82;
     blasted = true;`;
 const PANEL = HAS_CLICK_WHEEL ? `${ALUMINIUM}
     // The sides of the well that the wheel lies in, and the soft shade of its edge.
@@ -537,9 +537,11 @@ ${SHADES}  vec3 r = reflect(-toEye, n);
   // Bright white levels off instead of burning out, so that shapes stay visible from the side.
   plastic = mix(plastic, 1. - .08 * exp(-(plastic - .92) / .08), step(.92, plastic));
   vec3 steel = color * (seen(r, 9. * rough) + .06 * smoothstep(0., .3, rough));
-${HAS_METAL_FRONT ? `  // The blasted metal scatters half of the light, and its bright places level off.
+${HAS_METAL_FRONT ? `  // The blasted metal shows little of the room. Mostly it has a wide, soft sheen from the lamp, and its bright places level off.
   if (blasted) {
-    steel = mix(steel, color * (.36 + .42 * lit), .5);
+    vec3 toSun = normalize(normalize(SUN) * 130. - at);
+    float sheen = pow(max(dot(n, normalize(toSun + toEye)), 0.), 7.);
+    steel = mix(steel, color * (.39 + .1 * sky + .16 * max(dot(n, toSun), 0.) + .52 * sheen), .9);
     steel = mix(steel, 1. - .25 * exp(-(steel - .75) / .25), step(.75, steel));
   }
 ` : ''}  gl_FragColor = vec4(mix(mix(plastic, steel, metal) * open, vec3(1., .3, .24), glow), 1.);

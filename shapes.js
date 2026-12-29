@@ -31,11 +31,13 @@ export const cap = (shape, inset, z, front) => surface([0, 1], outline(shape), (
   [part * (o.x + o.dx * (o.corner - inset)), part * (o.y + o.dy * (o.corner - inset)), z, 0, 0, front]);
 
 export const straight = (from, to) => [{ inset: 0, z: from, side: 1, front: 0 }, { inset: 0, z: to, side: 1, front: 0 }];
-export const curve = (inset, z, height, front) => range(Math.min(32, Math.ceil(2 + Math.abs(height) * 60))).map((part) => {
-  const angle = (part * Math.PI) / 2;
-  const [side, out] = [Math.cos(angle) / inset, Math.sin(angle) / Math.abs(height)];
+// "start" is where on the quarter turn it begins, from 0 to 1. After 0 it meets the wall at an angle, and bends more evenly.
+export const curve = (inset, z, height, front, start = 0) => range(Math.min(32, Math.ceil(2 + Math.abs(height) * 60))).map((part) => {
+  const [from, angle] = [start, start + (1 - start) * part].map((turn) => (turn * Math.PI) / 2);
+  const [wide, high] = [inset / Math.cos(from), height / (1 - Math.sin(from))];
+  const [side, out] = [Math.cos(angle) / wide, Math.sin(angle) / Math.abs(high)];
   const length = Math.hypot(side, out);
-  return { inset: inset * (1 - Math.cos(angle)), z: z + height * Math.sin(angle), side: side / length, front: (front * out) / length };
+  return { inset: inset - wide * Math.cos(angle), z: z + high * (Math.sin(angle) - Math.sin(from)), side: side / length, front: (front * out) / length };
 });
 
 export const boxDistance = ({ halfWidth, halfHeight, y = 0, corner }) => (px, py) => {

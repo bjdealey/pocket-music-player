@@ -1,10 +1,10 @@
 // Menu model for the first six generations of the iPod. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=088b0a33b9';
-import { MODEL, NAME, SERIAL } from './brands.js?v=088b0a33b9';
-import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=088b0a33b9';
-import { hasCover } from './covers.js?v=088b0a33b9';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=088b0a33b9';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=088b0a33b9';
+import { createGame, movePaddle, serve, step } from './brick.js?v=6183026430';
+import { MODEL, NAME, SERIAL } from './brands.js?v=6183026430';
+import { GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT } from './generation.js?v=6183026430';
+import { hasCover } from './covers.js?v=6183026430';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=6183026430';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=6183026430';
 
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
   'Hip Hop', 'Jazz', 'Latin', 'Loudness', 'Lounge', 'Piano', 'Pop', 'R & B', 'Rock', 'Small Speakers', 'Spoken Word',

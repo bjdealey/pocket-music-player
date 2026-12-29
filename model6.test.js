@@ -44,6 +44,19 @@ test('window, wheel and Select are centered, and the pixels fit in the window', 
   assert.deepEqual([LCD.across, LCD.down], [WIDTH, HEIGHT]);
 });
 
+test('the roll of the edge begins outside the window, also at its corners', () => {
+  const { window: glass, front } = LAYOUT;
+  const panel = parts.panel;
+  const cut = glass.corner * (1 - Math.SQRT1_2);
+  const corner = [glass.width / 2 - cut, -glass.y + glass.height / 2 - cut];
+  let closest = Infinity;
+  for (let i = 0; i < panel.length; i += FLOATS_PER_VERTEX) {
+    const [x, y, z] = [Math.abs(panel[i]), Math.abs(panel[i + 1]), panel[i + 2]];
+    if (z < front - 0.001 && z > front - 0.1) closest = Math.min(closest, Math.hypot(x - corner[0], y - corner[1]));
+  }
+  assert.ok(closest > 0.1, `${closest}`);
+});
+
 test('every opening lies in the flat part of the steel, the jack at the right and Hold in its slot at the left', () => {
   for (const name of ['ports', 'jack', 'dock']) {
     const [, , z] = bounds(name);
