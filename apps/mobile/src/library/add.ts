@@ -3,7 +3,7 @@
 import type { SongId, StoredSong } from '@pocket-music-player/shared';
 import { randomUUID } from 'expo-crypto';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
-import { reportProblem } from '../report';
+import { type Problem, reportProblem } from '../report';
 import { storeCover } from './covers';
 import { readTags } from './tags';
 
@@ -64,7 +64,7 @@ async function kindOf(file: File): Promise<Kind | undefined> {
 }
 
 /** Deletes a file if it is there. One that stays is reported, and nothing is thrown. */
-function discard(uri: string, format: Kind | 'other'): void {
+export function discardFile(uri: string, format: Problem['format']): void {
   try {
     const file = new File(uri);
     if (file.exists) file.delete();
@@ -75,7 +75,7 @@ function discard(uri: string, format: Kind | 'other'): void {
 
 /** Deletes the picker's copy, if it is still there. An original is never touched. */
 export function discardCopy({ uri, isCopy }: PickedFile): void {
-  if (isCopy) discard(uri, 'other');
+  if (isCopy) discardFile(uri, 'other');
 }
 
 /** The listener's name for the file, with the ending of what the file is. */
@@ -128,7 +128,7 @@ export async function addFile(picked: PickedFile, songs: readonly StoredSong[]):
   } catch {
     // The error's text can hold the file's name, so only a code goes on.
     reportProblem({ code: target ? 'write-failed' : 'read-failed', format: kind ?? 'other' });
-    if (target) discard(target.uri, kind ?? 'other');
+    if (target) discardFile(target.uri, kind ?? 'other');
     return { skipped: 'cantRead' };
   } finally {
     discardCopy(picked);

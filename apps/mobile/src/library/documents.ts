@@ -147,6 +147,22 @@ export function createDocuments() {
       });
     },
 
+    /**
+     * Deletes a `<file>.new` that a save left behind. Only while `<file>` can be read: else it may
+     * be the only copy of the newest document.
+     */
+    discardNew(name: Name): Promise<void> {
+      return inTurn(async () => {
+        const { file, parse } = KINDS[name];
+        const next = at(`${file}.new`);
+        try {
+          if (next.exists && (await parsed<unknown>(file, parse))) next.delete();
+        } catch {
+          reportProblem({ code: 'delete-failed', format: 'json' });
+        }
+      });
+    },
+
     /** Of several saves that wait for one file only the newest is written, and answers for all. */
     save<N extends Name>(name: N, value: Documents[N]): Promise<Saved> {
       const text = JSON.stringify(value);

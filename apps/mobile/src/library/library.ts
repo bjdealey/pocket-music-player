@@ -1,9 +1,10 @@
 // The listener's songs (spec/interfaces.md, "Library in the app"). Adding is written down as it goes,
-// so that a start after a crash knows what to make of the files in music/ (R3.3 and "What is stored").
+// so that a start after a crash knows what to make of the files in music/ (R3.3 and start.ts).
 import type { SongId, StoredSong } from '@pocket-music-player/shared';
 import { reportProblem } from '../report';
 import { addFile, discardCopy, type PickedFile, type SkipReason } from './add';
 import { documents } from './documents';
+import { clearPicked, putRight, type Store } from './start';
 
 export type { PickedFile, SkipReason };
 export type AddResult = {
@@ -18,12 +19,13 @@ export type AddOptions = { signal: AbortSignal; onProgress(done: number, all: nu
 const BATCH = 20;
 
 /** The app uses one, `library`, so that the songs are in one place. */
-export function createLibrary(store: Pick<typeof documents, 'read' | 'save'>) {
+export function createLibrary(store: Store) {
   /** Every song in the library, those not yet stored too. Replaced, never changed in place. */
   let all: StoredSong[] = [];
   /** What `songs` gives: `all`, as the listeners were last told of it. */
   let told = all;
   const listeners = new Set<() => void>();
+  let cutShort = false;
   let loading: Promise<void> | undefined;
   let last: Promise<unknown> = Promise.resolve();
 
@@ -33,12 +35,20 @@ export function createLibrary(store: Pick<typeof documents, 'read' | 'save'>) {
     for (const hear of listeners) hear();
   }
 
-  /** Reads library.json once, before anything is written over it. */
-  const load = () =>
-    (loading ??= store.read('library').then((found) => {
-      if (found) all = found.value.songs;
-      tell();
-    }));
+  /** Puts the library right, once, before anything is written over it. */
+  function load(picked: readonly PickedFile[]): Promise<void> {
+    if (!loading) {
+      // At once: whatever a picker leaves from here on is still to be added.
+      clearPicked(picked);
+      loading = putRight(store).then((started) => {
+        if (started.songs.length === 0 && !started.cutShort) return;
+        all = started.songs;
+        cutShort = started.cutShort;
+        tell();
+      });
+    }
+    return loading;
+  }
 
   async function save(adding: boolean): Promise<void> {
     const { ok } = await store.save('library', { version: 1, songs: all, adding });
@@ -50,7 +60,6 @@ export function createLibrary(store: Pick<typeof documents, 'read' | 'save'>) {
     files: readonly PickedFile[],
     { signal, onProgress }: AddOptions,
   ): Promise<AddResult> {
-    await load();
     const result: AddResult = { added: [], skipped: [], cancelled: false };
     // Before the first file is in music/: a start after a crash then keeps what it finds there.
     await save(true);
@@ -83,11 +92,18 @@ export function createLibrary(store: Pick<typeof documents, 'read' | 'save'>) {
   }
 
   return {
+    /** For the app's start. `add` sees to it too, should it come first. */
+    start: (): Promise<void> => load([]),
+
+    /** Whether the app ended while files were being added, before this start. */
+    addingCutShort: (): boolean => cutShort,
+
     songs: (): readonly StoredSong[] => told,
 
     /** One call's files are added after those of the call before. Nothing throws for one file. */
     add(files: readonly PickedFile[], options: AddOptions): Promise<AddResult> {
-      const done = last.then(() => addAll(files, options));
+      const started = load(files);
+      const done = last.then(() => started).then(() => addAll(files, options));
       last = done.catch(() => {});
       return done;
     },

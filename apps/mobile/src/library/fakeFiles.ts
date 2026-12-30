@@ -20,6 +20,8 @@ const folders = new Set<string>();
 
 export const disk = {
   files,
+  /** The files' dates, in milliseconds since 1970. A file without one here has 0. */
+  dates: new Map<string, number>(),
   /** The steps that changed something since the last reset, such as `rename player.json`. */
   steps: [] as string[],
   /** The steps left before the app ends. */
@@ -31,6 +33,7 @@ export const disk = {
 
   reset(): void {
     files.clear();
+    disk.dates.clear();
     folders.clear();
     disk.steps = [];
     disk.left = Infinity;
@@ -73,7 +76,22 @@ const keyOf = (uri: string) =>
   uri.startsWith(`${Paths.document}/`) ? uri.slice(Paths.document.length + 1) : uri;
 const parentOf = (uri: string) => uri.slice(0, uri.lastIndexOf('/'));
 const there = (folder: string) =>
-  folder === Paths.document || folder === Paths.cache || folders.has(folder);
+  folder === Paths.document ||
+  folder === Paths.cache ||
+  folders.has(folder) ||
+  // No file is without its folder, also one that a test put there.
+  [...files.keys()].some((key) => key.startsWith(`${keyOf(folder)}/`));
+
+/** The address without its `..` steps, as expo-file-system joins one. */
+function joined(parts: string[]): string {
+  let uri = parts.join('/');
+  let before: string;
+  do {
+    before = uri;
+    uri = uri.replace(/\/[^/]+\/\.\.(?=\/|$)/, '');
+  } while (uri !== before);
+  return uri;
+}
 
 function needsFolder(uri: string): void {
   if (!there(parentOf(uri))) throw new Error(`No folder for ${keyOf(uri)}`);
@@ -83,7 +101,7 @@ export class File {
   uri: string;
 
   constructor(...parts: string[]) {
-    this.uri = parts.join('/');
+    this.uri = joined(parts);
   }
 
   private get key(): string {
@@ -103,6 +121,11 @@ export class File {
     const content = files.get(this.key);
     if (content === undefined) throw new Error(`No file ${this.key}`);
     return content;
+  }
+
+  /** As in expo-file-system: null for a file that isn't there. */
+  get lastModified(): number | null {
+    return files.has(this.key) ? (disk.dates.get(this.key) ?? 0) : null;
   }
 
   /** As in expo-file-system: 0 for a file that isn't there. */
@@ -165,6 +188,7 @@ export class File {
     this.content();
     step('remove', this.key);
     files.delete(this.key);
+    disk.dates.delete(this.key);
   }
 
   private relocate(uri: string): void {
@@ -174,6 +198,9 @@ export class File {
     step('rename', this.key);
     files.delete(this.key);
     files.set(keyOf(uri), content);
+    const date = disk.dates.get(this.key);
+    disk.dates.delete(this.key);
+    if (date !== undefined) disk.dates.set(keyOf(uri), date);
     this.uri = uri;
   }
 
@@ -201,7 +228,11 @@ export class Directory {
   uri: string;
 
   constructor(...parts: string[]) {
-    this.uri = parts.join('/');
+    this.uri = joined(parts);
+  }
+
+  get name(): string {
+    return this.uri.slice(this.uri.lastIndexOf('/') + 1);
   }
 
   get exists(): boolean {
@@ -216,12 +247,20 @@ export class Directory {
     folders.add(this.uri);
   }
 
-  /** The files in it. The app has no folders within folders. */
-  list(): File[] {
+  /** What is in it: its files, and a folder for each that holds files further down. */
+  list(): (File | Directory)[] {
     if (!this.exists) throw new Error(`No folder ${keyOf(this.uri)}`);
+    step('read', keyOf(this.uri));
     const start = `${keyOf(this.uri)}/`;
-    return [...files.keys()]
+    const inside = [...files.keys()]
       .filter((key) => key.startsWith(start))
-      .map((key) => new File(this.uri, key.slice(start.length)));
+      .map((key) => key.slice(start.length));
+    const folders = new Set(
+      inside.filter((path) => path.includes('/')).map((path) => path.slice(0, path.indexOf('/'))),
+    );
+    return [
+      ...inside.filter((path) => !path.includes('/')).map((name) => new File(this.uri, name)),
+      ...[...folders].map((name) => new Directory(this.uri, name)),
+    ];
   }
 }
