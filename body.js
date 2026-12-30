@@ -1,20 +1,21 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=4dcf7df8ad';
-import { BODY, EYE, LCD, axes } from './view.js?v=4dcf7df8ad';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=4dcf7df8ad';
-import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_RED, IS_SEVENTH, IS_TUBE } from './generation.js?v=4dcf7df8ad';
-import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=4dcf7df8ad';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=4dcf7df8ad';
-import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP } from './ports3.js?v=4dcf7df8ad';
-import { paintRoom } from './room.js?v=4dcf7df8ad';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=4dcf7df8ad';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=52e0ce77b6';
+import { BODY, EYE, LCD, axes } from './view.js?v=52e0ce77b6';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=52e0ce77b6';
+import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_RED, IS_SEVENTH, IS_TUBE } from './generation.js?v=52e0ce77b6';
+import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=52e0ce77b6';
+import { SPREAD } from './light.js?v=52e0ce77b6';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=52e0ce77b6';
+import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP } from './ports3.js?v=52e0ce77b6';
+import { paintRoom } from './room.js?v=52e0ce77b6';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=52e0ce77b6';
 
 // What each color is made of, measured in Apple's pictures and in photos: the front with Select, the wheel, its print and the dark around it.
-const FACE = IS_NANO_5 ? { Silver: 'vec3(.83, .835, .845)', Black: 'vec3(.27, .27, .278)', Purple: 'vec3(.27, .16, .57)', Blue: 'vec3(.12, .49, .85)', Green: 'vec3(.11, .46, .20)', Yellow: 'vec3(.96, .77, .16)', Orange: 'vec3(.93, .55, .12)', Red: 'vec3(.80, .12, .12)', Pink: 'vec3(.82, .14, .44)' }[COLOR] : IS_CURVED ? { Silver: 'vec3(.83, .835, .845)', Black: 'vec3(.36, .36, .367)', Purple: 'vec3(.40, .31, .67)', Blue: 'vec3(.21, .52, .73)', Green: 'vec3(.52, .725, .30)', Yellow: 'vec3(.91, .73, .23)', Orange: 'vec3(.83, .525, .20)', Red: 'vec3(.77, .19, .18)', Pink: 'vec3(.80, .265, .57)' }[COLOR] : IS_NANO_3 ? { Silver: 'vec3(.885, .893, .905)', Blue: 'vec3(.58, .83, .84)', Green: 'vec3(.62, .85, .67)', Pink: 'vec3(.82, .38, .62)', Black: 'vec3(.235, .245, .265)', Red: 'vec3(.66, .16, .25)' }[COLOR] : IS_NANO_2 ? { Silver: 'vec3(.89, .898, .90)', Blue: 'vec3(.29, .69, .90)', Green: 'vec3(.70, .90, .38)', Pink: 'vec3(.89, .32, .64)', Black: 'vec3(.10, .14, .18)', Red: 'vec3(.80, .13, .14)' }[COLOR] : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.33, .71, .885)', Pink: 'vec3(.885, .53, .695)', Green: 'vec3(.64, .77, .33)' }[COLOR] : IS_MINI ? { Silver: 'vec3(.87, .88, .885)', Gold: 'vec3(.91, .85, .64)', Blue: 'vec3(.66, .82, .94)', Pink: 'vec3(.98, .75, .86)', Green: 'vec3(.83, .88, .585)' }[COLOR] : !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.885, .893, .905)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.44, .434, .428)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.03, .03, .033)';
+const FACE = IS_NANO_5 ? { Silver: 'vec3(.741, .745, .738)', Black: 'vec3(.27, .27, .278)', Purple: 'vec3(.27, .198, .48)', Blue: 'vec3(.188, .495, .808)', Green: 'vec3(.16, .433, .218)', Yellow: 'vec3(1., .793, .234)', Orange: 'vec3(.912, .517, .18)', Red: 'vec3(.691, .155, .131)', Pink: 'vec3(.756, .2, .427)' }[COLOR] : IS_CURVED ? { Silver: 'vec3(.789, .786, .787)', Black: 'vec3(.382, .374, .382)', Purple: 'vec3(.408, .329, .657)', Blue: 'vec3(.241, .504, .679)', Green: 'vec3(.52, .718, .303)', Yellow: 'vec3(.883, .773, .264)', Orange: 'vec3(.846, .557, .242)', Red: 'vec3(.762, .213, .184)', Pink: 'vec3(.768, .294, .587)' }[COLOR] : IS_NANO_3 ? { Silver: 'vec3(.903, .92, .932)', Blue: 'vec3(.574, .847, .848)', Green: 'vec3(.633, .838, .66)', Pink: 'vec3(.828, .365, .608)', Black: 'vec3(.231, .245, .268)', Red: 'vec3(.653, .193, .278)' }[COLOR] : IS_NANO_2 ? { Silver: 'vec3(.999, 1., 1.)', Blue: 'vec3(.273, .649, .838)', Green: 'vec3(.651, .864, .327)', Pink: 'vec3(.872, .301, .608)', Black: 'vec3(.09, .115, .15)', Red: 'vec3(.87, .19, .195)' }[COLOR] : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.327, .724, .885)', Pink: 'vec3(.885, .503, .681)', Green: 'vec3(.621, .762, .32)' }[COLOR] : IS_MINI ? { Silver: 'vec3(.959, .969, .975)', Gold: 'vec3(.975, .876, .64)', Blue: 'vec3(.647, .828, .998)', Pink: 'vec3(1., .735, .851)', Green: 'vec3(.864, 1., .597)' }[COLOR] : !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.912, .92, .914)' : IS_NANO ? 'vec3(.97, .987, .99)' : IS_FLAT ? 'vec3(.955, .957, .955)' : HAS_CLICK_WHEEL ? 'vec3(.975, .975, .975)' : HAS_DOCK ? 'vec3(.945, .945, .945)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.444, .443, .449)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.003, .008, .015)';
 const CAMERA_PLATE = { middle: [13, 29.6], wide: 5.2, high: 12.45, corner: 2.6 };
 const HAS_DARK_WHEEL = IS_BLACK || IS_CURVED && COLOR === 'Silver';
-const WHEEL_FACE = (IS_NANO_2 || IS_NANO_3 || IS_CURVED) && HAS_DARK_WHEEL ? 'vec3(.125, .13, .14)' : IS_TUBE ? 'vec3(.93, .93, .922)' : IS_RED ? 'vec3(.80, .115, .13)' : IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.06, .06, .062)' : 'vec3(.17, .17, .175)') : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : IS_FLAT && !IS_NANO ? 'vec3(.815, .815, .812)' : 'vec3(.765, .777, .795)';
-const WHEEL_PRINT = IS_NANO_2 || IS_CURVED ? (HAS_DARK_WHEEL ? 'vec3(.80)' : 'vec3(.64, .65, .655)') : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.20, .65, .80)', Pink: 'vec3(.86, .45, .62)', Green: 'vec3(.56, .66, .28)' }[COLOR] : IS_MINI ? 'vec3(.62, .625, .625)' : HAS_METAL_FRONT && !IS_BLACK ? 'vec3(.50, .525, .55)' : 'vec3(.95)';
+const WHEEL_FACE = (IS_NANO_2 || IS_NANO_3 || IS_CURVED) && HAS_DARK_WHEEL ? 'vec3(.125, .13, .14)' : IS_TUBE ? 'vec3(.93, .93, .922)' : IS_RED ? 'vec3(.80, .115, .13)' : IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.06, .06, .062)' : IS_NANO ? 'vec3(.09, .09, .1)' : 'vec3(.12, .138, .146)') : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : IS_FLAT && !IS_NANO ? 'vec3(.838, .848, .86)' : IS_NANO ? 'vec3(.894, .91, .916)' : 'vec3(.89, .898, .896)';
+const WHEEL_PRINT = IS_NANO_2 || IS_CURVED ? (HAS_DARK_WHEEL ? 'vec3(.80)' : 'vec3(.64, .65, .655)') : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.20, .65, .80)', Pink: 'vec3(.86, .45, .62)', Green: 'vec3(.56, .66, .28)' }[COLOR] : IS_MINI ? 'vec3(.62, .625, .625)' : HAS_METAL_FRONT && !IS_BLACK ? 'vec3(.50, .525, .55)' : 'vec3(1.02)';
 const GAP_SHADE = HAS_DARK_WHEEL ? '.03' : HAS_CLICK_WHEEL ? '.42' : '.13';
 const BACK = IS_RED && IS_FLAT ? 'vec3(.17, .17, .18)' : 'vec3(.80, .80, .795)'; // the fifth's Black/Red has a black back too
 const PRESS_MM = 0.6;
@@ -375,7 +376,7 @@ varying vec4 dyed;
 const float GAP = .16; // between two pixels of the LCD, as a part of their spacing
 const vec3 SUN = vec3(-.35, -.62, .70);
 const float OUTER_GAP = .45;
-const float LAMP_MM = 300.; // half the width of the lamp above aluminium
+const float HALF_DEPTH = ${float(BODY.front)};
 const vec2 HALF = ${pair([BODY.width / 2, BODY.height / 2])};
 
 // 1 up to the inner distance, fading to 0 at the outer one.
@@ -397,14 +398,14 @@ float windowPane(vec3 r, vec3 middle, vec2 size, float blur) {
   vec2 p = abs(vec2(dot(r, x), dot(r, y)) / ahead);
   return near(p.x, size.x - blur, size.x + blur) * near(p.y, size.y - blur, size.y + blur);
 }
-// Limits the brightness without changing the hue.
+${SPREAD}// Limits the brightness without changing the hue.
 float brightest(vec3 color) { return max(max(color.r, color.g), max(color.b, .001)); }
 vec3 upTo(float most, vec3 color) { return color * min(1., most / brightest(color)); }
 // A big lamp beside the viewer, with a slanted edge: the gloss across the front in Apple's pictures of the fifth and the first nano.
 vec3 slantedLamp(vec3 r) {
-  vec2 p = r.xy / max(r.z, .05);
-  float inside = dot(p, vec2(.853, -.526)) - ${float(BODY.width * 0.15 / EYE)};
-  return vec3(.9, .94, 1.) * .3 * smoothstep(0., .004, inside) * near(length(p), .12, .5) * clamp(.5 - 3. * p.y, .2, 1.);
+  vec2 p = r.xy / max(r.z, .05) * ${float(EYE)};
+  float inside = dot(p, ${IS_NANO ? 'vec2(.912, -.410)' : 'vec2(.884, -.468)'}) - ${float(BODY.width * (IS_NANO ? 0.18 : 0.104))};
+  return vec3(.94, .98, 1.) * smoothstep(0., .3, inside) * near(length(p) / ${float(EYE)}, .12, .5) * clamp(.28 - .75 * p.y / ${float(BODY.height)}, 0., .7);
 }
 // What a ray leaving this point meets on the sides of the room. Level blurs it: 0 is a mirror, 9 one even color.
 vec3 seen(vec3 r, float level) {
@@ -596,34 +597,43 @@ ${SHADES}  vec3 r = reflect(-toEye, n);
   // It counts only a curve's own slope. Turning the iPod changes the light on all of its white parts alike.
   float level = max(dot(turn * vec3(0., 0., 1.), normalize(SUN)), 0.);
   vec3 plastic = color * (.93 + .15 * (level - .7) + modeled * (lit - level) + .05 * sky);
-  plastic += gleam(r, min(1.5 + 22. * rough, 9.)) * (.035 + .4 * grazing) * (1. - rough);
-${IS_FLAT && !HAS_ALUMINIUM ? `  if (kind == 3) plastic += slantedLamp(r);
+  plastic += gleam(r, min(1.5 + 22. * rough, 9.)) * (${IS_BLACK && !HAS_ALUMINIUM ? '.008' : '.035'} + .4 * grazing) * (1. - rough);
+${!HAS_CLICK_WHEEL ? `  if (kind == 3) plastic *= 1. - .07 * pow(clamp(.5 - .5 * own.x / HALF.x, 0., 1.), 4.); // Apple's pictures shade the left side
+` : ''}${IS_FLAT && !HAS_ALUMINIUM ? `  if (kind == 3) {
+${IS_NANO || IS_BLACK ? '' : `    vec2 share = .5 + .5 * own.xy / HALF;
+    plastic *= 1. - .1 * share.y * (1. - .75 * share.x); // the white fifth is grayer towards its lower left corner
+`}    plastic += slantedLamp(r);
+  }
 ` : ''}  plastic += .1 * windowPane(r, SUN, vec2(.42, .3), .05 + rough) * (1. - 1.6 * rough);
   // Bright white levels off instead of burning out, so that shapes stay visible from the side.
   plastic = mix(plastic, 1. - .08 * exp(-(plastic - .92) / .08), step(.92, plastic));
   vec3 steel = color * (seen(r, 9. * rough) + .06 * smoothstep(0., .3, rough));
 ${HAS_ALUMINIUM ? `  // The blasted metal shows little of the room. Mostly it has a wide, soft sheen from the lamp, and its bright places level off.
   if (blasted) {
-    vec3 toSun = normalize(normalize(SUN) * 130. - at);
-    // The sheen's lamp is as wide as in Apple's product pictures, so it is seen from the side too: its nearest place to the reflection counts.
+    // Apple's studio is lit evenly all round: a front turned aside stays as light. So only the slope up or down counts, not the turn.
+    vec3 upright = vec3(0., n.y, sqrt(1. - n.y * n.y));
     vec3 lamp = normalize(SUN) * 130.;
-${IS_CURVED && !IS_NANO_5 ? '    lamp.y += 1.5 * at.y; // in Apple\'s pictures of these two the light is even from top to bottom\n' : IS_NANO_3 ? '    lamp.y += at.y;\n' : ''}    lamp.x = clamp(at.x + r.x / max(r.z, .05) * lamp.z, -LAMP_MM, LAMP_MM);
+${IS_CURVED && !IS_NANO_5 ? '    lamp.y += 1.5 * at.y; // in Apple\'s pictures of these two the light is even from top to bottom\n' : IS_NANO_3 ? '    lamp.y += at.y;\n' : ''}    lamp.x = at.x;
     // Tilted, the face meets the light that the table gives back. One shift for the whole body keeps the fade down its front.
     vec3 face = turn[2] * sign(turn[2].z + 1e-4);
     lamp.y += smoothstep(.1, .5, abs(face.y)) * clamp(2. * face.y * face.z / max(2. * face.z * face.z - 1., .05) * lamp.z, -300., 300.);
-    float sheen = pow(max(dot(n, normalize(normalize(lamp - at) + toEye)), 0.), 7.);
-    steel = mix(steel, color * (.39 + .1 * sky + .16 * max(dot(n, toSun), 0.) + .52 * sheen), .9);
-    steel = mix(steel, 1. - .25 * exp(-(steel - .75) / .25), step(.75, steel));${IS_SEVENTH && IS_BLACK ? `
-    float down = own.y / HALF.y;
-    steel *= 1.15 - .24 * down - .3 * down * down; // the black one darkens much more towards its lower end` : IS_TUBE && !IS_CURVED ? `
-    steel *= 1. - .3 * smoothstep(.15, .7, abs(ownNormal.x)); // the rounded edges are darker` : IS_CURVED && !IS_NANO_5 ? `
-    float aside = abs(own.x) / HALF.x;
-    steel = upTo(max(.92, brightest(color) * .9), steel * (1.25 - .3 * aside * aside - .15 * pow(aside, 8.))); // brightest along the middle` : ''}${IS_NANO_5 ? `
-    steel += gleam(r, 1.5) * (.07 + .6 * grazing) + .16 * windowPane(r, SUN, vec2(.42, .3), .06);
-    // A tall lamp with a sharp right edge, which the curve draws as a stripe down the front. Fitted to Apple's picture of the silver one.
-    float side = r.x / max(r.z, .05);
-    float stripe = mix(mix(.9, 1.32, smoothstep(-.15, .1, side)), mix(1., .75, smoothstep(.15, .9, side)), smoothstep(.135, .15, side));
-    steel = upTo(max(.9, brightest(color) * .9), steel * mix(stripe, 1., smoothstep(.9, 2., abs(side)))); // so that the etching still shows` : ''}
+    float sheen = pow(max(dot(upright, normalize(normalize(lamp - at) + vec3(0., toEye.y, length(toEye.xz)))), 0.), 7.);
+    steel = mix(steel, color * (.39 + .1 * sky + .16 * max(dot(upright, normalize(normalize(SUN) * 130. - at)), 0.) + .52 * sheen), .9);
+    steel = mix(steel, 1. - .25 * exp(-(steel - .75) / .25), step(.75, steel));${IS_NANO_5 ? `
+    steel += gleam(r, 1.5) * (.07 + .6 * grazing) + .16 * windowPane(r, SUN, vec2(.42, .3), .06);` : ''}
+    // The spread across is that of a view from straight ahead. ${IS_CURVED ? 'Its bright places slide over the curve as the iPod turns' : 'It fades as the iPod turns'}.
+    float facing01 = abs(turn[2].z);
+    float ahead = ${IS_CURVED ? 'smoothstep(.05, .3, facing01)' : 'smoothstep(.5, .95, facing01)'};
+    float place = .5 + .5 * own.x * sign(turn[2].z) / HALF.x${IS_CURVED ? ` + ${IS_NANO_5 ? '.14' : '.45'} * turn[0].z * sign(turn[2].z)` : ''};${IS_TUBE && !IS_CURVED ? `
+    float edge = smoothstep(.15, .7, abs(ownNormal.x));
+    steel *= mix(1. + .2 * edge, 1. - .3 * edge, smoothstep(.8, 1., facing01)); // the rounded sides: darker from straight ahead, lighter when they turn to the viewer` : ''}${IS_NANO_5 ? `
+    // A tall lamp with a sharp right edge draws a stripe down the front. Fitted to Apple's picture of the silver one.
+    float side = .54 * (place - .5);
+    steel *= mix(1., mix(mix(.9, 1.32, smoothstep(-.15, .1, side)), mix(1., .75, smoothstep(.15, .9, side)), smoothstep(.135, .15, side)), ahead);` : ''}
+    steel *= mix(1., across(place), ahead) * down(.5 + .5 * own.y / HALF.y);${IS_TUBE && !IS_MINI && !IS_NANO_5 ? `
+    // Seen from the side, two lamps draw a light band along each edge.
+    steel *= mix(1., beside(.5 + .5 * own.z / HALF_DEPTH), smoothstep(.8, 1., abs(turn[0].z)) * step(.3, abs(ownNormal.x)));` : ''}
+${HAS_METAL_FRONT && IS_BLACK ? '    steel *= mix(.62, 1., smoothstep(.5, .95, facing01)); // Apple\'s black front darkens as it turns; the silver one hardly does\n' : ''}    steel = upTo(max(.92, brightest(color) * .9), steel); // so that the etching still shows
   }
 ` : ''}  gl_FragColor = vec4(mix(mix(plastic, steel, metal) * open, vec3(1., .3, .24), glow), 1.);
 }`;

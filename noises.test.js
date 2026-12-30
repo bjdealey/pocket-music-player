@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODELS } from './generation.js?v=4dcf7df8ad';
-import { noisesOf, samplesOf } from './noises.js?v=4dcf7df8ad';
+import { MODELS } from './generation.js?v=52e0ce77b6';
+import { noisesOf, samplesOf } from './noises.js?v=52e0ce77b6';
 
 const RATE = 48000;
 const energy = (samples) => samples.reduce((sum, sample) => sum + sample ** 2, 0) / RATE;

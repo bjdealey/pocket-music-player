@@ -1,7 +1,7 @@
 // The room that the iPod's shiny parts reflect: like the studio of Apple's product pictures, painted as the six inner sides of a box.
 const SIZE = 1024;
-// At the iPod's height, three walls fade from white to cool gray, so that its steel sides look as in Apple's product picture.
-const FADED = ['#dadbdd', '#d8d8db', '#d3d4d6', '#c6c7cb', '#b6b8bd', '#a6a9af'];
+// At the iPod's height, three walls fade so that its steel back and sides are as light as in Apple's pictures of the classic.
+const FADED = ['#d6d7da', '#d2d3d6', '#cecfd2', '#cacbce', '#c4c5c8', '#c0c1c4', '#b8b9bc'];
 
 function side(paint) {
   const canvas = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE });
@@ -25,7 +25,7 @@ function side(paint) {
 
 // The band at each end gives the steel its dark lines along the edges.
 const fadedWall = ({ fade }) => {
-  fade([...Array(5).fill(FADED[0]), ...FADED, ...Array(4).fill('#7f838b')], 0, 0, SIZE, SIZE);
+  fade([...Array(4).fill(FADED[0]), ...FADED, ...Array(4).fill('#7f838b')], 0, 0, SIZE, SIZE);
   fade(['#33363d', '#33363d00'], 0, 0, 110, SIZE, true);
   fade(['#33363d00', '#33363d'], SIZE - 110, 0, 110, SIZE, true);
 };
