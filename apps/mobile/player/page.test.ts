@@ -18,6 +18,8 @@ let page = '';
 let modules: Record<string, string> = {};
 let host = '';
 let loader = '';
+/** The scripts that a browser runs by itself and that are no modules, in their order. */
+let classic: string[] = [];
 
 /** Every script element of the page, as a browser ends them: at the first closing tag. */
 const scripts = () =>
@@ -44,7 +46,8 @@ beforeAll(() => {
     all.find((found) => found.attributes === attributes)?.text ?? '';
   modules = JSON.parse(textOf('type="application/json" id="modules"') || '{}');
   host = textOf('type="text/plain" data-host');
-  loader = textOf('type="module"');
+  classic = all.filter(({ attributes }) => attributes === '').map(({ text }) => text);
+  [loader = ''] = classic;
 });
 
 describe('the built page', () => {
@@ -114,8 +117,12 @@ describe("the site's script in the page", () => {
     expect(Object.keys(modules)).toEqual(expect.arrayContaining(names));
   });
 
-  test('is started by page.js, which is in the page word for word', () => {
+  test("is started by page.js, which is in the page word for word, before the site's first script", () => {
     expect(loader).toBe(`\n${readFileSync(join(__dirname, 'page.js'), 'utf8')}`);
+    expect(classic).toHaveLength(2);
+    expect(readFileSync(join(root, 'index.html'), 'utf8')).toContain(
+      `<script>${classic[1]}</script>`,
+    );
   });
 });
 
@@ -141,14 +148,18 @@ function start(
       let made = 0;
       globalThis.Blob = class { constructor(parts) { this.code = parts.join(''); } };
       URL.createObjectURL = (blob) => address(blob.code + '\\n//' + ++made);
+      let parsed;
       globalThis.document = {
         getElementById: (id) => (id === 'modules' ? { textContent: JSON.stringify(modules) } : null),
         querySelector: (selector) => (selector === 'script[data-host]' ? { textContent: host } : null),
+        addEventListener: (type, listener) => { parsed = listener; },
       };
+      globalThis.addEventListener = () => {};
       Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => null, setItem() {} } });
       if (oldSystem) delete Map.groupBy;
       globalThis.ran = [];
       await import(address(loader));
+      await parsed(); // as when the whole page is there
       ${after}
     `,
     { input },

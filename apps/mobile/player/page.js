@@ -1,36 +1,94 @@
-// The page's own script, put into it word for word. The page has no address to fetch anything from,
-// so this starts the site's script, and the modules it imports, from the text in the page, as blob:
-// addresses. See spec/interfaces.md, "The page".
+// The page's own script, put into it word for word, before the site's first script. It makes the one
+// object that goes on across a change of model, puts in what the app gave, and starts the site's
+// script, and the modules it imports, from the text in the page, as blob: addresses, since the page
+// has no address to fetch anything from. See spec/interfaces.md, "The page" and "The bridge".
 /* global document */
 
-// iOS has Map.groupBy only from 17.4, the app runs on 16.4, and the site's library.js uses it.
-Map.groupBy ??= (items, keyOf) => {
-  const groups = new Map();
-  let index = 0;
-  for (const item of items) {
-    const key = keyOf(item, index++);
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(item);
-  }
-  return groups;
-};
-
-const modules = JSON.parse(document.getElementById('modules').textContent);
-const IMPORTS = /(?<=\bfrom ')\.\/[^']+(?=')/g; // the pattern of the site's afresh.js
-
-// Makes the address that runs `text`, and puts into each import the address of its module. A module
-// is made once in a call, and the next call makes them all anew: that is how a change of model runs
-// them again. Works only while no two modules import each other.
-globalThis.remake = (text) => {
-  const made = new Map();
-  const addressOf = (code) => {
-    const ready = code.replace(IMPORTS, (name) => {
-      if (!made.has(name)) made.set(name, addressOf(modules[name.slice(2)]));
-      return made.get(name);
-    });
-    return URL.createObjectURL(new Blob([ready], { type: 'text/javascript' }));
+// In braces, so that the site's scripts see none of these names.
+{
+  // iOS has Map.groupBy only from 17.4, the app runs on 16.4, and the site's library.js uses it.
+  Map.groupBy ??= (items, keyOf) => {
+    const groups = new Map();
+    let index = 0;
+    for (const item of items) {
+      const key = keyOf(item, index++);
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(item);
+    }
+    return groups;
   };
-  return addressOf(text);
-};
 
-await import(globalThis.remake(document.querySelector('script[data-host]').textContent));
+  const said = new Set();
+
+  // A change of model makes the site's script and every module anew. This object is what stays.
+  const page = (globalThis.page = {
+    /** What the app put into the page, or null in a browser. */
+    fromApp: null,
+
+    /** To the app. A browser has none to send to, and keeps the messages for its tests. */
+    post(message) {
+      const sent = { v: 1, ...message };
+      const app = globalThis.ReactNativeWebView;
+      if (app?.postMessage) app.postMessage(JSON.stringify(sent));
+      else (globalThis.posted ??= []).push(sent);
+    },
+
+    /** The software runs. After a failed start it is not said. */
+    ready() {
+      if (said.has('ready') || said.has('script')) return;
+      said.add('ready');
+      page.post({ type: 'ready' });
+    },
+
+    /** Said once for each reason, without the error: its text could hold a song's name. */
+    failed(reason) {
+      if (said.has(reason)) return;
+      said.add(reason);
+      page.post({ type: 'failed', reason });
+    },
+  });
+
+  // An error once the software runs is not one of the start.
+  globalThis.addEventListener('error', () => {
+    if (!said.has('ready')) page.failed('script');
+  });
+
+  // The app's settings go where the site keeps its own, before the site's first script reads them.
+  const given = document.getElementById('from-app');
+  if (given) {
+    page.fromApp = JSON.parse(given.textContent);
+    try {
+      if (page.fromApp.site === null) localStorage.removeItem('ipod-1g');
+      else localStorage.setItem('ipod-1g', page.fromApp.site);
+    } catch (error) {
+      console.warn('Settings not put back:', error.message); // the site's defaults serve
+    }
+  }
+
+  // The modules and the site's script are after this one in the page.
+  document.addEventListener('DOMContentLoaded', () => {
+    const modules = JSON.parse(document.getElementById('modules').textContent);
+    const IMPORTS = /(?<=\bfrom ')\.\/[^']+(?=')/g; // the pattern of the site's afresh.js
+
+    // Makes the address that runs `text`, and puts into each import the address of its module. A
+    // module is made once in a call, and the next call makes them all anew: that is how a change of
+    // model runs them again. Works only while no two modules import each other.
+    globalThis.remake = (text) => {
+      const made = new Map();
+      const addressOf = (code) => {
+        const ready = code.replace(IMPORTS, (name) => {
+          if (!made.has(name)) made.set(name, addressOf(modules[name.slice(2)]));
+          return made.get(name);
+        });
+        return URL.createObjectURL(new Blob([ready], { type: 'text/javascript' }));
+      };
+      return addressOf(text);
+    };
+
+    const site = document.querySelector('script[data-host]').textContent;
+    return import(globalThis.remake(site)).catch((error) => {
+      console.warn('The player did not start:', error.message);
+      page.failed('script');
+    });
+  });
+}
