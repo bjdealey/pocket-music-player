@@ -49,8 +49,16 @@ export function createNoises(): Noises {
     await file.write(wav, { encoding: 'base64' });
     const source = { uri: file.uri };
     const voice = voices.get(name);
-    if (voice) for (const player of voice.players) player.replace(source);
-    else voices.set(name, createVoice(name, source));
+    if (!voice) {
+      voices.set(name, createVoice(name, source));
+      return;
+    }
+    for (const player of voice.players) {
+      // On Android a player that has ended still means to play, so a new source would sound at once
+      // (expo-audio's AudioModule.kt: `replace` leaves `playWhenReady` as it was).
+      player.pause();
+      player.replace(source);
+    }
   }
 
   async function fill(wavs: Partial<Record<NoiseName, string>>): Promise<void> {

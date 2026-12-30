@@ -26,6 +26,10 @@ function fakePlayer(first: { uri: string }) {
   let uri = first.uri;
   let sound = read(first);
   const number = players.length;
+  // As on Android, where a player that has ended still means to play until it is paused: a source
+  // it is given then sounds at once.
+  let playWhenReady = false;
+  const sounded = () => calls.push(`${number} play ${sound?.slice(12)}`);
   return {
     get uri() {
       return uri;
@@ -33,12 +37,17 @@ function fakePlayer(first: { uri: string }) {
     replace(source: { uri: string }) {
       uri = source.uri;
       sound = read(source);
+      if (playWhenReady) sounded();
     },
+    pause: jest.fn(() => {
+      playWhenReady = false;
+    }),
     seekTo: jest.fn(async (seconds: number) => {
       calls.push(`${number} seekTo ${seconds}`);
     }),
     play: jest.fn(() => {
-      calls.push(`${number} play ${sound?.slice(12)}`);
+      playWhenReady = true;
+      sounded();
     }),
     remove: jest.fn(),
   };
@@ -134,6 +143,18 @@ describe('load', () => {
     expect(played()).toEqual(['three']);
     expect(players).toHaveLength(before);
     for (const player of players) expect(player.remove).not.toHaveBeenCalled();
+  });
+
+  test('sounds nothing when another model is loaded after noises have played', async () => {
+    const noises = createNoises();
+    await noises.load('5', { click: wav('five'), selectDown: wav('select5') });
+    noises.make('click');
+    noises.make('selectDown');
+    await settle();
+    calls = [];
+    await noises.load('3', { click: wav('three'), selectDown: wav('select3') });
+    await settle();
+    expect(played()).toEqual([]);
   });
 
   test('ends with the model asked for last, when one is asked for while another loads', async () => {
