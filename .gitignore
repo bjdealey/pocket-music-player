@@ -41,6 +41,8 @@ credentials*.json
 apps/mobile/android/
 apps/mobile/ios/
 .expo/
+# Made from the site's files by apps/mobile/scripts/build-player.mjs
+apps/mobile/assets/player.html
 expo-env.d.ts
 
 # What the preview's flows leave: screenshots and Maestro's own logs

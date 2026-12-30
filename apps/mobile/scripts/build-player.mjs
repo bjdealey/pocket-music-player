@@ -1,17 +1,23 @@
 // @ts-check
-// Makes the player page from the site's files: one HTML file with the fronts' pictures in it and the
-// modules as JSON. It only reads the site. See spec/interfaces.md, "The page".
+// Makes the player page from the site's files: one HTML file with the fronts' pictures in it, the
+// modules as JSON, page.js to start them and a content policy that lets nothing be loaded from a
+// network. It only reads the site. See spec/interfaces.md, "The page".
+import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import edits from '../player/edits.mjs';
 
 const OURS = join(import.meta.dirname, '..', 'player');
+const SITE = join(import.meta.dirname, '..', '..', '..');
+/** Where the app takes the page from. git ignores it. */
+const PAGE = join(import.meta.dirname, '..', 'assets', 'player.html');
 /** The site's modules that player/ has one of its own for, by the same name. */
 const REPLACED = ['afresh.js', 'sound.js', 'spotify.js'];
 const VERSIONS = /\?v=[0-9a-f]+/g;
 const ICON_LINKS = /[ \t]*<link rel="(?:apple-touch-)?icon"[^>]*>\r?\n?/g; // the app has its own icon
 const PICTURES = /url\(([\w-]+\.webp)\)/g;
 const SCRIPT = '<script type="module">';
+const SCRIPTS = /<script([^>]*)>([\s\S]*?)<\/script>/g;
 
 /**
  * Makes each edit in the text of its file. The text it looks for has to be there exactly once, so
@@ -39,11 +45,30 @@ const asData = (/** @type {unknown} */ value) =>
   );
 
 /**
- * @param {object} paths
- * @param {string} paths.root the folder of the site, which is only read
- * @param {string} paths.out the HTML file to write
+ * Nothing from anywhere, but blob: modules, the page's own inline scripts by their hashes, inline
+ * styles, and pictures in the page.
+ * @param {string} html the page with all its scripts in it
  */
-export default function build({ root, out }) {
+function policyFor(html) {
+  const hashes = [...html.matchAll(SCRIPTS)]
+    // A browser runs a script with no type and a module. Any other type is only text.
+    .filter(([, attributes = '']) => !/\btype="(?!module")/.test(attributes))
+    .map(([, , code = '']) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`);
+  return [
+    "default-src 'none'",
+    `script-src blob: ${hashes.join(' ')}`,
+    "style-src 'unsafe-inline'",
+    'img-src data: blob:',
+  ].join('; ');
+}
+
+/**
+ * Jest runs this as its globalSetup, and gives it its own settings, which have neither path.
+ * @param {object} [paths]
+ * @param {string} [paths.root] the folder of the site, which is only read
+ * @param {string} [paths.out] the HTML file to write
+ */
+export default function build({ root = SITE, out = PAGE } = {}) {
   const read = (/** @type {string} */ name) =>
     readFileSync(join(root, name), 'utf8').replace(VERSIONS, '');
   const names = readdirSync(root)
@@ -66,8 +91,29 @@ export default function build({ root, out }) {
       ),
   };
   const data = `<script type="application/json" id="modules">${asData(modules)}</script>\n`;
+  const loader = readFileSync(join(OURS, 'page.js'), 'utf8');
   applyEdits(page, [
-    { file: 'index.html', find: SCRIPT, put: data + SCRIPT, why: 'the modules go before it' },
+    {
+      file: 'index.html',
+      find: SCRIPT,
+      put: `${data}<script type="text/plain" data-host>`,
+      why: "the modules go before the site's script, which stays text for page.js to start",
+    },
+    {
+      file: 'index.html',
+      find: '</body>',
+      put: `${SCRIPT}\n${loader}</script>\n</body>`,
+      why: 'page.js goes after what it reads',
+    },
+  ]);
+  const policy = policyFor(page['index.html']);
+  applyEdits(page, [
+    {
+      file: 'index.html',
+      find: '<head>',
+      put: `<head>\n<meta http-equiv="Content-Security-Policy" content="${policy}">`,
+      why: 'the policy has to be the first tag, to hold for all that follows',
+    },
   ]);
 
   mkdirSync(dirname(out), { recursive: true });

@@ -93,7 +93,8 @@ describe('the page', () => {
   });
 
   test("keeps the site's script, after the modules", () => {
-    expect(page.indexOf('<script type="module">')).toBeGreaterThan(page.indexOf('id="modules"'));
+    const script = page.indexOf('<script type="text/plain" data-host>');
+    expect(script).toBeGreaterThan(page.indexOf('id="modules"'));
   });
 });
 
