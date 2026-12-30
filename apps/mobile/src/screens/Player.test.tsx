@@ -1,0 +1,252 @@
+import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import * as Sentry from '@sentry/react-native';
+import { act, isHiddenFromAccessibility, render, screen } from '@testing-library/react-native';
+import { renderRouter } from 'expo-router/testing-library';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createElement } from 'react';
+import { Linking, useColorScheme } from 'react-native';
+import type { WebViewProps } from 'react-native-webview';
+import { readPage } from '../page/boot';
+import { Player } from './Player';
+
+jest.mock('../page/boot', () => ({ readPage: jest.fn() }));
+jest.mock('@sentry/react-native', () => ({
+  init: jest.fn(),
+  wrap: jest.fn((root) => root),
+  setTag: jest.fn(),
+  captureMessage: jest.fn(),
+}));
+jest.mock('../factory/report', () => ({ startReport: jest.fn() }));
+
+/** The props of the web view as the screen last rendered it. */
+const mockWebView = jest.fn<(props: WebViewProps) => void>();
+// The real one needs the phone's native part.
+jest.mock('react-native-webview', () => ({
+  WebView: (props: WebViewProps) => {
+    mockWebView(props);
+    const { createElement: element } = jest.requireActual<typeof import('react')>('react');
+    const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+    return element(View, { testID: 'web-view' });
+  },
+}));
+
+const PAGE = '<!doctype html><title>the player page</title>';
+const BASE_URL = 'https://player.invalid/';
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(readPage).mockResolvedValue(PAGE);
+  jest.mocked(useColorScheme).mockReturnValue('light');
+});
+
+async function show() {
+  await render(createElement(Player));
+}
+
+function webView(): WebViewProps {
+  const props = mockWebView.mock.lastCall?.[0];
+  if (!props) throw new Error('no web view was rendered');
+  return props;
+}
+
+/** The page sends a message, as `window.ReactNativeWebView.postMessage` does. */
+async function post(data: string) {
+  await act(() => {
+    webView().onMessage?.({ nativeEvent: { data } } as never);
+  });
+}
+
+const message = (type: string, more: object = {}) => JSON.stringify({ v: 1, type, ...more });
+
+const flat = (style: unknown): Record<string, unknown> =>
+  Object.assign({}, ...[style].flat(Infinity).filter(Boolean));
+
+describe('the page', () => {
+  test('is in a web view, from its text, with a base address of its own', async () => {
+    await show();
+    expect(webView().source).toEqual({ html: PAGE, baseUrl: BASE_URL });
+    expect(screen.getByTestId('player')).toContainElement(
+      screen.getByTestId('web-view', { includeHiddenElements: true }),
+    );
+  });
+
+  test('has no web view before the text is read', async () => {
+    jest.mocked(readPage).mockReturnValue(new Promise(() => {}));
+    await show();
+    expect(screen.getByTestId('player')).toBeTruthy();
+    expect(mockWebView).not.toHaveBeenCalled();
+  });
+
+  test('a page that can’t be read is reported by a code, without the error', async () => {
+    jest.mocked(readPage).mockRejectedValue(new Error('file:///music/A Song.mp3'));
+    await show();
+    expect(jest.mocked(Sentry.captureMessage).mock.calls.map(([text]) => text)).toEqual([
+      'Problem read-failed (other)',
+    ]);
+    expect(mockWebView).not.toHaveBeenCalled();
+  });
+});
+
+describe('the screen', () => {
+  test('is inside the safe area', async () => {
+    await show();
+    expect(screen.getByTestId('player').type).toBe('RNCSafeAreaView');
+  });
+
+  test.each([
+    ['light', 0],
+    ['dark', 1],
+  ] as const)('has the page’s background in %s mode', async (scheme, which) => {
+    const site = readFileSync(join(__dirname, '..', '..', '..', '..', 'index.html'), 'utf8');
+    const colors = /body \{[^}]*background: light-dark\((#\w+), (#\w+)\)/.exec(site)?.slice(1);
+    jest.mocked(useColorScheme).mockReturnValue(scheme);
+    await show();
+    expect(colors?.[which]).toBeTruthy();
+    expect(flat(screen.getByTestId('player').props.style).backgroundColor).toBe(colors?.[which]);
+    // Until the page has drawn, the screen's color shows through the web view.
+    expect(flat(webView().style).backgroundColor).toBe('transparent');
+  });
+
+  test('keeps the web view from screen readers, and nothing else', async () => {
+    await show();
+    await post(message('ready'));
+    const view = screen.getByTestId('web-view', { includeHiddenElements: true });
+    expect(isHiddenFromAccessibility(view)).toBe(true);
+    expect(isHiddenFromAccessibility(screen.getByTestId('player'))).toBe(false);
+    expect(isHiddenFromAccessibility(screen.getByTestId('player-ready'))).toBe(false);
+  });
+
+  test('the route / has it, without a header', async () => {
+    await renderRouter(join(__dirname, '..', 'app'));
+    expect(screen.getByTestId('player')).toBeTruthy();
+    const headers = screen.container.queryAll(({ type }) => type === 'RNSScreenStackHeaderConfig');
+    expect(headers.map(({ props }) => props.hidden)).toEqual([true]);
+  });
+});
+
+describe('player-ready', () => {
+  test('is there once the page has said ready, and not before', async () => {
+    await show();
+    expect(screen.queryByTestId('player-ready')).toBeNull();
+    await post(message('said', { text: 'Music' }));
+    expect(screen.queryByTestId('player-ready')).toBeNull();
+    await post(message('ready'));
+    expect(screen.getByTestId('player-ready').type).toBe('View');
+  });
+});
+
+describe('messages of the page', () => {
+  test('a bad one is dropped and counted', async () => {
+    await show();
+    await post('not JSON');
+    await post(message('ready', { v: 2 }));
+    await post(message('launch'));
+    expect(screen.queryByTestId('player-ready')).toBeNull();
+    expect(jest.mocked(Sentry.setTag).mock.calls).toEqual([
+      ['dropped_messages', 1],
+      ['dropped_messages', 2],
+      ['dropped_messages', 3],
+    ]);
+  });
+
+  test('a good one is not counted', async () => {
+    await show();
+    await post(message('ready'));
+    await post(message('atHome'));
+    expect(Sentry.setTag).not.toHaveBeenCalled();
+  });
+
+  test('nothing of a bad one is logged or sent', async () => {
+    const methods = ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const;
+    const logs = methods.map((method) => jest.spyOn(console, method));
+    await show();
+    await post(message('said', { text: 7, song: 'A Song' }));
+    for (const log of logs) expect(log).not.toHaveBeenCalled();
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    expect(jest.mocked(Sentry.setTag).mock.calls).toEqual([['dropped_messages', 1]]);
+    for (const log of logs) log.mockRestore();
+  });
+});
+
+describe('the web view’s limits', () => {
+  const OTHERS = [
+    'http://player.invalid/',
+    'http://example.com/',
+    'https://example.com/',
+    'https://player.invalid.example.com/',
+    'https://player.invalid/own-app.html',
+    'https://player.invalid/?next=https://example.com/',
+    'file:///data/user/0/com.bjdealey.pocketmusicplayer/files/library.json',
+    'intent://scan/#Intent;scheme=zxing;end',
+    'tel:123',
+    'about:blank',
+    'data:text/html,<p>x</p>',
+    'blob:https://player.invalid/0b7d',
+    'javascript:alert(1)',
+    'HTTPS://PLAYER.INVALID/',
+  ];
+
+  const mayLoad = (url: string) => webView().onShouldStartLoadWithRequest?.({ url } as never);
+
+  test('it loads the page’s own address, which iOS asks about at the start', async () => {
+    await show();
+    expect(mayLoad(BASE_URL)).toBe(true);
+  });
+
+  test.each(OTHERS)('it refuses %s', async (url) => {
+    await show();
+    expect(mayLoad(url)).toBe(false);
+  });
+
+  // The library asks the system to open an address that its own list doesn't pass, before the
+  // screen's handler is asked. So this is run with the library's own code.
+  test('no address is handed to the system to open', async () => {
+    const { createOnShouldStartLoadWithRequest } = jest.requireActual<{
+      createOnShouldStartLoadWithRequest: (
+        answer: (load: boolean, url: string) => void,
+        originWhitelist: WebViewProps['originWhitelist'],
+        handler: WebViewProps['onShouldStartLoadWithRequest'],
+      ) => (event: { nativeEvent: { url: string } }) => void;
+    }>('react-native-webview/lib/WebViewShared');
+    const canOpen = jest.spyOn(Linking, 'canOpenURL').mockResolvedValue(true);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const answer = jest.fn<(load: boolean, url: string) => void>();
+    await show();
+    const { originWhitelist, onShouldStartLoadWithRequest } = webView();
+    const ask = createOnShouldStartLoadWithRequest(
+      answer,
+      originWhitelist,
+      onShouldStartLoadWithRequest,
+    );
+    for (const url of OTHERS) ask({ nativeEvent: { url } });
+    expect(answer.mock.calls).toEqual(OTHERS.map((url) => [false, url]));
+    expect(canOpen).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  // With a handler for new windows, the library hands it the address and loads nothing.
+  test('a window that the page asks for is not opened', async () => {
+    const open = jest.spyOn(Linking, 'openURL');
+    await show();
+    const { onOpenWindow } = webView();
+    expect(onOpenWindow).toBeInstanceOf(Function);
+    onOpenWindow?.({ nativeEvent: { targetUrl: 'https://example.com/' } } as never);
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  test('it has no access to files', async () => {
+    await show();
+    expect(webView()).toMatchObject({
+      allowFileAccess: false,
+      allowFileAccessFromFileURLs: false,
+      allowUniversalAccessFromFileURLs: false,
+    });
+    expect(webView()).not.toHaveProperty('allowingReadAccessToURL');
+  });
+
+  test('the system’s text size doesn’t change the player’s screen', async () => {
+    await show();
+    expect(webView().textZoom).toBe(100);
+  });
+});
