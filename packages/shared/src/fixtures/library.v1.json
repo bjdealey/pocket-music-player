@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "songs": [
+    {
+      "id": "3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f",
+      "file": "music/3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f.m4a",
+      "name": "01 Low Tide.m4a",
+      "bytes": 4812093,
+      "hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "addedAt": 1798600000000,
+      "title": "Low Tide",
+      "artist": "Harbour Street",
+      "albumArtist": "Harbour Street",
+      "album": "Paper Lanterns",
+      "genre": "Alternative",
+      "composer": "M. Okafor",
+      "track": 1,
+      "disc": 1,
+      "seconds": 150.3,
+      "cover": "covers/2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae.jpg"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "file": "music/00000000-0000-4000-8000-000000000001.mp3",
+      "name": "untitled.mp3",
+      "bytes": 0,
+      "hash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "addedAt": 1798600000001.5,
+      "title": "untitled",
+      "artist": "Unknown Artist",
+      "albumArtist": "",
+      "album": "Unknown Album",
+      "seconds": 0,
+      "unplayable": true
+    }
+  ],
+  "adding": false
+}
