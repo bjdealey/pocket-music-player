@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import type { FromApp, PageSong, SongId } from '@pocket-music-player/shared';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { withData } from './boot';
+
+const mockFromModule = jest.fn<(asset: unknown) => unknown>();
+jest.mock('expo-asset', () => ({
+  Asset: { fromModule: (asset: unknown) => mockFromModule(asset) },
+}));
+jest.mock('../../assets/player.html', () => 'the player page');
+
+/** The page as Jest's globalSetup has just built it. */
+const built = readFileSync(join(__dirname, '..', '..', 'assets', 'player.html'), 'utf8');
+
+describe('readPage', () => {
+  const download = jest.fn<() => Promise<{ localUri: string }>>();
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockFromModule.mockReturnValue({ downloadAsync: download });
+  });
+
+  /** readPage as at a start of the app, with `text` in the file that the asset is copied to. */
+  function atStart(text: string) {
+    let files!: typeof import('expo-file-system');
+    let boot!: typeof import('./boot');
+    jest.isolateModules(() => {
+      files = jest.requireActual('expo-file-system');
+      boot = jest.requireActual('./boot');
+    });
+    const file = new files.File(files.Paths.cache, 'ExponentAsset-player.html');
+    file.write(text);
+    download.mockResolvedValue({ localUri: file.uri });
+    return { readPage: boot.readPage, file };
+  }
+
+  test('gives the text of the page that the app has as an asset', async () => {
+    const { readPage } = atStart(built);
+    expect(await readPage()).toBe(built);
+    expect(mockFromModule).toHaveBeenCalledWith('the player page');
+  });
+
+  test('reads it once, also for two that ask at the same time', async () => {
+    const { readPage, file } = atStart('<p>first</p>');
+    expect(await Promise.all([readPage(), readPage()])).toEqual(['<p>first</p>', '<p>first</p>']);
+    file.write('<p>second</p>');
+    expect(await readPage()).toBe('<p>first</p>');
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  test('reads it again after a read that failed', async () => {
+    const { readPage } = atStart('<p>page</p>');
+    download.mockRejectedValueOnce(new Error('no room'));
+    await expect(readPage()).rejects.toThrow('no room');
+    expect(await readPage()).toBe('<p>page</p>');
+    expect(download).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('withData', () => {
+  const NAMES = [
+    '</script><script>x()</script>',
+    '</SCRIPT >',
+    '<!--',
+    '<!--<script>',
+    '$&',
+    "$$ $` $' $1",
+    'line\u2028separator',
+    'paragraph\u2029separator',
+  ];
+
+  const songs: PageSong[] = NAMES.map((name, n) => ({
+    id: `song-${n}` as SongId,
+    title: name,
+    artist: name,
+    mainArtist: name,
+    album: name,
+    seconds: 200,
+    hasCover: false,
+  }));
+
+  const fromApp: FromApp = {
+    library: { own: true, songs, recent: songs.map(({ id }) => id), available: '12.3 GB' },
+    site: NAMES.join(''),
+    saved: null,
+    place: null,
+    now: null,
+  };
+
+  const OPENING = '<script type="application/json" id="from-app">';
+
+  /** What is in the block of the data, which a browser ends at the first closing tag. */
+  const blockOf = (page: string) => {
+    const found = /<script type="application\/json" id="from-app">(.*?)<\/script[\s/>]/is.exec(
+      page,
+    );
+    return found?.[1] ?? '';
+  };
+  const tags = (page: string) => (page.match(/<\/?script/gi) ?? []).length;
+
+  test('puts the block before every other script, and changes nothing else', () => {
+    const page = withData(built, fromApp);
+    const at = page.indexOf(OPENING);
+    expect(at).toBeGreaterThan(0);
+    expect(page.search(/<script/i)).toBe(at);
+    const end = page.indexOf('</script>', at) + '</script>\n'.length;
+    expect(page.slice(0, at) + page.slice(end)).toBe(built);
+  });
+
+  test('gives back every name as it was', () => {
+    expect(JSON.parse(blockOf(withData(built, fromApp)))).toEqual(fromApp);
+  });
+
+  test('adds no script tag but those of its own block', () => {
+    expect(tags(withData(built, fromApp))).toBe(tags(built) + 2);
+  });
+
+  test('has no <, U+2028 or U+2029 in the block', () => {
+    const block = blockOf(withData(built, fromApp));
+    expect(block).toContain('\\u003c');
+    expect(block).toContain('\\u2028');
+    expect(block).toContain('\\u2029');
+    expect(block).not.toMatch(/[<\u2028\u2029]/);
+  });
+
+  test("leaves the policy's hashes fitting the page's inline scripts", () => {
+    const page = withData(built, fromApp);
+    // What a browser would run: a script with no type, or a module.
+    const inline = [...page.matchAll(/<script([^>]*)>(.*?)<\/script>/gs)].filter(
+      ([, attributes = '']) => ['', 'type="module"'].includes(attributes.trim()),
+    );
+    expect(inline).toHaveLength(2);
+    const [, policy = ''] = /script-src blob: ([^;"]*)/.exec(page) ?? [];
+    expect(policy.split(' ')).toEqual(
+      inline.map(
+        ([, , code = '']) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`,
+      ),
+    );
+  });
+});

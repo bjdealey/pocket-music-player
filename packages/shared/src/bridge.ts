@@ -94,6 +94,18 @@ export type ToPage =
   | { type: 'motion'; alpha: number; beta: number; gamma: number; at: number }
   | { type: 'battery'; level: number; charging: boolean };
 
+/** What the app puts into the page before any of its scripts runs. It is not a message. */
+export type FromApp = {
+  library: PageLibrary;
+  /** The site's own settings, word for word. */
+  site: string | null;
+  saved: SavedPlayer | null;
+  /** The app's own place, newer than anything in `saved`. */
+  place: { index: number; id: SongId; seconds: number } | null;
+  /** What the app is playing or holds paused. */
+  now: { status: Status; list: SongId[]; source: SongId[]; sleepAt: number | null } | null;
+};
+
 /** What a message may hold at most. One that holds more is dropped whole. Lengths are of strings. */
 export const LIMITS = {
   /** A message from the page, as text. */
