@@ -20,7 +20,7 @@ The app has three parts. The decisions behind them are in `docs/adr/`.
 3. **The bridge.** Typed messages between the two, checked on both sides, in `packages/shared`.
 
 A trial on 2026-12-30 ran the site's page this way in Chromium: three models drew, one changed into another in place, and
-a library of 5,000 songs loaded and played its queue. It was not tried on a phone.
+a library of 5,000 songs loaded and its queue was made. It was not tried on a phone or in WebKit, which iPhones use.
 
 ## Requirements
 
@@ -37,15 +37,15 @@ a library of 5,000 songs loaded and played its queue. It was not tried on a phon
 - R1.6 The app is upright only. No system bar, notch or part of the app covers the model at any size but Fill Screen.
 - R1.7 Spotify is gone from the app: its menu row, its code and its addresses.
 - R1.8 Android's Back does what Menu does. On the main menu it leaves the app, and the music goes on.
-- R1.9 If the page's process ends, or the page does not start within 20 seconds, the app loads it again, once. If that
-  fails, it shows a screen that says so, with "Try again" and "Your music". The music goes on throughout.
+- R1.9 If the page's process ends, or the page does not start within 20 seconds, the app loads it again, once; a page that starts resets that count. The 20 seconds count only while the app is in front, and a page lost in the background is loaded when the app comes back. If the second try fails, a screen says so, with "Try again" and "Your music". The music goes on throughout, and the new page takes it over as it is.
 - R1.10 Where 3D graphics are missing, the site's own front picture shows, and the controls work on it.
+- R1.11 Two things differ from the site on purpose. A song starts at once, without the wait for the disk to spin up. And time that passed while the app was away counts only for the music and the Sleep Timer: the player isn't switched off by it.
 
 ### R2. Clicks you hear and feel
 
 - R2.1 The clicker, buttons, Hold and plugs make the site's noises for the model shown, made from the site's own figures.
 - R2.2 Each click of the wheel and each press of a button is felt too. At more than 20 clicks a second, some may be left out.
-- R2.3 Clicker "Off" silences the wheel's clicks. A switch on the "Your music" screen turns what is felt on or off.
+- R2.3 Clicker "Off" silences the wheel's clicks, and they are still felt. A switch on the "Your music" screen turns what is felt on or off. The third generation's buttons have no noise, as on the site.
 - R2.4 Noises never pause, lower or restart the music. In silent mode on iPhone the noises are silent only if the music
   is too: both follow one rule, that the player plays in silent mode.
 
@@ -55,22 +55,20 @@ a library of 5,000 songs loaded and played its queue. It was not tried on a phon
   else, Settings, Simulator, "Your Music" on the player opens the same screen.
 - R3.2 "Add files" opens the phone's file picker for several files at once. MP3, M4A (AAC, and ALAC where the phone can
   play it), FLAC and WAV are taken. Others are skipped, and the result says which and why.
-- R3.3 Files are copied into the app's own storage, one at a time, with progress and Cancel. What was added before Cancel
-  stays. The original is not touched.
+- R3.3 Files go into the app's own storage, one at a time, with progress and Cancel. What was added before Cancel stays. The original is not touched. The screen stays awake meanwhile. In the background adding may pause, and it goes on when the app comes back. If the app was ended, what was added is there, and a line says that adding was cut short.
 - R3.4 Title, artist, album artist, album, genre, composer, track and disc number, duration and cover come from the file.
   Without a title, the file's name is used; without an artist or album, "Unknown Artist" and "Unknown Album".
-- R3.5 A file that is already there (same size and same content hash) is not added twice.
-- R3.6 Too little space is found before a file is copied, and said plainly. A copy that fails leaves nothing behind.
+- R3.5 A file that is already there (same size and same SHA-256, worked out by the system from the file) is not added twice.
+- R3.6 Too little space is found before the app copies a file, and said plainly. A copy that fails leaves nothing behind, and neither do the copies that the phone's picker makes. (On iPhone the picker itself copies first; the app then moves that copy, so a song is never there twice.)
 - R3.7 Albums are in disc and track order, and the rest is sorted by the site's rules. "Recently Added" is a playlist with
   the 50 newest songs.
 - R3.8 Covers show on Now Playing, in Cover Flow, beside the menus and on the lock screen. A song without one shows what
   the site shows for it.
-- R3.9 The invented songs, with their covers and tunes, are there until the first own song is added, and come back when
-  the last one is removed.
+- R3.9 The invented songs, with their covers and tunes, are there until the first own song is added, and come back when the last one is removed. At either change, an invented song or own song that is playing stops, and playlists and ratings of the songs that went go too.
 - R3.10 The screen lists the songs, with search, and says how much space they take. A song, or all of them, can be removed
   after a question. If the playing song is removed, the next one plays, or the music stops.
 - R3.11 After songs are added or removed, the player shows the new library without a restart, and what is playing goes on
-  with its queue, less the songs removed.
+  with its queue, less the songs removed. On-The-Go, saved playlists and ratings stay, less those songs.
 
 ### R4. Playing
 
@@ -83,32 +81,29 @@ a library of 5,000 songs loaded and played its queue. It was not tried on a phon
   Unplugging the headphones pauses it.
 - R4.5 The player's volume, its volume limit and its fast forward and rewind act on the music. Its Sleep Timer stops the
   music on time, also while the phone is locked.
-- R4.6 The invented songs play by the same path as files, so all of R4 is true of them too. Their tunes are written as sound
-  files on the phone when they are needed.
-- R4.7 A file that cannot be played is skipped, and marked "Can't be played" on the "Your music" screen. If nothing in the queue
+- R4.6 The invented songs play by the same path as files, so all of R4 is true of them too. Their tunes are written as sound files on the phone when they are needed, and their covers come from the page.
+- R4.7 A file that cannot be played is skipped, and marked "Can't be played" on the "Your music" screen, until it does play. It is tried again each time its turn comes. If nothing in the queue
   can be played, the music stops.
 - R4.8 Settings that have no effect on the site's sound, such as EQ and Sound Check, have none here either.
 
 ### R5. What is kept
 
 - R5.1 Kept when the app closes or the page loads again: the model, colors, versions, sizes and tuning (as the site keeps
-  them), and also the volume, the player's settings, On-The-Go and saved playlists, ratings, clocks, and the queue with its
-  place.
+  them), and also the volume, the player's settings, On-The-Go and saved playlists, ratings, clocks, the chosen rows of the main and Music menus, and the queue with its place. The place is the real one, also after hours with the phone locked, to within 15 seconds. Not kept, as on the site: stopwatch times, the Screen Lock combination, and the fifth Nano's radio, walks and recordings.
 - R5.2 After a restart of the app the queue is there, paused.
 - R5.3 What is saved has a version number, and a later version of the app can read it. A file that cannot be read is set aside,
-  not deleted: the library is then built again from the music files that are there.
+  not deleted: the copy from the save before is tried, and then the library is built again from the music files that are there, with the same IDs.
 - R5.4 A crash while saving never loses the library.
 
 ### R6. Privacy
 
 - R6.1 No server and no account. The app itself connects only to Sentry, and the page to nothing at all.
-- R6.2 Crash reports hold no song, artist, album, playlist or file names, no paths, and no message of the bridge.
-- R6.3 "Your music" has a short text that says what is kept, where, and what a crash report holds.
+- R6.2 Crash reports hold no song, artist, album, playlist or file names, and no message of the bridge. Errors about files, tags and sound are reported only as a fixed code with the kind of file. A crash of the system's own code is sent by Sentry's native part as it is: it holds addresses in the program and the phone's model, and the app gives it no names.
+- R6.3 "Your music" has a short text that says what is kept, where, and what a crash report holds. It also says that alarms ring only while the app is open.
 
 ### R7. For everyone
 
-- R7.1 With a screen reader on, native buttons below the player do all the wheel and buttons do: Up, Down, Select, Menu,
-  Previous, Play or pause, Next, and Volume up and down. What the player's screen says is read out as it changes.
+- R7.1 With a screen reader on, or with "Show buttons" on in "Your music", native buttons below the player do all the wheel and buttons do: Up, Down, Select, Menu, Previous, Play or pause, Next, and Volume up and down. Up and Down turn the wheel by one row, whatever that does on the page shown; the volume buttons change only the volume, on every page. They stay in Fill Screen. What the player's screen says is read out as it changes.
 - R7.2 The player's own small screen keeps its size with the system's text size, as part of the picture; Large and Fill
   Screen enlarge it. All native text follows the system's size, up to the largest, with nothing cut off.
 - R7.3 Native screens follow light and dark mode, and meet WCAG 2.2 AA for contrast and 44 pt (iOS) or 48 dp (Android) for touch.
@@ -128,8 +123,7 @@ a library of 5,000 songs loaded and played its queue. It was not tried on a phon
 ## Tech stack
 
 Expo SDK 58, React Native, TypeScript strict, Expo Router. `react-native-webview`, `expo-audio`, `expo-file-system`,
-`expo-document-picker`, `expo-haptics`, `expo-sensors`, `expo-battery`, `expo-image-manipulator`, `expo-asset` and
-`expo-crypto`, each at the version Expo expects. `music-metadata` reads the files' tags. Sentry for crashes. iOS and Android versions are the
+`expo-document-picker`, `expo-haptics`, `expo-sensors`, `expo-battery`, `expo-image-manipulator`, `expo-asset`, `expo-keep-awake`, `expo-clipboard` and `expo-crypto`, each at the version Expo expects. `music-metadata` reads the files' tags. Sentry for crashes. iOS and Android versions are the
 lowest that this Expo SDK supports. No server.
 
 ## Commands
@@ -163,9 +157,9 @@ As the template: Prettier with single quotes and 100 columns, named exports, sma
 
 ```ts
 /** The songs handed to the phone's player: a few before the current one, more after it. */
-export function windowOf(list: readonly SongId[], index: number, repeat: Repeat): QueueWindow {
+export function windowOf(list: readonly SongId[], index: number): QueueWindow {
   const first = Math.max(0, index - SONGS_BEFORE);
-  return { first, songs: list.slice(first, index + SONGS_AFTER + 1), loops: repeat === 'all' };
+  return { first, songs: list.slice(first, index + SONGS_AFTER + 1) };
 }
 ```
 
@@ -176,12 +170,10 @@ export function windowOf(list: readonly SongId[], index: number, repeat: Repeat)
   controller with a fake audio player.
 - **The page** (Jest, `node` environment): the script against the site's real files; every edit found once; no `http` address left that
   the page could load; the replacement modules against the site's real `ipod.js`.
-- **The page in Chromium** (`apps/mobile/player/*.browser.test.mjs`, run with Playwright by `player:test`): every model
-  draws and takes a press. It runs on demand, not in CI, whose workflow has no browser.
-- **Smoke flows** (Maestro, on both systems for each push to `develop`): start to `player-ready`, start a song with the
-  buttons of R7.1, open "Your music".
+- **The page in browsers** (`player:test`, with Playwright): every model in every color starts, draws and takes a press, and its picture is compared with the site's own page in the same browser: at most 0.5% of the pixels may differ, outside the captions. A workflow of its own, `player-page.yml`, runs it in Chromium and WebKit for each pull request that touches the site or the page, and for each push to `develop`.
+- **Smoke flows** (Maestro, on both systems for each push to `develop`): start to `player-ready`, turn on "Show buttons" in "Your music", start a song with them, and see it named as playing.
 - **By hand on a phone, before inviting testers:** a list in `docs/device-check.md`: locked phone for 30 minutes,
-  headphone buttons, a call, noises over music, and the feel of the wheel.
+  headphone buttons, a call, noises over music, adding 100 files, and the feel of the wheel.
 - New logic is tested first. Each bug gets a failing test first.
 
 ## Boundaries
@@ -195,7 +187,7 @@ export function windowOf(list: readonly SongId[], index: number, repeat: Repeat)
 ## Success criteria
 
 1. Both smoke flows pass on the iOS simulator and the Android emulator.
-2. A test shows that all 15 models in all colors start in the page, and that the site's files are unchanged.
+2. `player-page.yml` passes for all 15 models in all colors in Chromium and WebKit, and a check shows that the site's files are unchanged.
 3. With 5,000 songs, the limits in `CONSTRAINTS.md` hold.
 4. Every requirement above has a test, or a line in `docs/device-check.md` where only a phone can show it.
 5. On the owner's phone, a queue plays for 30 minutes locked, and lock screen and headphone buttons work.
@@ -210,12 +202,14 @@ export function windowOf(list: readonly SongId[], index: number, repeat: Repeat)
 - Desktop, and a product site: a product of its own. The present site stays as it is.
 - An effect for EQ, Sound Check and Audio Crossfade.
 - Editing tags; making playlists outside the player; importing playlist files; adding whole folders.
+- Alarms that ring while the app is in the background: the page that rings them is stopped then.
 - CarPlay and Android Auto screens (their play buttons do work), widgets, and a watch app.
 
 ## Assumptions
 
 - The invented songs are replaced by the listener's own, not mixed with them.
-- The player's authentic waits, such as the disk spinning up, stay, since the app is to match the site.
+- Friends with an iPhone are added to the owner's App Store Connect team, so that they count as internal testers and no build waits for Apple's review. That is the owner's step.
+- A TestFlight build stops working after 90 days. From day 75 on, the iPhone app says so on "Your music", with the date.
 - "All their colors" and the versions are those the site has.
 - On iPhone, music in the app's storage counts in the phone's own backup. On Android the app's backup is off, because it would be over the limit.
 

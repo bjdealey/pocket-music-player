@@ -1,0 +1,164 @@
+[
+  {
+    "id": "D1",
+    "severity": "blocking",
+    "problem": "No bridge message carries the site's own settings (colors, sizes, tuning), so they are lost when the web view's storage is cleared",
+    "resolution": "`save` and `fromApp` now carry `site`, put back before any script runs; model compared as text"
+  },
+  {
+    "id": "D2",
+    "severity": "blocking",
+    "problem": "A long gap makes the site's clock finish songs, end the queue and switch the player off when the app comes back",
+    "resolution": "Edits take the clock from the site's code: it never ends a song, a step is at most 0.25 s, only the app's status moves on; tested with a 40-minute gap"
+  },
+  {
+    "id": "D3",
+    "severity": "blocking",
+    "problem": "New songs would empty On-The-Go, saved playlists and ratings, and save the loss",
+    "resolution": "They are put back by song ID, with no save in between (R3.11, interfaces)"
+  },
+  {
+    "id": "D4",
+    "severity": "blocking",
+    "problem": "A page loaded again while music plays would stop it and cancel the Sleep Timer",
+    "resolution": "`fromApp.now` hands over what plays; the page sends nothing about playing until the listener acts"
+  },
+  {
+    "id": "D5",
+    "severity": "major",
+    "problem": "The queue's place is written only by the page, which is stopped while locked",
+    "resolution": "The app writes place.json at each song, pause and 15 seconds; saves only on change"
+  },
+  {
+    "id": "D6",
+    "severity": "major",
+    "problem": "The app gets no titles, lengths or covers for the invented songs",
+    "resolution": "New `invented` message with songs, tunes and covers"
+  },
+  {
+    "id": "D7",
+    "severity": "major",
+    "problem": "The third generation has no button noises, and Clicker off would also stop what is felt",
+    "resolution": "`wavs` is partial; `noise` says separately what is heard and felt; checked for all 15 models"
+  },
+  {
+    "id": "D8",
+    "severity": "major",
+    "problem": "The smoke flow uses buttons that only a screen reader shows",
+    "resolution": "A \"Show buttons\" switch in Your music, for anyone, which the flow turns on"
+  },
+  {
+    "id": "D9",
+    "severity": "major",
+    "problem": "No gate compares the models with the site, and WebKit was never tried",
+    "resolution": "New workflow player-page.yml: every model and color in Chromium and WebKit against the site's page"
+  },
+  {
+    "id": "D10",
+    "severity": "major",
+    "problem": "Locked playback and quick noises rest on expo-audio, unproven on a phone",
+    "resolution": "The package's source was checked and that is recorded in ADR 0003 with a fallback for each; both are built first. What only a phone can prove stays a known risk: a phone build needs the owner's accounts"
+  },
+  {
+    "id": "D11",
+    "severity": "major",
+    "problem": "The pickers' copies use space unseen, and hashing in memory could end the app",
+    "resolution": "PickedFile defined; iPhone's copy is moved, Android read directly, leftovers deleted, hash worked out by the system"
+  },
+  {
+    "id": "D12",
+    "severity": "major",
+    "problem": "Alarms can't ring while the app is in the background",
+    "resolution": "Out of scope, and said on Your music"
+  },
+  {
+    "id": "D13",
+    "severity": "major",
+    "problem": "Volume and Up/Down used one message",
+    "resolution": "Own `volume` message; what Up and Down do is defined"
+  },
+  {
+    "id": "D14",
+    "severity": "major",
+    "problem": "Song names could reach Sentry through messages or native crashes",
+    "resolution": "Fixed codes only, whole texts replaced, files named by ID; the promise says what a native report holds"
+  },
+  {
+    "id": "D15",
+    "severity": "major",
+    "problem": "One reload for ever, and a clock that runs in the background",
+    "resolution": "A start resets the count; the clock runs only in front"
+  },
+  {
+    "id": "D16",
+    "severity": "major",
+    "problem": "iPhone friends can't get internal builds",
+    "resolution": "The owner adds them to the App Store Connect team (SPEC assumptions, ADR 0006)"
+  },
+  {
+    "id": "D17",
+    "severity": "major",
+    "problem": "Nothing said about the phone locking while songs are added",
+    "resolution": "Screen stays awake, adding goes on after coming back, an ended app says it was cut short"
+  },
+  {
+    "id": "D18",
+    "severity": "major",
+    "problem": "Building the library again would lose IDs, titles and order",
+    "resolution": "IDs come from file names; library.old.json is tried first"
+  },
+  {
+    "id": "D19",
+    "severity": "minor",
+    "problem": "Player methods lack seq, and move names a song only by index",
+    "resolution": "seq and id added"
+  },
+  {
+    "id": "D20",
+    "severity": "minor",
+    "problem": "The code sample would loop the window under Repeat All",
+    "resolution": "`loops` removed"
+  },
+  {
+    "id": "D21",
+    "severity": "minor",
+    "problem": "Fill Screen would hide a screen reader's buttons",
+    "resolution": "They stay"
+  },
+  {
+    "id": "D22",
+    "severity": "minor",
+    "problem": "Chosen menu rows aren't kept, and other losses aren't named",
+    "resolution": "Main and Music menus are kept, the rest is listed as not kept"
+  },
+  {
+    "id": "D23",
+    "severity": "minor",
+    "problem": "Unclear what happens when the first own song replaces the invented ones",
+    "resolution": "What plays stops, and lists and ratings of the songs that went go (R3.9)"
+  },
+  {
+    "id": "D24",
+    "severity": "minor",
+    "problem": "Unclear whether music waits for the disk",
+    "resolution": "No wait: R1.11. `playing` is what is wanted"
+  },
+  {
+    "id": "D25",
+    "severity": "minor",
+    "problem": "\"Can't be played\" would stay for ever, and failures would be invisible",
+    "resolution": "The mark goes when it plays; one Sentry event a session with format, code and count"
+  },
+  {
+    "id": "D26",
+    "severity": "minor",
+    "problem": "No reminder that TestFlight builds end after 90 days",
+    "resolution": "The iPhone app says so from day 75"
+  },
+  {
+    "id": "D27",
+    "severity": "minor",
+    "problem": "The content security policy would stop the page, and expo-audio may ask for the microphone",
+    "resolution": "Inline code by hash; recording off, and a test on the permissions"
+  }
+]

@@ -14,6 +14,12 @@ follows the app's clock. The system gets a window of the queue, not all of it, s
 The invented songs are rendered to WAV files, so that there is one path for all music. The player's noises are short WAV files too, made in the page
 from the site's figures and played by a few ready `expo-audio` players, with a haptic tap.
 
+Checked on 2026-12-30 in the source of `expo-audio` 58.0.12, not on a phone: `AudioPlaylist` uses `AVQueuePlayer` and ExoPlayer, has `add`, `skipTo`, `seekTo`, `loop`, `trackChanged`,
+and `setActiveForLockScreen` with next and previous, and on Android runs as a media service in the foreground.
+
+**This is the greatest risk of the product, and Gate 1 accepts it:** locked playback and the noises' delay can be proven only on a phone, and a build for a phone needs the owner's Expo and Apple accounts. So the
+player and the noises are built first, each behind a small interface of its own. If the playlist fails, `react-native-track-player` takes its place behind `Player`; if the noises are late, `react-native-audio-api` does behind `Noises`.
+
 ## Alternatives
 
 - **Playing in the page:** stops when the phone is locked.

@@ -33,6 +33,8 @@ Last reviewed: 2026-12-30, by the owner's merge of the spec PR.
 | Sorting and grouping 5,000 songs         | under 500 ms in Node                         | about 2 s on a slow phone                      | Vitest                   | every change, CI |
 | Library as sent to the page, 5,000 songs | at most 3 MB                                 | about 600 bytes a song                         | Vitest                   | every change, CI |
 
+The page is also compared with the site in Chromium and WebKit, for every model and color, by `player-page.yml`: at most 0.5% of the pixels may differ. The workflow has read-only permissions and no secrets.
+
 ## Checked on a phone
 
 These can't be measured in CI. They are lines in `docs/device-check.md`, for a phone about four years old.
@@ -58,12 +60,12 @@ iOS and 48 dp on Android.
 
 ## Security and privacy
 
-- The page may load nothing from a network: its content security policy allows only `data:` and `blob:`, and the web view refuses to go anywhere else.
+- The page may load nothing from a network: its content security policy allows its own inline code by hash, `data:` and `blob:`, and no address, and the web view refuses to go anywhere else.
 - Messages from the page are checked before use. The page never sends a path or an address, only song IDs that the app looks up.
 - Text from music files is data: it is never put into HTML or into code as is.
 - A tag parser reads at most 32 MB of tags and one cover of at most 20 MB from a file, and a file that breaks it is skipped or added without tags.
 - Sentry gets no song names, file names, paths or bridge messages; `sendDefaultPii` is off, and so are screenshots and view hierarchies.
-- The app asks for no permission but Android's notification one, which it needs to show its controls. It works if that is refused.
+- The app asks for no permission but Android's notification one, which it needs to show its controls. It works if that is refused. In particular `expo-audio`'s microphone and recording settings are off, and a test checks the permissions in the config that Expo makes.
 - No dependency with a known vulnerability of high or above in what the app ships (`pnpm audit --prod --audit-level high`), checked at review and before a release.
 
 ## Cost
