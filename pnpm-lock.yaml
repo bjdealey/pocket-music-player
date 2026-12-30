@@ -296,7 +296,13 @@ importers:
       react-native-worklets:
         specifier: 0.13.3
         version: 0.13.3(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
+      strtok3:
+        specifier: ^10.11.0
+        version: 10.11.0
     devDependencies:
+      '@babel/plugin-transform-dynamic-import':
+        specifier: ^7.29.17
+        version: 7.29.17(@babel/core@7.29.21(supports-color@8.1.1))
       '@jest/globals':
         specifier: ^30.0.0
         version: 30.5.2(supports-color@8.1.1)
@@ -622,6 +628,12 @@ packages:
 
   '@babel/plugin-transform-destructuring@7.29.17':
     resolution: {integrity: sha512-iebptXn9fRatXQ/t0TsrZXll2WOqnoGE4NnYmTTOIJ5rto5UQOy/UJ4zfwhk39DwEwl1wWgLd1I183H2SSB3Cw==}
+    engines: {node: '>=6.9.0'}
+    peerDependencies:
+      '@babel/core': ^7.0.0-0
+
+  '@babel/plugin-transform-dynamic-import@7.29.17':
+    resolution: {integrity: sha512-eFBofeV+TMF2mLxkyGWL3yTYqwjX43v5BP5i7lGEVbKZPupLOrQuHrz6KpAYq0JA5oMRYfgkdAQ/PtdZFa984w==}
     engines: {node: '>=6.9.0'}
     peerDependencies:
       '@babel/core': ^7.0.0-0
@@ -5393,6 +5405,11 @@ snapshots:
       '@babel/traverse': 7.29.20(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
+
+  '@babel/plugin-transform-dynamic-import@7.29.17(@babel/core@7.29.21(supports-color@8.1.1))':
+    dependencies:
+      '@babel/core': 7.29.21(supports-color@8.1.1)
+      '@babel/helper-plugin-utils': 7.29.17
 
   '@babel/plugin-transform-export-namespace-from@7.29.17(@babel/core@7.29.21(supports-color@8.1.1))':
     dependencies:
