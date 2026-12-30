@@ -49,6 +49,8 @@ export const test = base.extend<{ problems: string[] }>({
       // Every request but the first for the page: a second one would be the page loading itself again.
       await context.route('**/*', (route) => {
         const address = route.request().url();
+        // The page's own modules, in its memory. Chromium doesn't bring them here, but WebKit does.
+        if (address.startsWith('blob:')) return route.continue();
         if (address === ADDRESS && !served) {
           served = true;
           return route.fulfill({
