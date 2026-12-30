@@ -107,8 +107,9 @@ export class File {
     return hash.update(this.content(), 'latin1').digest('hex');
   }
 
-  async write(written: string | Uint8Array): Promise<void> {
-    const content = typeof written === 'string' ? written : Buffer.from(written).toString('latin1');
+  async write(written: string | Uint8Array, { encoding = 'utf8' } = {}): Promise<void> {
+    const text = typeof written === 'string' ? written : Buffer.from(written).toString('latin1');
+    const content = encoding === 'base64' ? atob(text) : text;
     needsFolder(this.uri);
     step('empty', this.key);
     files.set(this.key, '');
