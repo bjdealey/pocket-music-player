@@ -12,7 +12,8 @@ jest.mock('expo-audio', () => ({
   setAudioModeAsync: jest.fn(),
 }));
 
-const song = (n: number) => `demo:${n}` as SongId;
+/** A song of one's own, by number. */
+const song = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}` as SongId;
 const songs = (length: number) => Array.from({ length }, (_, i) => song(i));
 /** The sources of the songs from one number to another, both included. */
 const sources = (from: number, to: number) =>
@@ -93,6 +94,95 @@ describe('play', () => {
     expect(phone.calls).toEqual([]);
     expect(heard).toEqual([]);
     expect(player.now()).toBeNull();
+  });
+});
+
+describe('invented songs, whose files are made when they are needed', () => {
+  const invented = (from: number, to: number) =>
+    Array.from({ length: to + 1 - from }, (_, i) => `demo:${from + i}` as SongId);
+  const files = (from: number, to: number) => invented(from, to).map(lookup);
+  const list = invented(0, 22);
+  const queue = { source: list, list };
+
+  test('come to the phone 1 before the current one and 3 after it', () => {
+    const { phone, player } = setUp();
+    player.play(1, queue, 10, at());
+    expect(phone.sources).toEqual(files(9, 13));
+    expect(phone.calls).toEqual(['clear', 'skipTo 1', 'seekTo 0', 'play']);
+  });
+
+  test('are topped up when fewer than 2 are left ahead, and none is taken out in front', () => {
+    const { phone, player } = setUp();
+    player.play(1, queue, 0, at());
+    expect(phone.sources).toEqual(files(0, 3));
+    phone.finish(); // 2 are left ahead.
+    expect(phone.sources).toEqual(files(0, 3));
+    phone.finish(); // 1 is left.
+    expect(phone.sources).toEqual(files(0, 5));
+    expect(count(phone.calls, 'clear')).toBe(1);
+  });
+
+  test('are taken out at the end when the phone has gone back, so that 3 are left ahead', () => {
+    const { phone, player } = setUp();
+    player.play(1, queue, 0, at());
+    for (let played = 0; played < 4; played++) phone.finish(); // Song 4 of 0 to 7.
+    phone.skipTo(3); // As from the lock screen.
+    phone.report();
+    expect(phone.sources).toEqual(files(0, 6));
+    phone.skipTo(2);
+    phone.report();
+    expect(phone.sources).toEqual(files(0, 5));
+  });
+
+  test('are given anew for a song further back than the one before', () => {
+    const { phone, player, last: status } = setUp();
+    player.play(1, queue, 0, at());
+    for (let played = 0; played < 6; played++) phone.finish();
+    phone.calls.length = 0;
+    player.move(2, 2, `demo:2` as SongId, at());
+    expect(phone.calls).toEqual(['clear', 'skipTo 1', 'seekTo 0', 'play']);
+    expect(phone.sources).toEqual(files(1, 5));
+    expect(status()).toMatchObject({ index: 2, ended: false });
+  });
+
+  test('are sought out without a new list from the one before to the third after', () => {
+    const { phone, player } = setUp();
+    player.play(1, queue, 10, at());
+    phone.calls.length = 0;
+    player.move(2, 13, `demo:13` as SongId, at());
+    player.move(3, 12, `demo:12` as SongId, at());
+    // Back at song 12, the fourth song after it is taken out.
+    expect(phone.calls).toEqual([
+      ...['skipTo 4', 'seekTo 0', 'play'],
+      ...['skipTo 3', 'seekTo 0', 'play', 'remove 7'],
+    ]);
+  });
+
+  test('start the chosen one before the files of those after it are made', () => {
+    const phone = fakePlaylist();
+    const held: (readonly SongId[])[] = [];
+    const player = createPlayer(
+      // Each song asked for is listed among the phone's calls.
+      (id) => {
+        phone.calls.push(id);
+        return lookup(id);
+      },
+      phone,
+      (ids) => held.push(ids),
+    );
+    player.play(1, queue, 10, at());
+    const started = phone.calls.indexOf('play');
+    expect(
+      new Set(phone.calls.slice(0, started).filter((call) => call.startsWith('demo:'))),
+    ).toEqual(new Set(['demo:9', 'demo:10']));
+    // Then the next one first.
+    const after = phone.calls.slice(started + 1);
+    expect(after.indexOf('demo:11')).toBeLessThan(after.indexOf('demo:12'));
+    expect(phone.sources).toEqual(files(9, 13));
+    expect(held.at(-1)).toEqual(['demo:10', 'demo:11', 'demo:9', 'demo:12', 'demo:13']);
+    phone.finish();
+    // Also the one before, which may have made room for others and is then made again.
+    expect(held.at(-1)).toEqual(['demo:11', 'demo:12', 'demo:10', 'demo:13']);
   });
 });
 
