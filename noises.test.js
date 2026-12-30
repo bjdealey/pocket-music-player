@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODELS } from './generation.js?v=e4444c4459';
-import { noisesOf, samplesOf } from './noises.js?v=e4444c4459';
+import { MODELS } from './generation.js?v=2e05d5177a';
+import { noisesOf, samplesOf } from './noises.js?v=2e05d5177a';
 
 const RATE = 48000;
 const energy = (samples) => samples.reduce((sum, sample) => sum + sample ** 2, 0) / RATE;
@@ -23,16 +23,17 @@ test('every model has every noise, but the third has no buttons that move', () =
   }
 });
 
-test('all noises are equally loud, and never too loud to play', () => {
+test('the clickers are equally loud, and the case is much quieter than they are', () => {
+  const peak = (samples) => Math.max(...samples.map(Math.abs));
   for (const model of MODELS) {
-    const loud = noisesOf(model);
-    for (const name of ['click', 'press', 'hold', 'cableIn', 'earphonesIn']) {
-      if (!loud[name]) continue;
-      const samples = samplesOf(loud[name], RATE);
-      assert.ok(Math.abs(energy(samples) / 2.5e-5 - 1) < 0.01, `${model} ${name}`);
-      assert.ok(Math.max(...samples.map(Math.abs)) < 0.7, `${model} ${name}: ${Math.max(...samples.map(Math.abs))}`);
+    const { click, ...others } = noisesOf(model);
+    const clicker = samplesOf(click, RATE);
+    assert.ok(Math.abs(energy(clicker) / 2.5e-5 - 1) < 0.01 && peak(clicker) < 0.5, String(model));
+    for (const [name, parts] of Object.entries(others)) {
+      const samples = samplesOf(parts, RATE);
+      assert.ok(energy(samples) < energy(clicker) / 20 && peak(samples) < 0.12, `${model} ${name}: ${peak(samples)}`);
     }
-    if (loud.press) assert.ok(energy(samplesOf(loud.release, RATE)) < energy(samplesOf(loud.press, RATE)) / 2, String(model));
+    if (others.press) assert.ok(energy(samplesOf(others.release, RATE)) < energy(samplesOf(others.press, RATE)) / 2, String(model));
   }
 });
 
@@ -44,12 +45,13 @@ test('each clicker rings at the pitch measured for it', () => {
   }
 });
 
-test('a snap has its strength where it was measured, and fades in the time measured', () => {
-  const samples = samplesOf(noisesOf('nano').press, RATE);
-  const level = (from, to) => pitches.filter((hz) => hz >= from && hz < to).reduce((sum, hz) => sum + strength(samples, hz), 0);
-  assert.ok(level(500, 1000) > level(1000, 2000) && level(4000, 8000) > level(2000, 4000));
-  const [start, end] = [samples.slice(0, 0.014 * RATE), samples.slice(0.014 * RATE)];
-  assert.ok(energy(end) < 0.05 * energy(start));
+test('a press is a short snap with a low thump, and on a nano it comes up with a thud', () => {
+  const level = (samples, from, to) => pitches.filter((hz) => hz >= from && hz < to).reduce((sum, hz) => sum + strength(samples, hz), 0);
+  const [press, release] = ['press', 'release'].map((name) => samplesOf(noisesOf('nano')[name], RATE));
+  const late = press.slice(0.006 * RATE);
+  assert.ok(level(press, 3000, 12000) > 0.3 * level(press, 500, 1600));
+  assert.ok(level(late, 3000, 12000) < 0.05 * level(late, 500, 1600)); // only the thump is left after 6 ms
+  assert.ok(level(release, 3000, 12000) < 0.05 * level(release, 500, 1600));
 });
 
 test('a rate too low for the highest pitches still works', () => {
