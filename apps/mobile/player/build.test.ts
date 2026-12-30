@@ -107,6 +107,8 @@ describe('the modules in the page', () => {
       'invented.js',
       'playing.js',
       'following.js',
+      'own-songs.js',
+      'syncing.js',
     ];
     expect(Object.keys(modules).sort()).toEqual([...siteModules, ...added].sort());
   });
@@ -133,14 +135,14 @@ describe('the modules in the page', () => {
     const expected = JSON.parse(edited.stdout);
     for (const name of own) expect([name, modules[name]]).toEqual([name, expected[name]]);
     const changed = own.filter((name) => expected[name] !== withoutVersions(site(name)));
-    expect(changed).toEqual(['ipod.js', 'library.js', 'screen.js', 'screen5.js']);
+    expect(changed).toEqual(['covers.js', 'ipod.js', 'library.js', 'screen.js', 'screen5.js']);
     expect(modules['sound-site.js']).toBe(withoutVersions(site('sound.js')));
   });
 
   test('have the edits made in them', () => {
     expect(site('brands.js')).toContain('export async function loadSongs() {}');
     expect(modules['brands.js']).not.toContain('export async function loadSongs() {}');
-    expect(modules['brands.js']).toContain('return undefined; // none yet');
+    expect(modules['brands.js']).toContain("export { loadSongs } from './own-songs.js';");
   });
 
   test('are written with no < that could end the script', () => {

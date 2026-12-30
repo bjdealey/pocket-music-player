@@ -28,6 +28,15 @@ function followTimer(ipod, playing) {
   }
 }
 
+/**
+ * With no queue there is nothing to wait for, and no status will count the time away for the Sleep
+ * Timer.
+ */
+export function comeBack(ipod) {
+  followTimer(ipod, false);
+  globalThis.page.back();
+}
+
 /** Shows the song and place of a status, and whether it plays. */
 function take({ index, id, seconds, playing }) {
   const { ipod } = globalThis.host;
@@ -83,11 +92,7 @@ export function active(message) {
   // What was pressed since the app left is let go: the app's place holds.
   releaseAll(ipod);
   toldSoFar().seeking = false;
-  if (!ipod.queue) {
-    // Nothing to wait for, and no status will count the time away for the Sleep Timer.
-    followTimer(ipod, false);
-    return page.back();
-  }
+  if (!ipod.queue) return comeBack(ipod);
   ipod.queue.scrubbing = false;
   page.away = 'waiting';
 }

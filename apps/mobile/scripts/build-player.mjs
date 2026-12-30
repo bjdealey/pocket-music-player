@@ -32,9 +32,11 @@ const OWN = [
   'following.js',
   'host.js',
   'invented.js',
+  'own-songs.js',
   'playing.js',
   'sound.js',
   'spotify.js',
+  'syncing.js',
 ];
 const VERSIONS = /\?v=[0-9a-f]+/g;
 const ICON_LINKS = /[ \t]*<link rel="(?:apple-touch-)?icon"[^>]*>\r?\n?/g; // the app has its own icon
