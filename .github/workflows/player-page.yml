@@ -1,0 +1,69 @@
+name: player-page
+
+# Tests the page of all the models in the two browser engines, Chromium for Android's web view and
+# WebKit for the iPhone's, and checks that the site's files are as they are on main. It only reads
+# the repository.
+on:
+  pull_request:
+    paths:
+      # The site, which the page is made from.
+      - '*.js'
+      - index.html
+      - '*.webp'
+      # What makes the page and tests it.
+      - apps/mobile/player/**
+      - apps/mobile/scripts/build-player.mjs
+      - packages/shared/src/bridge.ts
+      - pnpm-lock.yaml
+      - .github/workflows/player-page.yml
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: player-page-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  site:
+    # A pull request into main is the owner's, and may change the site.
+    if: github.event_name == 'push' || github.base_ref == 'develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+      - run: node apps/mobile/scripts/check-site.mjs
+
+  browsers:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    # Without a graphics chip a model takes seconds to draw.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter ./apps/mobile exec playwright install --with-deps ${{ matrix.browser }}
+      - run: pnpm --filter ./apps/mobile player:test --project=${{ matrix.browser }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-${{ matrix.browser }}
+          path: |
+            apps/mobile/playwright-report
+            apps/mobile/test-results
+          if-no-files-found: ignore

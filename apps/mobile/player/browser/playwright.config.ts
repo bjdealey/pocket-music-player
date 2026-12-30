@@ -11,7 +11,13 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 45_000 },
   forbidOnly: Boolean(process.env.CI),
-  use: { viewport: { width: 390, height: 800 }, deviceScaleFactor: 2 }, // a phone's
+  // What player-page.yml uploads when a test fails: a report, with a picture of each failed page.
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: {
+    viewport: { width: 390, height: 800 }, // a phone's
+    deviceScaleFactor: 2,
+    screenshot: 'only-on-failure',
+  },
   projects: [
     {
       name: 'chromium',

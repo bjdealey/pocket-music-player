@@ -39,6 +39,7 @@
 !/.github/ISSUE_TEMPLATE/task.yml
 !/.github/workflows/ci.yml
 !/.github/workflows/mobile-preview.yml
+!/.github/workflows/player-page.yml
 !/.github/workflows/release.yml
 !/.github/workflows/sentry-issues.yml
 
