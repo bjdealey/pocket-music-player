@@ -15,12 +15,12 @@ const config: ExpoConfig = {
   // The stores know the app by this identifier, so it can't change after the first release.
   scheme: 'com.bjdealey.pocketmusicplayer',
   platforms: ['ios', 'android'],
-  orientation: 'default',
+  orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
   ios: {
     bundleIdentifier: 'com.bjdealey.pocketmusicplayer',
-    supportsTablet: true,
+    supportsTablet: false,
     // Apple's export-compliance question: the app only uses HTTPS and what the system provides.
     // Change it if the app adds encryption of its own.
     config: { usesNonExemptEncryption: false },
@@ -28,8 +28,34 @@ const config: ExpoConfig = {
   android: {
     package: 'com.bjdealey.pocketmusicplayer',
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', backgroundColor: '#1f3a5f' },
+    allowBackup: false,
+    // The one permission a person is asked for: without it Android shows no playback controls.
+    // expo-audio's plugin only adds it for recording.
+    permissions: ['android.permission.POST_NOTIFICATIONS'],
+    // Expo's template and the packages ask for these. The app uses none of them: files come from the
+    // system's picker, and the tilt needs no activity recognition.
+    blockedPermissions: [
+      'android.permission.ACTIVITY_RECOGNITION',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.RECORD_AUDIO',
+      'android.permission.SYSTEM_ALERT_WINDOW',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+    ],
   },
-  plugins: ['expo-router', ...sentryUpload],
+  plugins: [
+    'expo-router',
+    'expo-asset',
+    [
+      'expo-audio',
+      {
+        microphonePermission: false,
+        recordAudioAndroid: false,
+        enableBackgroundRecording: false,
+        enableBackgroundPlayback: true,
+      },
+    ],
+    ...sentryUpload,
+  ],
   // Which project at Expo this is. Empty until the owner has made one: setup says how.
   extra: product.mobile.expoProject ? { eas: { projectId: product.mobile.expoProject } } : {},
 };
