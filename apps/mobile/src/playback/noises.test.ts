@@ -22,7 +22,7 @@ let players: ReturnType<typeof fakePlayer>[] = [];
 
 /** A player that says what it sounds: the content of its file when it was given it. */
 function fakePlayer(first: { uri: string }) {
-  const read = ({ uri }: { uri: string }) => disk.files.get(uri.slice(uri.lastIndexOf('/') + 1));
+  const read = ({ uri }: { uri: string }) => disk.files.get(uri);
   let uri = first.uri;
   let sound = read(first);
   const number = players.length;
@@ -78,8 +78,11 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 describe('load', () => {
   test('writes each noise to the cache folder, in a file named after it', async () => {
     await createNoises().load('5', { click: wav('tick'), menuDown: wav('menu') });
-    expect([...disk.files.keys()].sort()).toEqual(['click.wav', 'menuDown.wav']);
-    expect(disk.files.get('click.wav')).toBe('RIFF\0\0\0\0WAVEtick');
+    expect([...disk.files.keys()].sort()).toEqual([
+      'file:///cache/click.wav',
+      'file:///cache/menuDown.wav',
+    ]);
+    expect(disk.files.get('file:///cache/click.wav')).toBe('RIFF\0\0\0\0WAVEtick');
     expect(players.map(({ uri }) => uri)).toContain('file:///cache/click.wav');
     expect(players.every(({ uri }) => uri.startsWith('file:///cache/'))).toBe(true);
   });
@@ -87,7 +90,7 @@ describe('load', () => {
   test('writes no file for a name that is not a noise', async () => {
     const wavs = { '../documents/library': wav('x'), song: wav('y'), hold: wav('hold') };
     await createNoises().load('5', wavs as Partial<Record<NoiseName, string>>);
-    expect([...disk.files.keys()]).toEqual(['hold.wav']);
+    expect([...disk.files.keys()]).toEqual(['file:///cache/hold.wav']);
     expect(players).toHaveLength(1);
   });
 
@@ -113,7 +116,7 @@ describe('load', () => {
     noises.make('selectDown');
     noises.make('hold');
     await settle();
-    expect([...disk.files.keys()]).toEqual(['hold.wav']);
+    expect([...disk.files.keys()]).toEqual(['file:///cache/hold.wav']);
     expect(played()).toEqual(['hold']);
     expect(reportProblem).toHaveBeenCalledTimes(1);
     expect(reportProblem).toHaveBeenCalledWith({ code: 'sound-failed', format: 'wav' });
@@ -121,7 +124,7 @@ describe('load', () => {
 
   test('leaves out a noise whose file cannot be written', async () => {
     disk.before = (_operation, name) => {
-      if (name === 'click.wav') throw new Error('No space left');
+      if (name === 'file:///cache/click.wav') throw new Error('No space left');
     };
     const noises = createNoises();
     await noises.load('5', { click: wav('tick'), hold: wav('hold') });
