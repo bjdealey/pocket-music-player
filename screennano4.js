@@ -1,15 +1,15 @@
 // What only the upright screens of the fourth and the fifth nano show, for the sixth generation's software on it: the pictures under the main menu, songs and
 // albums on two lines, Now Playing on a cover as wide as the screen, the choices over it, About, and messages. screen5.js draws the rest.
 // Places and colors were measured in the screens of Apple's guide, and About's in a photo; see section 3 of docs/ipod-nano-4-spec.md.
-import { START_LOGO } from './brands.js?v=0e409d6ae5';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=0e409d6ae5';
-import { IS_NANO_5 } from './generation.js?v=0e409d6ae5';
-import { VISIBLE_SONGS, current, dateText, nowPlaying, rowsOf, songsWithCovers, storage, timeText } from './ipod.js?v=0e409d6ae5';
-import { stepsOf } from './nano5.js?v=0e409d6ae5';
-import { PHOTOS, photoAt } from './photos.js?v=0e409d6ae5';
-import { BAR_HIGH, LINE, ROW, TITLE, backdrop, pictureOf } from './screen6.js?v=0e409d6ae5';
-import { once } from './screennano3.js?v=0e409d6ae5';
-import { measure } from './smooth.js?v=0e409d6ae5';
+import { START_LOGO } from './brands.js?v=422c1ba9dc';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=422c1ba9dc';
+import { IS_NANO_5 } from './generation.js?v=422c1ba9dc';
+import { VISIBLE_SONGS, current, dateText, nowPlaying, rowsOf, songsWithCovers, storage, timeText } from './ipod.js?v=422c1ba9dc';
+import { stepsOf } from './nano5.js?v=422c1ba9dc';
+import { PHOTOS, photoAt } from './photos.js?v=422c1ba9dc';
+import { BAR_HIGH, LINE, ROW, TITLE, backdrop, curvedBlue as rowBlue, pictureOf } from './screen6.js?v=422c1ba9dc';
+import { once } from './screennano3.js?v=422c1ba9dc';
+import { measure } from './smooth.js?v=422c1ba9dc';
 
 const PALE = [214, 215, 217];
 const GRAY = [120, 122, 126];
@@ -22,7 +22,7 @@ export const SONG_HIGH = 50;
 export const MENU = { ...ROW, size: 21 }; // the main menu's lettering, larger than the rest
 
 // The blue behind the selected row, as high as it is.
-export const rowBlue = (y, high = 30) => shaded([y, [158, 192, 217]], [y + 1, [107, 161, 199]], [y + 2, [81, 154, 207]], [y + 3, [76, 158, 218]], [y + high - 3, [50, 107, 197]], [y + high - 2, [30, 95, 177]], [y + high - 1, [72, 122, 181]]);
+export { rowBlue };
 
 export const middle = ({ text, fit }, words, y, style, color, from = 0, to = WIDTH) => {
   const fitted = fit(words, to - from - 8, style);

@@ -1,15 +1,15 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=0e409d6ae5';
-import { BODY, EYE, LCD, axes } from './view.js?v=0e409d6ae5';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=0e409d6ae5';
-import { GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_PHOTO, IS_TUBE } from './generation.js?v=0e409d6ae5';
-import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=0e409d6ae5';
-import { SPREAD } from './light.js?v=0e409d6ae5';
-import { mixed, paint } from './paint.js?v=0e409d6ae5';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=0e409d6ae5';
-import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP, fittingTints } from './ports3.js?v=0e409d6ae5';
-import { paintRoom } from './room.js?v=0e409d6ae5';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=0e409d6ae5';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=422c1ba9dc';
+import { BODY, EYE, LCD, axes } from './view.js?v=422c1ba9dc';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=422c1ba9dc';
+import { GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_PHOTO, IS_TUBE } from './generation.js?v=422c1ba9dc';
+import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=422c1ba9dc';
+import { SPREAD } from './light.js?v=422c1ba9dc';
+import { mixed, paint } from './paint.js?v=422c1ba9dc';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=422c1ba9dc';
+import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP, fittingTints } from './ports3.js?v=422c1ba9dc';
+import { paintRoom } from './room.js?v=422c1ba9dc';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=422c1ba9dc';
 
 const CAMERA_PLATE = { middle: [13, 29.6], wide: 5.2, high: 12.45, corner: 2.6 };
 const PRESS_MM = 0.6;

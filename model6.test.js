@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":6}' }, configurable: true });
-const { LAYOUT, buildParts } = await import('./model.js?v=0e409d6ae5');
-const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js?v=0e409d6ae5');
-const { VERSIONS, buttonDown, buttonUp, createIpod, current, press, rotate, rowsOf, switchVersion, tick } = await import('./ipod.js?v=0e409d6ae5');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=0e409d6ae5');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=0e409d6ae5');
-const { LIGHT, eachPixel, measure } = await import('./smooth.js?v=0e409d6ae5');
-const { BODY, LCD } = await import('./view.js?v=0e409d6ae5');
+const { LAYOUT, buildParts } = await import('./model.js?v=422c1ba9dc');
+const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js?v=422c1ba9dc');
+const { VERSIONS, buttonDown, buttonUp, createIpod, current, press, rotate, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=422c1ba9dc');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=422c1ba9dc');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=422c1ba9dc');
+const { LIGHT, eachPixel, measure } = await import('./smooth.js?v=422c1ba9dc');
+const { BODY, LCD } = await import('./view.js?v=422c1ba9dc');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const bounds = (...names) => [0, 1, 2].map((axis) => {
@@ -116,6 +116,50 @@ test('Cover Flow glides to the album that the wheel or Next chooses, and Select 
   for (let i = 0; i < 10; i++) tick(ipod, 0.1);
   assert.equal(current(ipod).id, 'nowPlaying');
   assert.equal(ipod.queue.list[ipod.queue.index].album, album);
+});
+
+test('Cover Flow stands where the films of real ones show it, and moves as they do', () => {
+  const ipod = createIpod();
+  open(ipod, 'Music', 'Cover Flow');
+  turn(ipod, 3);
+  tick(ipod, 1);
+  const words = draw(ipod);
+  const isWhite = (x, y) => (words[y * WIDTH + x] & 0xffffff) === 0xffffff;
+  // The chosen cover is 128 square; the near edges of the others are 104, 132 and 160 from the middle, and 130 high.
+  const highest = (x) => { let y = 21; while (isWhite(x, y)) y += 1; return y; };
+  assert.deepEqual([97, 160, 222].map(highest), [40, 40, 40]);
+  for (const x of [1, 29, 57]) assert.ok(Math.abs(highest(x) - 39) <= 1, `${x}: ${highest(x)}`);
+  assert.ok(isWhite(265, 41 - 3) && highest(262) <= 40);
+
+  // Turning to the songs and back starts fast and slows down. What is left after a time, as a part of half a turn:
+  press(ipod, 'select');
+  tick(ipod, 0.117);
+  assert.ok(Math.abs((1 - current(ipod).turned) * 180 - 43) < 3, `${current(ipod).turned}`);
+  tick(ipod, 0.5);
+  assert.equal(current(ipod).turned, 1);
+  press(ipod, 'menu');
+  assert.equal(current(ipod).closing.turned, 1);
+  tick(ipod, 0.334);
+  assert.ok(Math.abs(current(ipod).closing.turned * 180 - 23) < 3, `${current(ipod).closing.turned}`);
+  const top = draw(ipod).slice(0, WIDTH * 20);
+  tick(ipod, 1);
+  assert.equal(current(ipod).closing, null);
+  assert.deepEqual(draw(ipod).slice(0, WIDTH * 20), top); // the bar stays in front of what turns
+});
+
+test('Menu halfway through a turn goes back from there, and Select on again', () => {
+  const ipod = createIpod();
+  open(ipod, 'Music', 'Cover Flow');
+  press(ipod, 'select');
+  tick(ipod, 0.05);
+  const { turned } = current(ipod);
+  press(ipod, 'menu');
+  assert.equal(current(ipod).closing.turned, turned);
+  tick(ipod, 0.05);
+  const back = current(ipod).closing.turned;
+  assert.ok(back > 0 && back < turned);
+  press(ipod, 'select');
+  assert.equal(current(ipod).turned, back);
 });
 
 test('Select on Now Playing goes from the time to the place, the stars and shuffle, which the wheel changes', () => {

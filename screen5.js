@@ -3,21 +3,21 @@
 // The iPod photo and the nano have the same look on smaller screens, with places of their own; see section 3 of docs/ipod-photo-spec.md and
 // of docs/ipod-nano-spec.md. What only the nanos show is in screennano.js,
 // and what only the later ones show in screennano3.js, screennano4.js and screennano5.js.
-import { START_LOGO } from './brands.js?v=0e409d6ae5';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=0e409d6ae5';
-import { coverOf } from './covers.js?v=0e409d6ae5';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=0e409d6ae5';
-import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO } from './generation.js?v=0e409d6ae5';
-import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, isTall, noteOf, nowPlaying, rowsOf, rowsShown, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=0e409d6ae5';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=0e409d6ae5';
-import * as plain from './screen6.js?v=0e409d6ae5';
-import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=0e409d6ae5';
-import * as nano from './screennano.js?v=0e409d6ae5';
-import * as short from './screennano3.js?v=0e409d6ae5';
-import * as tall from './screennano4.js?v=0e409d6ae5';
-import * as own from './screennano5.js?v=0e409d6ae5';
-import * as last from './screen7.js?v=0e409d6ae5';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=0e409d6ae5';
+import { START_LOGO } from './brands.js?v=422c1ba9dc';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=422c1ba9dc';
+import { coverOf } from './covers.js?v=422c1ba9dc';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=422c1ba9dc';
+import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO } from './generation.js?v=422c1ba9dc';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, isTall, noteOf, nowPlaying, rowsOf, rowsShown, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=422c1ba9dc';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=422c1ba9dc';
+import * as plain from './screen6.js?v=422c1ba9dc';
+import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=422c1ba9dc';
+import * as nano from './screennano.js?v=422c1ba9dc';
+import * as short from './screennano3.js?v=422c1ba9dc';
+import * as tall from './screennano4.js?v=422c1ba9dc';
+import * as own from './screennano5.js?v=422c1ba9dc';
+import * as last from './screen7.js?v=422c1ba9dc';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=422c1ba9dc';
 export { HEIGHT, WIDTH };
 
 const THUMBS = PHOTOS_DOWN * PHOTOS_ACROSS; // small photos on one screen
@@ -117,6 +117,7 @@ export function draw(ipod) {
     const title = screen.game ? `${screen.game.balls}    ${screen.game.score}` : ipod.settings.timeInTitle === 'On' ? timeText(ipod, ipod.now()) : titleOf(screen);
     plain.drawTitle(pen, ipod, half ? plain.HALF : isSideways ? HEIGHT : WIDTH, isSideways || IS_NANO_5 && ipod.locked ? '' : title, (x, y) => enlarged(LOCK, IS_NANO_5 && !isSideways ? 8 : x, y, 1.1, [56, 58, 62]));
     if (ipod.walk?.on) tall.drawShoe(pen.shape, (isSideways ? HEIGHT : WIDTH) - 70, 5, [84, 86, 90]);
+    if (isSideways && !IS_NANO_5) plain.drawBarSigns(pen, ipod.settings);
     if (isSideways) centered(IS_NANO_5 ? timeText(ipod, ipod.now()) : titleOf(ipod.stack.at(screen.card ? -2 : -1)), 14, TITLE, 200);
   } else if (!HAS_METAL_FRONT) drawTitle();
   if (message && IS_CURVED) tall.drawMessage(pen, titleOf({ id: 'main' }), message, ipod.battery);
@@ -130,8 +131,8 @@ export function draw(ipod) {
     const { TYPING_ROWS, drawTyping } = IS_NANO_2 ? nano : last;
     drawList(rowsOf(ipod).slice(0, TYPING_ROWS), { selected: -1, top: 0 });
     drawTyping(pen, screen);
-  } else if (screen.id === 'coverFlow') plain.drawFlow(pen, ipod, screen);
-  else if (screen.card) plain.drawCard(pen, ipod, screen, rowsShown(screen));
+  } else if (screen.id === 'coverFlow') plain.drawFlow(pen, ipod, screen, scrolling, clock);
+  else if (screen.card) plain.drawFlow(pen, ipod, ipod.stack.at(-2) ?? screen, scrolling, clock, { card: screen, turned: screen.turned });
   else if (isTall(screen)) {
     const all = rowsOf(ipod).length;
     const scrolls = all > rowsShown(screen);
@@ -158,7 +159,7 @@ export function draw(ipod) {
   } else drawList(rowsOf(ipod), screen);
   if (!message && noteOf(ipod)) drawNote(noteOf(ipod), screen.id === 'tune' ? TUNE.note : LIST_Y + rowsOf(ipod).length * ROW_HEIGHT + NOTE_HIGH + 5);
   if (!message && screen.id === 'spotify') enlarged(SPOTIFY_LOGO, WIDTH / 2 - (IS_NANO ? 40 : 60), HEIGHT - (IS_NANO ? 30 : 54), IS_NANO ? 1 : 1.5, BLACK);
-  if (ipod.letter && !message) {
+  if (ipod.letter && !message && screen.id !== 'coverFlow') {
     const [left, top, size] = LETTER;
     shape([left, top, left + size, top + size], rounded(left, top, size, size, 10), [60, 64, 72], 0.8);
     text(ipod.letter.text, (WIDTH - measure(ipod.letter.text, BIG)) / 2, top + size * 0.75, WHITE, BIG);
@@ -331,13 +332,13 @@ export function draw(ipod) {
   }
 
   // Without an area to stay in, it stands in the middle.
-  function scrolling(string, y, area, style = LINE, color = BLACK) {
+  function scrolling(string, y, area, style = LINE, color = BLACK, { seconds = ipod.queue.shownFor, wait = SCROLL_WAIT, speed = SCROLL_SPEED } = {}) {
     const long = measure(string, style);
     const { x, wide } = area ?? (long < BARE.wide ? { x: (WIDTH - long) / 2, wide: long } : BARE);
     if (ipod.simulator.underlined) fill(Math.round(x), y + 3, Math.round(Math.min(long, wide)), 1, color);
     if (long <= wide) return text(string, x, y, color, style);
     const round = long + SCROLL_GAP;
-    const moved = Math.max((ipod.queue.shownFor % (SCROLL_WAIT + round / SCROLL_SPEED)) - SCROLL_WAIT, 0) * SCROLL_SPEED;
+    const moved = Math.max((seconds % (wait + round / speed)) - wait, 0) * speed;
     for (const start of [x - moved, x - moved + round]) {
       if (start < x + wide) eachPixel(string, style, (dx, dy, part) => { const at = Math.round(start) + dx; if (at >= x && at < x + wide) plot(at, y + dy, color, part); });
     }

@@ -1,10 +1,10 @@
 // What the sixth and seventh generations' screens show: menus on its left half, tilted covers, Cover Flow, and gray-blue screens for messages.
 // screen5.js draws the rest. Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-6g-spec.md.
-import { coverOf } from './covers.js?v=0e409d6ae5';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=0e409d6ae5';
-import { IS_NANO_3, IS_NANO_5, IS_CURVED, IS_SEVENTH } from './generation.js?v=0e409d6ae5';
-import { nowPlaying, rowsOf, songsWithCovers } from './ipod.js?v=0e409d6ae5';
-import { LIGHT, measure } from './smooth.js?v=0e409d6ae5';
+import { coverOf } from './covers.js?v=422c1ba9dc';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=422c1ba9dc';
+import { IS_NANO_5, IS_CURVED, IS_SEVENTH } from './generation.js?v=422c1ba9dc';
+import { nowPlaying, rowsOf, rowsShown, songsWithCovers } from './ipod.js?v=422c1ba9dc';
+import { LIGHT, measure } from './smooth.js?v=422c1ba9dc';
 
 const BOLD = 2.4; // of the second set of letters
 const styled = (size, weight = BOLD) => ({ size, weight, face: 'plain' });
@@ -26,6 +26,8 @@ const ROW_BLUES = {
   6: [[0, [145, 199, 235]], [1, [78, 155, 209]], [2, [64, 154, 217]], [20, [36, 105, 198]], [21, [44, 104, 182]], [22, [36, 77, 129]]],
 };
 export const rowBlue = (y) => shaded(...ROW_BLUES[IS_SEVENTH ? 7 : 6].map(([at, color]) => [y + at, color]));
+// The fourth and the fifth nano's.
+export const curvedBlue = (y, high = 30) => shaded([y, [158, 192, 217]], [y + 1, [107, 161, 199]], [y + 2, [81, 154, 207]], [y + 3, [76, 158, 218]], [y + high - 3, [50, 107, 197]], [y + high - 2, [30, 95, 177]], [y + high - 1, [72, 122, 181]]);
 
 // The bar along the top, whose signs keep their distance from its right end. "words" stand at the left.
 export function drawTitle({ fill, shape, text, fit }, ipod, wide, words, drawLock) {
@@ -49,15 +51,18 @@ export function drawTitle({ fill, shape, text, fit }, ipod, wide, words, drawLoc
   fill(x + 1, y + 1, Math.max(Math.round(ipod.battery.level * (across - 2)), 1), high - 2, isLow ? shaded([y + 1, [250, 170, 150]], [y + 8, [190, 30, 20]]) : shaded([y + 1, [196, 238, 160]], [y + 4, [150, 220, 104]], [y + 5, [96, 188, 48]], [y + 8, [120, 204, 70]]));
 }
 
-// Stands in for a cover that is missing or still to come: a note on light gray.
+// Stands in for a cover that is missing or still to come: a white note on blue-gray, or on dark gray from the fourth nano on.
 const blanks = new Map();
+const [BLANK, NOTE] = IS_CURVED ? [[[74, 75, 79], [40, 43, 47]], [[214, 218, 221], [160, 174, 190]]] : [[[152, 182, 198], [82, 118, 140]], [WHITE, [232, 240, 244]]];
 function blank(size) {
   if (!blanks.has(size)) {
+    const head = (x, y, cx, cy) => (Math.hypot(x - cx, (y - cy) * 1.25) - 0.095) / 1.1;
+    const stem = (x, y, left, top, bottom) => Math.max(left - x, x - left - 0.042, top - y, y - bottom);
+    const beam = (x, y) => Math.max(0.36 - x, x - 0.742, 0.236 - (x - 0.36) * 0.13 - y, y - 0.41 + (x - 0.36) * 0.12);
+    const note = (x, y) => Math.min(head(x, y, 0.297, 0.74), head(x, y, 0.647, 0.685), stem(x, y, 0.36, 0.24, 0.74), stem(x, y, 0.7, 0.2, 0.685), beam(x, y));
     const at = (x, y) => {
-      const head = (cx, cy) => Math.hypot((x - cx) * 0.85, y - cy) - 0.075;
-      const stems = Math.min(...[0.44, 0.7].map((left) => Math.max(Math.abs(x - left) - 0.018, Math.abs(y - 0.49) - 0.18)));
-      const away = Math.min(head(0.37, 0.68), head(0.63, 0.66), stems, Math.max(Math.abs(x - 0.57) - 0.148, Math.abs(y - 0.33 + (x - 0.57) * 0.1) - 0.045));
-      return mix(mix([238, 239, 241], [204, 206, 210], y), [158, 161, 167], Math.min(Math.max(0.5 - away * size, 0), 1));
+      const shade = Math.min(Math.max(0.5 - note(x - 0.008, y - 0.016) / 0.03, 0), 1) * 0.3;
+      return mix(mix(mix(...BLANK, y), BLACK, shade), mix(...NOTE, y), Math.min(Math.max(0.5 - note(x, y) * size, 0), 1));
     };
     blanks.set(size, Array.from({ length: size * size }, (_, i) => at(((i % size) + 0.5) / size, (Math.floor(i / size) + 0.5) / size)));
   }
@@ -65,44 +70,51 @@ function blank(size) {
 }
 export const pictureOf = (song, size) => (song && coverOf(song, size)) || blank(size);
 
-// A cover seen at a slant, with its reflection under it. "tops" and "highs" say where its left and right edges begin and how high they are.
-const slanted = new WeakMap(); // each cover as it was last drawn, because one that stands still is asked for in every frame
-function drawCover({ plot }, song, size, sides, tops, highs, reach = 50) {
-  const pixels = pictureOf(song, size);
+// A picture seen at a slant, with its reflection under it. "sides" is where its left and right edges are, "tops" and "highs" where each
+// begins and how high it is. The reflection starts with "part" of the picture's strength and fades over "reach" times its height, or over
+// 50 pixels.
+const slanted = new WeakMap(); // each picture as it was last drawn, because one that stands still is asked for in every frame
+function drawSlanted({ plot }, pixels, wide, { sides, tops, highs, part = 0.45, reach }) {
   const key = [sides, tops, highs].join();
-  if (slanted.get(pixels)?.key !== key) {
-    const dots = [];
-    slant((...dot) => dots.push(dot), pixels, size, sides, tops, highs, reach);
-    slanted.set(pixels, { key, dots });
-  }
-  for (const dot of slanted.get(pixels).dots) plot(...dot);
+  const last = slanted.get(pixels);
+  if (last?.key === key && last.dots) return last.dots.forEach((dot) => plot(...dot));
+  const dots = last?.key === key ? [] : undefined; // kept from the second time on
+  slanted.set(pixels, { key, dots });
+  slant(dots ? (...dot) => { dots.push(dot); plot(...dot); } : plot, pixels, wide, sides, tops, highs, part, reach);
 }
-function slant(plot, pixels, size, [left, right], tops, highs, reach) {
-  const last = size - 1;
-  const from = (x, y) => pixels[Math.min(Math.max(y, 0), last) * size + Math.min(Math.max(x, 0), last)];
-  const smooth = (x, y) => {
-    const [i, j] = [Math.floor(x), Math.floor(y)];
-    const [a, b, c, d] = [from(i, j), from(i + 1, j), from(i, j + 1), from(i + 1, j + 1)];
-    return [0, 1, 2].map((part) => (a[part] * (i + 1 - x) + b[part] * (x - i)) * (j + 1 - y) + (c[part] * (i + 1 - x) + d[part] * (x - i)) * (y - j));
-  };
+function slant(plot, pixels, wide, [left, right], tops, highs, strength, reaching) {
+  const deep = pixels.length / wide;
   // The nearer edge is the higher one, so what lies halfway across is not in the middle.
   const across = (x) => { const part = (x - left) / (right - left); return (part * highs[1]) / (highs[0] + (highs[1] - highs[0]) * part); };
-  for (let x = Math.floor(left); x < right; x++) {
+  const inside = (value, most) => Math.min(Math.max(value, 0), most);
+  for (let x = Math.max(Math.floor(left), 0); x < Math.min(right, Math.max(WIDTH, HEIGHT)); x++) {
     const part = (x + 0.5 - left) / (right - left);
-    const [top, high] = [tops, highs].map(([a, b]) => a + (b - a) * part);
+    const top = tops[0] + (tops[1] - tops[0]) * part;
+    const high = highs[0] + (highs[1] - highs[0]) * part;
     const side = Math.min(x + 1 - left, right - x, 1);
-    const [start, end] = [across(Math.max(x, left)) * size, across(Math.min(x + 1, right)) * size];
+    const [start, end] = [across(Math.max(x, left)) * wide, across(Math.min(x + 1, right)) * wide];
     const tries = Math.max(Math.ceil(end - start), 1); // where it is squeezed, one pixel takes in several
-    const color = (y) => {
-      const sums = [0, 0, 0];
-      for (let i = 0; i < tries; i++) smooth(start + ((i + 0.5) / tries) * (end - start) - 0.5, y * size - 0.5).forEach((value, at) => { sums[at] += value / tries; });
+    const color = (v) => {
+      const [y, sums] = [v * deep - 0.5, [0, 0, 0]];
+      const j = Math.floor(y);
+      const [upper, lower, down] = [inside(j, deep - 1) * wide, inside(j + 1, deep - 1) * wide, y - j];
+      for (let i = 0; i < tries; i++) {
+        const u = start + ((i + 0.5) / tries) * (end - start) - 0.5;
+        const [from, along] = [Math.floor(u), u - Math.floor(u)];
+        const [a, b] = [inside(from, wide - 1), inside(from + 1, wide - 1)];
+        const [p, q, r, t] = [pixels[upper + a], pixels[upper + b], pixels[lower + a], pixels[lower + b]];
+        for (let k = 0; k < 3; k++) sums[k] += ((p[k] * (1 - along) + q[k] * along) * (1 - down) + (r[k] * (1 - along) + t[k] * along) * down) / tries;
+      }
       return sums;
     };
     const bottom = top + high;
-    for (let y = Math.floor(top); y < bottom + reach; y++) {
-      const inside = Math.min(y + 1 - top, bottom - y, 1);
-      if (inside > 0) plot(x, y, color((y + 0.5 - top) / high), inside * side);
-      if (y + 1 > bottom) plot(x, y, color(1 - (y + 0.5 - bottom) / high), 0.45 * Math.max(1 - (y - bottom) / reach, 0) * Math.min(y + 1 - bottom, 1) * side);
+    const reach = reaching === undefined ? 50 : high * reaching;
+    // The bar along the top stays in front.
+    for (let y = Math.max(Math.floor(top), BAR_HIGH); y < Math.min(bottom + reach, HEIGHT); y++) {
+      const covered = Math.min(y + 1 - top, bottom - y, 1);
+      // It hides what is behind it, as if it were painted on white.
+      if (strength && y + 1 > bottom) plot(x, y, mix(WHITE, color(1 - (y + 0.5 - bottom) / high), strength * Math.max(1 - (y - bottom) / reach, 0)), Math.min(y + 1 - bottom, 1) * side);
+      if (covered > 0) plot(x, y, color((y + 0.5 - top) / high), covered * side);
     }
   }
 }
@@ -184,7 +196,7 @@ export function drawNowPlaying(pen, ipod, clock, scrolling) {
   const { text, shape } = pen;
   const { queue } = ipod;
   const song = nowPlaying(ipod);
-  drawCover(pen, song, 144, [10, 147], [33.7, 43.6], [142.6, 124.6]);
+  drawSlanted(pen, pictureOf(song, 144), 144, { sides: [10, 147], tops: [33.7, 43.6], highs: [142.6, 124.6] });
   const area = { x: 159, wide: 153 };
   [[song.title, 72, ROW, BLACK], [song.artist, 90, TITLE, DIM], [song.album, 108, TITLE, DIM]].forEach(([line, y, style, color]) => line && scrolling(line, y, area, style, color));
   const stars = ipod.ratings.get(song) ?? 0;
@@ -228,66 +240,126 @@ export function drawNowPlaying(pen, ipod, clock, scrolling) {
   text(left, 303 - measure(left, TIME), 218, BLACK, TIME);
 }
 
-// The front cover; how high the near edge of the others is, and the far one as a part of that, and how wide they look; how far the first of
-// them and the next ones are, and how much higher they stand; and the two lines.
+// Cover Flow, measured in films of real ones; see section 3 of docs/ipod-6g-spec.md. It is one scene in space, seen from FAR away with
+// the horizon halfway down: the chosen cover stands there as large as it is, and the others stand edge on beside it, a little further back.
 const FLOW_X = IS_NANO_5 ? HEIGHT / 2 : HALF; // the fifth nano's screen is longer
-const FLOW_SEEN = IS_NANO_5 ? 5 : 4; // albums to each side
-const FLOW = IS_CURVED ? { size: 128, top: 42, side: 132, far: 0.86, beside: 40, first: 84, next: 28, lift: -1, name: 206, artist: 224 } : { size: 124, top: 34, side: 100, far: 0.76, beside: 44, first: 88, next: 30, lift: 6, name: 212, artist: 230 };
-// Albums side by side, the one in the middle facing you. "at" is where the row has glided to.
-export function drawFlow(pen, ipod, { at }, hidden) {
-  const rows = rowsOf(ipod, { id: 'coverFlow' });
-  const middle = Math.round(at);
-  const near = [];
-  for (let i = Math.max(middle - FLOW_SEEN, 0); i <= Math.min(middle + FLOW_SEEN, rows.length - 1); i++) near.push(i);
-  near.sort((a, b) => Math.abs(b - at) - Math.abs(a - at));
-  for (const i of near) {
-    if (hidden && i === middle) continue;
-    const off = i - at;
-    const turned = Math.min(Math.abs(off), 1);
-    const x = FLOW_X + Math.sign(off) * (turned * FLOW.first + Math.max(Math.abs(off) - 1, 0) * FLOW.next);
-    const wide = FLOW.size + (FLOW.beside - FLOW.size) * turned;
-    const [far, close] = [FLOW.far, 1].map((part) => FLOW.size + (FLOW.side * part - FLOW.size) * turned);
-    const highs = off < 0 ? [close, far] : [far, close];
-    const base = FLOW.top + FLOW.size;
-    // The outer edge is nearer, so it reaches lower too.
-    const drop = (high) => base - (close - high) / 2 - FLOW.lift * turned;
-    drawCover(pen, rows[i].play[0], FLOW.size, [x - wide / 2, x + wide / 2], highs.map((high) => drop(high) - high), highs, 44);
-  }
-  const row = rows[middle];
-  if (!row || hidden) return;
-  pen.centered(row.label, FLOW.name, ROW);
-  pen.centered(row.play[0].artist, FLOW.artist, IS_CURVED ? LINE : TITLE, 288, IS_CURVED ? BLACK : DIM);
+const FLOW_Y = 120;
+const FAR = 160;
+const FLOW = { size: 128, top: -80, first: 102, next: 27.5, back: 61, seen: IS_NANO_5 ? 5 : 4, name: 204, artist: 222 };
+const MIRROR = IS_NANO_5 ? { part: 0.35, reach: 0.45 } : { part: 0.33, reach: 0.33 };
+const FLOW_NAME = styled(18.4);
+const FLOW_ARTIST = IS_CURVED ? styled(13.5, IS_NANO_5 ? 2 : LIGHT) : FLOW_NAME;
+const PASSING = { wait: 1.2, speed: 33 }; // how long a name too long for its place stands still, and how fast it moves
+
+// Draws an upright picture with its middle at x and z, turned round by "angle", 0 facing you. "top" is up from the horizon.
+function stand(pen, pixels, wide, { x, z, angle, top, ...mirror }) {
+  const ends = [-1, 1].map((end) => {
+    const [px, pz] = [x + (end * Math.cos(angle) * FLOW.size) / 2, z + (end * Math.sin(angle) * FLOW.size) / 2];
+    return { x: FLOW_X + (px * FAR) / pz, top: FLOW_Y + (top * FAR) / pz, high: (((pixels.length / wide) * FLOW.size) / wide) * (FAR / pz) };
+  });
+  if (ends[1].x - ends[0].x < 0.05) return;
+  drawSlanted(pen, pixels, wide, { sides: ends.map((end) => end.x), tops: ends.map((end) => end.top), highs: ends.map(({ high }) => high), ...mirror });
 }
 
-const CARD = { x: FLOW_X - 120, y: 28, wide: 240, head: 34, row: IS_NANO_3 || IS_CURVED ? 18 : 20 };
-// The back of an album in Cover Flow: its songs. It turns round while "turned" goes from 0 to 1.
-export function drawCard(pen, ipod, screen, visible) {
+// Albums side by side. "at" is where the row has glided to, and "flip" is the album that is turning round: { card, turned }.
+export function drawFlow(pen, ipod, screen, scrolling, clock, flip = screen.closing) {
+  const rows = rowsOf(ipod, { id: 'coverFlow' });
+  const { at } = screen;
+  const middle = Math.round(at);
+  const near = [];
+  for (let i = Math.max(middle - FLOW.seen, 0); i <= Math.min(middle + FLOW.seen, rows.length - 1); i++) near.push(i);
+  near.sort((a, b) => Math.abs(b - at) - Math.abs(a - at));
+  for (const i of near) {
+    const off = i - at;
+    const [beside, side] = [Math.min(Math.abs(off), 1), Math.sign(off)];
+    const place = { x: side * (beside * FLOW.first + Math.max(Math.abs(off) - 1, 0) * FLOW.next), z: FAR + beside * FLOW.back, angle: (-side * beside * Math.PI) / 2, top: FLOW.top };
+    const turned = flip && i === screen.selected ? flip.turned : 0;
+    if (turned) {
+      // It comes to half as far away, which shows its back twice as large.
+      place.z -= turned * (FAR / 2);
+      place.top += turned * (-FLOW.top - (FLOW_Y - CARD.y) / 2);
+      place.angle -= turned * Math.PI;
+    }
+    if (turned === 1) drawCard(pen, ipod, flip.card, scrolling, clock);
+    else if (turned > 0.5) stand(pen, cardPixels(ipod, flip.card, clock), CARD.wide, { ...place, angle: place.angle + Math.PI, part: 0, reach: 0 });
+    else stand(pen, pictureOf(rows[i].play[0], FLOW.size), FLOW.size, { ...place, ...MIRROR });
+  }
+  const row = rows[middle];
+  if (!row || flip && flip !== screen.closing) return;
+  if (ipod.letter) return drawLetter(pen, ipod.letter.text);
+  if (screen.shown > 0.3 && Math.abs(at - middle) < 0.02) cardPixels(ipod, { ...row.open, selected: 0, top: 0 }, clock); // ready before Select asks for it
+  const lines = [[row.label, FLOW.name, FLOW_NAME], [row.play[0].artist ?? '', FLOW.artist, FLOW_ARTIST]];
+  for (const [line, y, style] of lines) {
+    const wide = Math.min(measure(line, style), 2 * FLOW_X - 20);
+    scrolling(line, y, { x: FLOW_X - wide / 2, wide }, style, BLACK, { ...PASSING, seconds: screen.shown ?? 0 });
+  }
+}
+
+// In place of the names while the albums rush by.
+function drawLetter({ shape, text }, letter) {
+  const [x, y, size] = [FLOW_X - 22, 180, 44];
+  const box = [x - 3, y - 3, x + size + 4, y + size + 5];
+  shape(box, rounded(x, y + 1, size, size, 4), BLACK, 0.45, 3);
+  shape(box, rounded(x, y, size, size, 4), shaded([y, [250, 250, 250]], [y + size, [218, 219, 221]]));
+  const style = styled(35);
+  text(letter, FLOW_X - measure(letter, style) / 2, y + 33, [40, 41, 44], style);
+}
+
+// The back of an album: its songs.
+const CARD = { x: FLOW_X - 128, y: 28, wide: 256, high: 212, head: 44, row: 24, left: 12, title: 180, right: 244 };
+const CARD_NAME = styled(18.4);
+const CARD_ARTIST = styled(15, LIGHT);
+const CARD_ROW = styled(15.3);
+const CARD_HEAD = IS_CURVED ? [[0, [72, 108, 142]], [39, [114, 158, 182]], [42, [84, 124, 148]], [43, [66, 104, 128]]] : [[0, [80, 112, 138]], [2, [65, 105, 140]], [13, [63, 114, 164]], [38, [107, 155, 194]], [41, [79, 124, 160]], [43, [50, 91, 125]]];
+function drawCard(pen, ipod, screen, scrolling, clock) {
   const { shape, fill, text, fit } = pen;
   const rows = rowsOf(ipod, screen);
-  const at = ipod.stack.at(-2)?.selected ?? 0;
-  drawFlow(pen, ipod, { at }, true);
-  const open = Math.abs(Math.cos(screen.turned * Math.PI));
-  if (screen.turned < 0.5) {
-    const half = (FLOW.size / 2) * open;
-    if (half > 0.5) drawCover(pen, rows[0]?.start.song, FLOW.size, [FLOW_X - half, FLOW_X + half], [FLOW.top, FLOW.top], [FLOW.size, FLOW.size], 44);
-    return;
-  }
-  const [wide, high] = [CARD.wide * open, CARD.head + visible * CARD.row + 4];
-  const x = FLOW_X - wide / 2;
-  const box = [Math.floor(x) - 6, CARD.y - 4, Math.ceil(x + wide) + 6, CARD.y + high + 9];
-  shape(box, rounded(x, CARD.y + 3, wide, high, 2), BLACK, 0.4, 7);
-  shape(box, rounded(x, CARD.y, wide, high, 1), WHITE);
-  fill(Math.round(x), CARD.y, Math.round(wide), CARD.head, shaded([CARD.y, [112, 128, 146]], [CARD.y + CARD.head, [66, 76, 88]]));
-  if (screen.turned < 1) return;
-  text(fit(screen.card, CARD.wide - 16, TITLE), CARD.x + 8, CARD.y + 14, WHITE, TITLE);
-  text(fit(rows[0]?.start.song.artist ?? '', CARD.wide - 16, SMALL), CARD.x + 8, CARD.y + 28, [220, 226, 232], SMALL);
+  const visible = rowsShown(screen);
+  const { x, y: top, wide, high, head, row: rowHigh, left, title, right } = CARD;
+  fill(x, top, wide, high, WHITE);
+  fill(x, top, wide, head, shaded(...CARD_HEAD.map(([at, color]) => [top + at, color])));
+  text(fit(screen.card, right - left, CARD_NAME), x + left, top + 20, WHITE, CARD_NAME);
+  text(fit(rows[0]?.start.song.artist ?? '', right - left, CARD_ARTIST), x + left, top + 35, [226, 234, 240], CARD_ARTIST);
   rows.slice(screen.top, screen.top + visible).forEach((row, i) => {
-    const y = CARD.y + CARD.head + 2 + i * CARD.row;
+    const y = top + head + i * rowHigh;
+    const { song } = row.start;
     const isSelected = screen.top + i === screen.selected;
-    if (isSelected) fill(CARD.x, y, CARD.wide, CARD.row, shaded([y, [78, 155, 209]], [y + CARD.row - 1, [36, 105, 198]]));
+    const color = isSelected ? WHITE : BLACK;
+    if (isSelected) fill(x, y, wide, rowHigh, IS_CURVED ? curvedBlue(y, rowHigh) : rowBlue(y + 1));
+    else if (IS_NANO_5 && !((screen.top + i) % 2)) fill(x, y, wide, rowHigh, [236, 236, 237]);
     if (isSelected && Math.floor(ipod.flash * 8) % 2) return;
-    text(fit(row.label, CARD.wide - 16, TITLE), CARD.x + 8, y + CARD.row - 5, isSelected ? WHITE : BLACK, TITLE);
+    if (ipod.queue && song === nowPlaying(ipod)) shape([x + 2, y + 6, x + 11, y + 18], polygon([[x + 3.5, y + 8], [x + 9.5, y + 12], [x + 3.5, y + 16]]), color);
+    if (isSelected) scrolling(row.label, y + 17, { x: x + left, wide: title }, CARD_ROW, color, { ...PASSING, seconds: screen.shown ?? 0 });
+    else text(fit(row.label, title, CARD_ROW), x + left, y + 17, color, CARD_ROW);
+    const length = clock(song.seconds);
+    text(length, x + right - measure(length, CARD_ROW), y + 17, color, CARD_ROW);
   });
+  for (const edge of [x, x + wide - 1]) fill(edge, top + head, 1, high - head, [92, 96, 102], 0.8);
+  if (rows.length > visible && screen.rolled > 0) {
+    // Only while the songs move, and you can see through it.
+    const track = visible * rowHigh - 8;
+    const [thumb, from] = [(track * visible) / rows.length, top + head + 4 + (track * screen.top) / rows.length];
+    shape([x + 248, Math.floor(from) - 1, x + 254, Math.ceil(from + thumb) + 1], rounded(x + 249, from, 4, thumb, 2), BLACK, 0.55 * Math.min(screen.rolled / 0.2, 1));
+  }
+}
+// The same as a picture, for as long as it turns. Only the last one is kept.
+const kept = {};
+function cardPixels(ipod, card, clock) {
+  const key = [card.selected, card.top, ipod.queue && nowPlaying(ipod).title].join();
+  if (kept.songs !== card.songs || kept.key !== key) {
+    const pen = penFor(CARD_ROW, 0, IS_CURVED);
+    const cut = (line, y, { x, wide }, style, color) => pen.text(pen.fit(line, wide, style), x, y, color, style);
+    drawCard(pen, ipod, { ...card, rolled: 0 }, cut, clock);
+    Object.assign(kept, { songs: card.songs, key, pixels: Array.from({ length: CARD.wide * CARD.high }, (_, i) => pen.read(CARD.x + (i % CARD.wide), CARD.y + Math.floor(i / CARD.wide))) });
+  }
+  return kept.pixels;
+}
+
+// The fourth nano's signs at the left of the bar when it lies on its side.
+export function drawBarSigns({ shape }, { shuffle, repeat }) {
+  const across = shuffle !== 'Off' && repeat !== 'Off' ? 262 : 287;
+  const moved = ([left, top, right, bottom], away, ...rest) => shape([left - across, top - 20, right - across, bottom - 20], (x, y) => away(x + across, y + 20), ...rest);
+  drawSigns({ shape: moved, text: () => {} }, { shuffle, repeat });
 }
 
 export const DARK_BAR = 22;

@@ -1,7 +1,7 @@
 // Tools for drawing on the color screens: 320 x 240 pixels, 220 x 176 on the photo, 176 x 132 on the first nanos 240 x 320 on the fourth or 240 x 376 on the fifth, each one word with red in its lowest byte.
-import { distance } from './clock.js?v=0e409d6ae5';
-import { eachPixel, measure } from './smooth.js?v=0e409d6ae5';
-import { LCD } from './view.js?v=0e409d6ae5';
+import { distance } from './clock.js?v=422c1ba9dc';
+import { eachPixel, measure } from './smooth.js?v=422c1ba9dc';
+import { LCD } from './view.js?v=422c1ba9dc';
 
 export const { across: WIDTH, down: HEIGHT } = LCD;
 export const BLACK = [0, 0, 0];
@@ -48,6 +48,7 @@ export function penFor(style, margin, isTurned = false) {
     const at = (isTurned ? x * WIDTH + WIDTH - 1 - y : y * WIDTH + x) * 4;
     for (let i = 0; i < 3; i++) bytes[at + i] += (color[i] - bytes[at + i]) * Math.min(part, 1);
   };
+  const read = (x, y) => { const at = (isTurned ? x * WIDTH + WIDTH - 1 - y : y * WIDTH + x) * 4; return [bytes[at], bytes[at + 1], bytes[at + 2]]; };
   const colorOf = (color, x, y) => (typeof color === 'function' ? color(x, y) : color);
   const fill = (x, y, wide, high, color, part) => {
     for (let dy = 0; dy < high; dy++) for (let dx = 0; dx < wide; dx++) plot(x + dx, y + dy, colorOf(color, x + dx, y + dy), part);
@@ -84,5 +85,5 @@ export function penFor(style, margin, isTurned = false) {
     const fitted = fit(string, width, look);
     text(fitted, (across - measure(fitted, look)) / 2, y, color, look);
   };
-  return { words, plot, fill, shape, enlarged, text, fit, centered };
+  return { words, plot, read, fill, shape, enlarged, text, fit, centered };
 }

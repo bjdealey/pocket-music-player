@@ -1,13 +1,13 @@
 // Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first five iPod nanos. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=0e409d6ae5';
-import { NAME, modelOf, serialOf } from './brands.js?v=0e409d6ae5';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=0e409d6ae5';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=0e409d6ae5';
-import { hasCover } from './covers.js?v=0e409d6ae5';
-import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=0e409d6ae5';
-import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=0e409d6ae5';
-import { ALBUMS, PHOTOS } from './photos.js?v=0e409d6ae5';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=0e409d6ae5';
+import { createGame, movePaddle, serve, step } from './brick.js?v=422c1ba9dc';
+import { NAME, modelOf, serialOf } from './brands.js?v=422c1ba9dc';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=422c1ba9dc';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=422c1ba9dc';
+import { hasCover } from './covers.js?v=422c1ba9dc';
+import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=422c1ba9dc';
+import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=422c1ba9dc';
+import { ALBUMS, PHOTOS } from './photos.js?v=422c1ba9dc';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=422c1ba9dc';
 
 const HAS_LATER_NANO = IS_NANO_3 || IS_CURVED;
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
@@ -277,10 +277,11 @@ const UPDATE_SECONDS = 4;
 export const VISIBLE_ROWS = IS_NANO_5 ? 11 : IS_CURVED ? 10 : IS_NANO ? 6 : IS_MINI ? 5 : IS_PHOTO ? 7 : HAS_METAL_FRONT && !IS_NANO_3 ? 8 : HAS_COLOR ? 9 : 6;
 
 export const VISIBLE_SONGS = IS_NANO_5 ? 7 : 6;
+const CARD_ROWS = 7; // on the back of an album in Cover Flow
 const HAS_SONGS = ['songs', 'list', 'onTheGo', 'genius', 'albums', 'compilations'];
 // On the fourth and the fifth nano songs and albums take two lines, the main menu leaves room for pictures, and an album in Cover Flow lies on its side.
 export const isTall = ({ id, card }) => IS_CURVED && !card && HAS_SONGS.includes(id);
-export const rowsShown = (screen) => (IS_NANO && screen.id === 'clock' ? VISIBLE_CLOCKS : !IS_CURVED ? VISIBLE_ROWS : isTall(screen) ? VISIBLE_SONGS : screen.id === 'main' ? (IS_NANO_5 ? 9 : 7) : screen.id === 'effects' ? 16 : screen.card ? 9 : VISIBLE_ROWS);
+export const rowsShown = (screen) => (screen.card ? CARD_ROWS : IS_NANO && screen.id === 'clock' ? VISIBLE_CLOCKS : !IS_CURVED ? VISIBLE_ROWS : isTall(screen) ? VISIBLE_SONGS : screen.id === 'main' ? (IS_NANO_5 ? 9 : 7) : screen.id === 'effects' ? 16 : VISIBLE_ROWS);
 
 // From Rockbox. The rest of the wheel's feel is in tuning.js.
 export const COUNTS_PER_TURN = 96;
@@ -295,8 +296,11 @@ const RESTART_AFTER = 3;
 const VOLUME_BAR_SECONDS = 2;
 const LETTER_ROWS = 20; // how long a list must be to show letters, and for how long: estimated
 const LETTER_SECONDS = 0.7;
-const FLIP_SECONDS = 0.4; // an album turning round in Cover Flow; this and the gliding are estimated
-const GLIDE_RATE = 9;
+// Cover Flow, measured frame by frame in films of real ones. Everything starts fast and slows down with the fifth power of what is left.
+const FLIP_SECONDS = { open: IS_CURVED ? 0.93 : 0.47, close: 1 }; // an album turning round to its songs, and back
+const GLIDE_SECONDS = 0.95; // to the next album
+const ROLLED_SECONDS = 0.6; // how long the bar beside the songs stays: estimated
+const slowing = (seconds, all) => Math.max(1 - seconds / all, 0) ** 5; // the part that is left
 const GENIUS_SONGS = 25; // in a list that Genius makes, the usual number in iTunes
 const GENIUS_LEAST = 10; // other songs it needs; the real one wants them to be alike
 const MOST_MIXES = 12;
@@ -331,7 +335,7 @@ const buildLists = () => {
   return {
     songs: songRows(songs), playlists: groups(playlists), artists: groups(artists), albums: groups(byAlbum),
     ...Object.fromEntries(['genre', 'composer'].map((field) => [`${field}s`, groups(groupBy(albumOrder, field))])),
-    coverFlow: byAlbum.map(([name, list]) => ({ label: name, open: { id: 'list', title: 'Cover Flow', songs: list, card: name, turned: 0 }, play: list })),
+    coverFlow: byAlbum.map(([name, list]) => ({ label: name, open: { id: 'list', title: 'Cover Flow', songs: list, card: name, turned: 0, from: 0, seconds: 0 }, play: list })),
     compilations: groups(byAlbum.filter(([, list]) => list.some(({ artist }) => artist !== list[0].artist))),
     mixes: mixesOf(byAlbum),
     withCovers: byAlbum.map(([, [song]]) => song).filter(hasCover),
@@ -671,6 +675,11 @@ function open(ipod, screen) {
   if (screen.id === 'genius' && !screen.songs) Object.assign(current(ipod), ipod.genius); // the last one it made
   if (screen.id === 'brick') current(ipod).game = createGame();
   if (screen.id === 'coverFlow') current(ipod).at = 0; // the album in the middle, which glides to the selected one
+  if (screen.card) { // an album that was still turning back turns round again from there
+    const albums = ipod.stack.at(-2);
+    current(ipod).from = current(ipod).turned = albums.closing?.turned ?? 0;
+    albums.closing = null;
+  }
   if (screen.id === 'search') Object.assign(current(ipod), { typed: '', typing: true, at: 0 }); // "at" is the letter it is on
   if (screen.id === 'calendar') showDay(current(ipod), ipod.now());
   if (screen.id === 'alarmSound') select(current(ipod), Math.max(rowsOf(ipod).findIndex(({ label }) => label === screen.clock.alarm.sound), 0));
@@ -1054,6 +1063,7 @@ export function press(ipod, button) {
     }
     if (ipod.queue) showTime(ipod.queue);
     if (ipod.stack.length > 1) ipod.stack.pop();
+    if (screen.card) Object.assign(current(ipod), { closing: { card: screen, turned: screen.turned, from: screen.turned, seconds: 0 }, shown: 0 });
     if (screen.id === 'photo') select(current(ipod), screen.selected);
     return;
   }
@@ -1333,6 +1343,7 @@ export function turn(ipod, steps) {
     return;
   }
   const last = rowsOf(ipod).length - 1;
+  if (screen.card) screen.rolled = ROLLED_SECONDS;
   if (last >= 0) select(screen, clamp(screen.selected + steps, last));
 }
 
@@ -1369,6 +1380,28 @@ function showLetter(ipod) {
   ipod.letter = { text: first === '~' ? '#' : first.toUpperCase(), seconds: LETTER_SECONDS };
 }
 
+// How long a name has been shown, which starts it moving when it is too long.
+function show(screen, index, seconds) {
+  screen.shown = screen.showing === index ? screen.shown + seconds : 0;
+  screen.showing = index;
+}
+
+// The albums glide to the selected one, and the last one opened turns back.
+function flow(screen, seconds) {
+  if (screen.glide?.to !== screen.selected) {
+    const gap = Math.min(Math.max(screen.at - screen.selected, -6), 6); // from further away it starts nearer
+    screen.glide = { to: screen.selected, gap, seconds: 0 };
+  }
+  screen.glide.seconds += seconds;
+  screen.at = screen.selected + screen.glide.gap * slowing(screen.glide.seconds, GLIDE_SECONDS);
+  show(screen, Math.round(screen.at), seconds);
+  const { closing } = screen;
+  if (!closing) return;
+  closing.seconds += seconds;
+  closing.turned = closing.from * slowing(closing.seconds, FLIP_SECONDS.close);
+  if (!closing.turned) screen.closing = null;
+}
+
 export function tick(ipod, seconds) {
   tickHolds(ipod, seconds);
   if (!ipod.booting && !cableMessage(ipod)) ring(ipod);
@@ -1400,11 +1433,13 @@ export function tick(ipod, seconds) {
     if (ipod.lit) ipod.litSeconds = Math.max(ipod.litSeconds, 1); // it stays lit; estimated
     if (screen.seconds >= parseInt(ipod.settings.slideTime, 10)) nextSlide(ipod, screen, 1); // never when set to Manual
   }
-  if (screen.id === 'coverFlow') {
-    const gap = Math.min(Math.max(screen.selected - screen.at, -6), 6); // from further away it starts nearer
-    screen.at = Math.abs(gap) < 0.004 ? screen.selected : screen.selected - gap * Math.exp(-GLIDE_RATE * seconds);
+  if (screen.id === 'coverFlow') flow(screen, seconds);
+  if (screen.card) {
+    screen.seconds += seconds;
+    screen.turned = 1 - (1 - screen.from) * slowing(screen.seconds, FLIP_SECONDS.open);
+    screen.rolled = Math.max((screen.rolled ?? 0) - seconds, 0);
+    show(screen, screen.selected, seconds);
   }
-  if (screen.card) screen.turned = Math.min(screen.turned + seconds / FLIP_SECONDS, 1);
   if (ipod.lit) ipod.artSeconds += seconds; // the pictures beside the menus keep still in the dark
 
   if (ipod.sleepLeft && (ipod.sleepLeft -= seconds) <= 0) return powerOff(ipod);
