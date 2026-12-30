@@ -6,10 +6,16 @@
 // with `overwrite` deletes the target before it renames (ios/FileSystemPath.swift and
 // android/.../fsops/CopyMoveStrategy.kt). Without `overwrite`, and for rename, a target that exists
 // is an error.
+//
+// Files are known by their path in the document folder, such as `covers/a.jpg`, and by their whole
+// address outside it. Bytes are kept as a text of one character for each.
+import { createHash } from 'node:crypto';
 
 export type Operation = 'read' | 'empty' | 'write' | 'remove' | 'rename';
 
 const files = new Map<string, string>();
+/** The folders that were made. The document and the cache folder are there from the start. */
+const folders = new Set<string>();
 
 export const disk = {
   files,
@@ -24,6 +30,7 @@ export const disk = {
 
   reset(): void {
     files.clear();
+    folders.clear();
     disk.steps = [];
     disk.left = Infinity;
     disk.room = Infinity;
@@ -51,13 +58,27 @@ function step(operation: Operation, name: string): void {
 
 const used = () => [...files.values()].reduce((sum, content) => sum + content.length, 0);
 
-export const Paths = { document: 'file:///documents' };
+export const Paths = { document: 'file:///documents', cache: 'file:///cache' };
+
+const keyOf = (uri: string) =>
+  uri.startsWith(`${Paths.document}/`) ? uri.slice(Paths.document.length + 1) : uri;
+const parentOf = (uri: string) => uri.slice(0, uri.lastIndexOf('/'));
+const there = (folder: string) =>
+  folder === Paths.document || folder === Paths.cache || folders.has(folder);
+
+function needsFolder(uri: string): void {
+  if (!there(parentOf(uri))) throw new Error(`No folder for ${keyOf(uri)}`);
+}
 
 export class File {
   uri: string;
 
-  constructor(folder: string, name: string) {
-    this.uri = `${folder}/${name}`;
+  constructor(...parts: string[]) {
+    this.uri = parts.join('/');
+  }
+
+  private get key(): string {
+    return keyOf(this.uri);
   }
 
   get name(): string {
@@ -66,52 +87,94 @@ export class File {
 
   get exists(): boolean {
     if (disk.left <= 0) throw new Error('The app has ended');
-    return files.has(this.name);
+    return files.has(this.key);
   }
 
   private content(): string {
-    const content = files.get(this.name);
-    if (content === undefined) throw new Error(`No file ${this.name}`);
+    const content = files.get(this.key);
+    if (content === undefined) throw new Error(`No file ${this.key}`);
     return content;
   }
 
   async text(): Promise<string> {
-    step('read', this.name);
+    step('read', this.key);
     return this.content();
   }
 
-  async write(content: string): Promise<void> {
-    step('empty', this.name);
-    files.set(this.name, '');
+  async digest(algorithm: 'SHA-256'): Promise<string> {
+    step('read', this.key);
+    const hash = createHash(algorithm.replace('-', '').toLowerCase());
+    return hash.update(this.content(), 'latin1').digest('hex');
+  }
+
+  async write(written: string | Uint8Array): Promise<void> {
+    const content = typeof written === 'string' ? written : Buffer.from(written).toString('latin1');
+    needsFolder(this.uri);
+    step('empty', this.key);
+    files.set(this.key, '');
     const room = disk.room - used();
     for (const end of [Math.floor(content.length / 2), content.length]) {
-      step('write', this.name);
-      files.set(this.name, content.slice(0, Math.max(0, Math.min(end, room))));
+      step('write', this.key);
+      files.set(this.key, content.slice(0, Math.max(0, Math.min(end, room))));
       if (end > room) throw new Error('No space left');
     }
   }
 
   delete(): void {
     this.content();
-    step('remove', this.name);
-    files.delete(this.name);
+    step('remove', this.key);
+    files.delete(this.key);
+  }
+
+  private relocate(uri: string): void {
+    const content = this.content();
+    if (files.has(keyOf(uri))) throw new Error(`${keyOf(uri)} exists`);
+    needsFolder(uri);
+    step('rename', this.key);
+    files.delete(this.key);
+    files.set(keyOf(uri), content);
+    this.uri = uri;
   }
 
   rename(newName: string): void {
-    const content = this.content();
-    if (files.has(newName)) throw new Error(`${newName} exists`);
-    step('rename', this.name);
-    files.delete(this.name);
-    files.set(newName, content);
-    this.uri = `${this.uri.slice(0, this.uri.lastIndexOf('/'))}/${newName}`;
+    this.relocate(`${parentOf(this.uri)}/${newName}`);
   }
 
   async move(to: File, { overwrite = false } = {}): Promise<void> {
     this.content();
-    if (files.has(to.name)) {
-      if (!overwrite) throw new Error(`${to.name} exists`);
+    if (files.has(to.key)) {
+      if (!overwrite) throw new Error(`${to.key} exists`);
       to.delete();
     }
-    this.rename(to.name);
+    this.relocate(to.uri);
+  }
+}
+
+export class Directory {
+  uri: string;
+
+  constructor(...parts: string[]) {
+    this.uri = parts.join('/');
+  }
+
+  get exists(): boolean {
+    if (disk.left <= 0) throw new Error('The app has ended');
+    return there(this.uri);
+  }
+
+  create({ idempotent = false } = {}): void {
+    if (disk.left <= 0) throw new Error('The app has ended');
+    if (there(this.uri) && !idempotent) throw new Error(`${keyOf(this.uri)} exists`);
+    needsFolder(this.uri);
+    folders.add(this.uri);
+  }
+
+  /** The files in it. The app has no folders within folders. */
+  list(): File[] {
+    if (!this.exists) throw new Error(`No folder ${keyOf(this.uri)}`);
+    const start = `${keyOf(this.uri)}/`;
+    return [...files.keys()]
+      .filter((key) => key.startsWith(start))
+      .map((key) => new File(this.uri, key.slice(start.length)));
   }
 }
