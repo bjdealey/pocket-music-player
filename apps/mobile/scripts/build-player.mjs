@@ -4,19 +4,35 @@
 // network. It only reads the site. See spec/interfaces.md, "The page".
 import { createHash } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
 import { dirname, join } from 'node:path';
 import edits from '../player/edits.mjs';
 
 const OURS = join(import.meta.dirname, '..', 'player');
 const SITE = join(import.meta.dirname, '..', '..', '..');
+/** The messages between the page and the app, and their checks: the app's own file. */
+const BRIDGE = join(
+  import.meta.dirname,
+  '..',
+  '..',
+  '..',
+  'packages',
+  'shared',
+  'src',
+  'bridge.ts',
+);
 /** Where the app takes the page from. git ignores it. */
 const PAGE = join(import.meta.dirname, '..', 'assets', 'player.html');
-/** The site's modules that player/ has one of its own for, by the same name. */
-const REPLACED = ['afresh.js', 'sound.js', 'spotify.js'];
+/**
+ * The modules that player/ has: one of its own for some of the site's, by the same name, and those
+ * that the site hasn't got.
+ */
+const OWN = ['afresh.js', 'host.js', 'sound.js', 'spotify.js'];
 const VERSIONS = /\?v=[0-9a-f]+/g;
 const ICON_LINKS = /[ \t]*<link rel="(?:apple-touch-)?icon"[^>]*>\r?\n?/g; // the app has its own icon
 const PICTURES = /url\(([\w-]+\.webp)\)/g;
 const SCRIPT = '<script type="module">';
+const FIRST_SCRIPT = '<script>'; // the site's, in the head
 const SCRIPTS = /<script([^>]*)>([\s\S]*?)<\/script>/g;
 
 /**
@@ -62,6 +78,18 @@ function policyFor(html) {
   ].join('; ');
 }
 
+/** TypeScript as a browser can run it. */
+function withoutTypes(/** @type {string} */ code) {
+  // Node 22 calls this experimental, and would say so on stderr at each build.
+  const { emitWarning } = process;
+  process.emitWarning = () => {};
+  try {
+    return stripTypeScriptTypes(code);
+  } finally {
+    process.emitWarning = emitWarning;
+  }
+}
+
 /**
  * Jest runs this as its globalSetup, and gives it its own settings, which have neither path.
  * @param {object} [paths]
@@ -80,7 +108,8 @@ export default function build({ root = SITE, out = PAGE } = {}) {
   const { 'index.html': html = '', ...modules } = files;
   // The site's sound stays in the page under another name: ours takes the tunes' notes from it.
   modules['sound-site.js'] = modules['sound.js'] ?? '';
-  for (const name of REPLACED) modules[name] = readFileSync(join(OURS, name), 'utf8');
+  for (const name of OWN) modules[name] = readFileSync(join(OURS, name), 'utf8');
+  modules['bridge.js'] = withoutTypes(readFileSync(BRIDGE, 'utf8'));
 
   const page = {
     'index.html': html
@@ -101,9 +130,9 @@ export default function build({ root = SITE, out = PAGE } = {}) {
     },
     {
       file: 'index.html',
-      find: '</body>',
-      put: `${SCRIPT}\n${loader}</script>\n</body>`,
-      why: 'page.js goes after what it reads',
+      find: FIRST_SCRIPT,
+      put: `${FIRST_SCRIPT}\n${loader}</script>\n${FIRST_SCRIPT}`,
+      why: "page.js puts the app's settings in place before the site's first script reads them",
     },
   ]);
   const policy = policyFor(page['index.html']);

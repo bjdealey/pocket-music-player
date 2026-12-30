@@ -99,8 +99,9 @@ describe('the page', () => {
 });
 
 describe('the modules in the page', () => {
-  test('are all of the root ones but the tests, by name, and the site sound under another name', () => {
-    expect(Object.keys(modules).sort()).toEqual([...siteModules, 'sound-site.js'].sort());
+  test('are all of the root ones but the tests, by name, the site sound under another name, and ours', () => {
+    const added = ['sound-site.js', 'bridge.js', 'host.js'];
+    expect(Object.keys(modules).sort()).toEqual([...siteModules, ...added].sort());
   });
 
   test("are the site's own, word for word, without the ?v= parts", () => {
