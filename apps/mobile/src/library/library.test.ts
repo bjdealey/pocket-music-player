@@ -158,12 +158,18 @@ describe('library.json', () => {
   });
 
   test('that can not be written is reported, and the adding goes on', async () => {
+    let begun = false;
     disk.before = (_operation, name) => {
-      if (name.startsWith('library.json')) throw new Error('Refused');
+      if (begun && name.startsWith('library.json')) throw new Error('Refused');
     };
     const { library } = watched();
 
-    const result = await library.add(picked(2), quietly());
+    const result = await library.add(picked(2), {
+      signal: never(),
+      onProgress: () => {
+        begun = true;
+      },
+    });
 
     expect(result.added).toHaveLength(2);
     expect(library.songs()).toHaveLength(2);

@@ -422,6 +422,157 @@ describe('what a start deletes', () => {
   });
 });
 
+/** A new pick of these files, each a copy as iPhone's picker makes one. */
+const copies = (...titles: string[]): PickedFile[] =>
+  titles.map((title) => {
+    const uri = `file:///cache/DocumentPicker/${title}.mp3`;
+    disk.files.set(uri, mp3(title));
+    return { uri, name: `${title}.mp3`, bytes: null, isCopy: true };
+  });
+
+const quietly = () => ({ signal: new AbortController().signal, onProgress: () => {} });
+const inMusic = () => onDisk().filter((name) => name.startsWith('music/'));
+
+/** From now on library.json can not be written. */
+const refuseLibrary = () => {
+  disk.before = (operation, name) => {
+    if (operation === 'empty' && name === 'library.json.new') throw new Error('Refused');
+  };
+};
+
+describe('a library.json that can not be written while adding', () => {
+  test('from the start: nothing goes into music/, and each file is skipped', async () => {
+    put({ 'library.json': json([]) });
+    const library = await start();
+    refuseLibrary();
+    const files = copies('One', 'Two');
+    put({ 'content://media/three.mp3': mp3('Three') });
+    files.push({ uri: 'content://media/three.mp3', name: '3.mp3', bytes: null, isCopy: false });
+    const progress: number[] = [];
+
+    const result = await library.add(files, {
+      signal: new AbortController().signal,
+      onProgress: (done) => progress.push(done),
+    });
+
+    expect(result).toEqual({
+      added: [],
+      skipped: files.map(({ name }) => ({ name, reason: 'cantRead' })),
+      cancelled: false,
+    });
+    expect(progress).toEqual([1, 2, 3]);
+    // The picker's copies are gone, the original is not.
+    expect(onDisk()).toEqual(['content://media/three.mp3', 'library.json']);
+    expect(reported()).toContainEqual({ code: 'write-failed', format: 'json' });
+  });
+
+  test('for want of room is said to be that', async () => {
+    put({ 'library.json': json([]) });
+    const library = await start();
+    const files = copies('One');
+    disk.room = 0;
+
+    const { skipped } = await library.add(files, quietly());
+
+    expect(skipped).toEqual([{ name: 'One.mp3', reason: 'noSpace' }]);
+    expect(inMusic()).toEqual([]);
+  });
+
+  test.each([
+    ['from the start of the add', 0],
+    ['from the first file on', 1],
+  ])('%s deletes no song reported as added, at the next start', async (_when, after) => {
+    put({ 'library.json': json([]) });
+    const library = await start();
+    if (after === 0) refuseLibrary();
+
+    const { added } = await library.add(copies('One', 'Two'), {
+      signal: new AbortController().signal,
+      onProgress: (done) => {
+        if (done === after) refuseLibrary();
+      },
+    });
+    disk.before = () => {};
+    const next = await start();
+
+    expect(added).toHaveLength(after === 0 ? 0 : 2);
+    expect(ids(next.songs())).toEqual([...added].sort());
+    expect(inMusic()).toEqual(added.map((one) => `music/${one}.mp3`).sort());
+  });
+});
+
+describe('a start that could not list music/', () => {
+  /** Listing music/ fails this many times. */
+  const refuseListing = (times: number) => {
+    let left = times;
+    disk.before = (operation, name) => {
+      if (operation === 'read' && name === 'music' && left-- > 0) throw new Error('Refused');
+    };
+  };
+
+  test('is tried again by the next add, which then works', async () => {
+    put({ 'library.json': json([song(1)]), [music(1)]: mp3() });
+    refuseListing(1);
+    const library = newLibrary();
+    await library.start();
+    expect(library.songs()).toEqual([]);
+    expect(reported()).toEqual([{ code: 'read-failed', format: 'other' }]);
+
+    const { added } = await library.add(copies('New'), quietly());
+
+    expect(added).toHaveLength(1);
+    expect(library.songs()).toMatchObject([song(1), { id: added[0], title: 'New' }]);
+    expect(stored().songs).toEqual(library.songs());
+    expect(disk.files.has(music(1))).toBe(true);
+  });
+
+  test('is tried again by the next start', async () => {
+    put({ 'library.json': json([song(1)]), [music(1)]: mp3() });
+    refuseListing(1);
+    const library = newLibrary();
+
+    await library.start();
+    await library.start();
+
+    expect(library.songs()).toEqual([song(1)]);
+  });
+
+  test('has an add skip its files, and write nothing over library.json', async () => {
+    put({ 'library.json': json([song(1)]), [music(1)]: mp3() });
+    refuseListing(1);
+    const library = newLibrary();
+
+    const failed = await library.add(copies('One'), quietly());
+
+    expect(failed).toEqual({
+      added: [],
+      skipped: [{ name: 'One.mp3', reason: 'cantRead' }],
+      cancelled: false,
+    });
+    expect(onDisk()).toEqual(['library.json', music(1)]);
+    expect(stored()).toEqual({ version: 1, songs: [song(1)], adding: false });
+    expect((await library.add(copies('Two'), quietly())).added).toHaveLength(1);
+    expect(library.songs()).toHaveLength(2);
+  });
+
+  test('is tried again without deleting the copies that are still to be added', async () => {
+    put({ 'library.json': json([song(1)]), [music(1)]: mp3() });
+    refuseListing(1);
+    const library = newLibrary();
+    await library.start();
+    expect(reported()).toEqual([{ code: 'read-failed', format: 'other' }]);
+    const [first, second] = copies('One', 'Two') as [PickedFile, PickedFile];
+
+    const results = await Promise.all([
+      library.add([first], quietly()),
+      library.add([second], quietly()),
+    ]);
+
+    expect(results.map(({ skipped }) => skipped)).toEqual([[], []]);
+    expect(library.songs()).toMatchObject([song(1), { title: 'One' }, { title: 'Two' }]);
+  });
+});
+
 describe('a start that fails', () => {
   test('to write library.json reports it, has the songs, and reads them again', async () => {
     put({ 'library.json': json([], true), [music(1)]: mp3() });
@@ -444,8 +595,11 @@ describe('a start that fails', () => {
     };
     const library = newLibrary();
 
-    await expect(library.start()).rejects.toThrow('Refused');
+    await expect(library.start()).resolves.toBeUndefined();
 
+    expect(library.songs()).toEqual([]);
+    expect(reported()).toEqual([{ code: 'read-failed', format: 'other' }]);
+    expect(JSON.stringify(reported())).not.toContain('Refused');
     expect(disk.steps).toEqual([]);
   });
 

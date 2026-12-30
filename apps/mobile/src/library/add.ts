@@ -26,6 +26,9 @@ const M4A_BRANDS = [
 
 const latin = (bytes: Uint8Array) => String.fromCharCode(...bytes);
 
+/** Whether there is too little room for so many further bytes. */
+export const outOfRoom = (bytes = 0): boolean => Paths.availableDiskSpace < bytes + SPARE_BYTES;
+
 /** The header of an MPEG audio frame of layer III. */
 const isMp3Frame = ([a = 0, b = 0, c = 0]: Uint8Array) =>
   a === 0xff &&
@@ -100,7 +103,7 @@ export async function addFile(picked: PickedFile, songs: readonly StoredSong[]):
       return { skipped: 'alreadyThere' };
     }
     // The picker's copy only moves, so it takes no further room.
-    if (Paths.availableDiskSpace < (picked.isCopy ? 0 : bytes) + SPARE_BYTES) {
+    if (outOfRoom(picked.isCopy ? 0 : bytes)) {
       return { skipped: 'noSpace' };
     }
 
