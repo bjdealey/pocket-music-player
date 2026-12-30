@@ -3,9 +3,10 @@
 // of model is on `globalThis.page`, which page.js makes. The running player is `globalThis.host`, which
 // an edit of the page's script sets. See spec/interfaces.md, "The bridge".
 import { readToPage } from './bridge.js';
+import { active, ended, status } from './following.js';
 
 /** What takes each type of message from the app. A type that nothing takes is left alone. */
-export const handlers = {};
+export const handlers = { active, ended, status };
 
 // The app calls this with each of its messages. A change of model puts the new start's in its place.
 globalThis.hear = (message) => {

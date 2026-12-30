@@ -100,7 +100,14 @@ describe('the page', () => {
 
 describe('the modules in the page', () => {
   test('are all of the root ones but the tests, by name, the site sound under another name, and ours', () => {
-    const added = ['sound-site.js', 'bridge.js', 'host.js', 'invented.js', 'playing.js'];
+    const added = [
+      'sound-site.js',
+      'bridge.js',
+      'host.js',
+      'invented.js',
+      'playing.js',
+      'following.js',
+    ];
     expect(Object.keys(modules).sort()).toEqual([...siteModules, ...added].sort());
   });
 

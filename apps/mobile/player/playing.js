@@ -10,7 +10,7 @@ import { tuning } from './tuning.js';
 const STEP = 0.25;
 
 /** Fast forward, rewind and scrubbing: the listener looks for a place, and the site is silent. */
-const isSeeking = ({ queue, held, radio, booting }) =>
+export const isSeeking = ({ queue, held, radio, booting }) =>
   Boolean(
     queue &&
     (queue.scrubbing ||
@@ -24,6 +24,7 @@ function look(ipod) {
   const { queue, settings } = ipod;
   return {
     on: ipod.on,
+    holding: Object.keys(ipod.held).length > 0,
     volume: Math.min(ipod.volume, ipod.volumeLimit),
     timer: settings.sleep,
     sleepLeft: ipod.sleepLeft,
@@ -43,9 +44,13 @@ const sameSongs = (a, b) =>
   a === b || (a.length === b.length && a.every((song, n) => song === b[n]));
 
 /** A song of one's own has its ID. An invented one is named by its place in the albums. */
-function idsOf(songs) {
-  const places = new Map(library.albumOrder.map((song, n) => [song, `demo:${n}`]));
-  return songs.map((song) => song.id ?? places.get(song));
+export function idsOf(songs) {
+  let places; // made only for invented songs: a status asks for one ID twice a second
+  return songs.map((song) => {
+    if (song.id) return song.id;
+    places ??= new Map(library.albumOrder.map((other, n) => [other, `demo:${n}`]));
+    return places.get(song);
+  });
 }
 
 /** The message about the queue, without its number, or none if the music goes on as it did. */
@@ -60,21 +65,31 @@ function news(before, after, { seeking, found }) {
   }
   // While the listener looks for a place, the place is not news until it is found.
   const elsewhere = !seeking && (found || seconds < was.seconds || seconds > was.seconds + STEP);
+  // Held Play switched the player off. Lack of use does too, and is no act of the listener's.
+  const switchedOff = before.on && !after.on && after.holding;
   const changed =
     elsewhere ||
     index !== was.index ||
     playing !== was.playing ||
     repeat !== was.repeat ||
-    (before.on && !after.on);
+    switchedOff;
   return changed ? { type: 'move', id: idsOf([is.list[index]])[0], ...place } : null;
 }
+
+/**
+ * What the page has told the app. Kept on `globalThis.page`: a change of model makes this module
+ * anew, and the app goes on.
+ */
+export const toldSoFar = () =>
+  (globalThis.page.told ??= { seq: 0, loudness: null, seeking: false, sleepAt: null });
 
 /** Looks at the player before something happens to it. What it returns tells the app what did. */
 export function watch(ipod) {
   const before = look(ipod);
   return () => {
-    // Kept on `globalThis.page`: a change of model makes this module anew, and the app goes on.
-    const told = (globalThis.page.told ??= { seq: 0, loudness: null, seeking: false });
+    // The app is not in front: nothing is said of the music, and no number is used up.
+    if (globalThis.page.away) return;
+    const told = toldSoFar();
     const after = look(ipod);
     const seeking = isSeeking(ipod);
     const message = news(before, after, { seeking, found: told.seeking && !seeking });
@@ -100,6 +115,7 @@ export function watch(ipod) {
     // A timer that was set or ended by hand. The app's own runs out: the countdown is no news.
     if (after.timer !== before.timer || after.sleepLeft > before.sleepLeft) {
       const at = after.sleepLeft ? Math.round(Date.now() + after.sleepLeft * 1000) : null;
+      told.sleepAt = at;
       globalThis.page.post({ type: 'sleep', at });
     }
   };

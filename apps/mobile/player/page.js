@@ -19,18 +19,36 @@
   };
 
   const said = new Set();
+  /** Messages that came up while the app was not in front. */
+  const held = [];
 
   // A change of model makes the site's script and every module anew. This object is what stays.
   const page = (globalThis.page = {
     /** What the app put into the page, or null in a browser. */
     fromApp: null,
 
-    /** To the app. A browser has none to send to, and keeps the messages for its tests. */
+    /** 'gone' while the app is not in front, and then 'waiting' until it says where the music is. */
+    away: false,
+
+    /**
+     * To the app. A browser has none to send to, and keeps the messages for its tests. While the
+     * app is away, only `save` goes: the rest waits.
+     */
     post(message) {
+      if (page.away && message.type !== 'save') {
+        held.push(message);
+        return;
+      }
       const sent = { v: 1, ...message };
       const app = globalThis.ReactNativeWebView;
       if (app?.postMessage) app.postMessage(JSON.stringify(sent));
       else (globalThis.posted ??= []).push(sent);
+    },
+
+    /** The app is in front again, and the page follows it: what waited is sent. */
+    back() {
+      page.away = false;
+      held.splice(0).forEach((message) => page.post(message));
     },
 
     /** The software runs. After a failed start it is not said. */
