@@ -1,0 +1,150 @@
+// A playlist for tests: it keeps what the player tells it, and does what a phone would do on request.
+import type { Playlist, PlaylistChange, Source } from './playlist';
+
+export type FakePlaylist = Playlist & {
+  readonly sources: readonly Source[];
+  /** The player's calls, such as 'clear' or 'skipTo 3'. Adding songs and the volume aren't listed. */
+  readonly calls: string[];
+  readonly volume: number;
+  readonly repeatOne: boolean;
+  /** While true the song isn't ready: nothing sounds, whatever was asked. */
+  loading: boolean;
+  /** Seeks finish at once, unless this is true. Then `seeked` finishes the oldest, or all. */
+  slowSeeks: boolean;
+  seeked(count?: number): Promise<void>;
+  /** Tells the player that something changed. */
+  report(change?: Partial<PlaylistChange>): void;
+  /** Time goes by. */
+  tick(seconds: number): void;
+  /** The current song plays to its end. `unheard`: the player hasn't been told yet. */
+  finish(options?: { unheard?: boolean }): void;
+  /** A call, or the lock screen: not the player's doing. */
+  systemPause(): void;
+  systemPlay(): void;
+};
+
+const DURATION = 180;
+
+export function fakePlaylist(): FakePlaylist {
+  const sources: Source[] = [];
+  const calls: string[] = [];
+  const listeners = new Set<(change: PlaylistChange) => void>();
+  const seeks: (() => void)[] = [];
+  let index = 0;
+  let seconds = 0;
+  let asked = false;
+  let volume = 1;
+  let repeatOne = false;
+
+  const report = ({ ended = false }: Partial<PlaylistChange> = {}) => {
+    for (const hear of listeners) hear({ ended });
+  };
+
+  const fake: FakePlaylist = {
+    sources,
+    calls,
+    loading: false,
+    slowSeeks: false,
+    get volume() {
+      return volume;
+    },
+    get repeatOne() {
+      return repeatOne;
+    },
+    add(source) {
+      sources.push(source);
+    },
+    remove(at) {
+      calls.push(`remove ${at}`);
+      sources.splice(at, 1);
+      if (at < index) index--;
+    },
+    clear() {
+      calls.push('clear');
+      sources.length = 0;
+      index = 0;
+      seconds = 0;
+      asked = false;
+    },
+    skipTo(at) {
+      calls.push(`skipTo ${at}`);
+      index = at;
+      seconds = 0;
+    },
+    seekTo(to) {
+      calls.push(`seekTo ${to}`);
+      const done = () => {
+        seconds = to;
+      };
+      if (!fake.slowSeeks) {
+        done();
+        return Promise.resolve();
+      }
+      return new Promise<void>((resolve) => {
+        seeks.push(() => {
+          done();
+          resolve();
+        });
+      });
+    },
+    async seeked(count = seeks.length) {
+      for (const finishSeek of seeks.splice(0, count)) finishSeek();
+      // For what waits on the seeks to run.
+      await new Promise((resolve) => setImmediate(resolve));
+    },
+    play() {
+      calls.push('play');
+      asked = true;
+    },
+    pause() {
+      calls.push('pause');
+      asked = false;
+    },
+    setRepeatOne(on) {
+      repeatOne = on;
+    },
+    setVolume(value) {
+      volume = value;
+    },
+    state() {
+      return {
+        index,
+        seconds,
+        duration: fake.loading || sources.length === 0 ? 0 : DURATION,
+        playing: asked && !fake.loading,
+        loading: fake.loading,
+      };
+    },
+    subscribe(hear) {
+      listeners.add(hear);
+      return () => listeners.delete(hear);
+    },
+    report,
+    tick(by) {
+      seconds = Math.min(seconds + by, DURATION);
+      report();
+    },
+    finish({ unheard = false } = {}) {
+      const last = index + 1 >= sources.length;
+      if (repeatOne) {
+        seconds = 0;
+      } else if (last) {
+        seconds = DURATION;
+        asked = false;
+      } else {
+        index++;
+        seconds = 0;
+      }
+      if (!unheard) report({ ended: last && !repeatOne });
+    },
+    systemPause() {
+      asked = false;
+      report();
+    },
+    systemPlay() {
+      asked = true;
+      report();
+    },
+  };
+  return fake;
+}
