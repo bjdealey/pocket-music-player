@@ -1,7 +1,7 @@
-// The room that the iPod's shiny parts reflect: an invented one, painted as the six inner sides of a box.
+// The room that the iPod's shiny parts reflect: like the studio of Apple's product pictures, painted as the six inner sides of a box.
 const SIZE = 1024;
 // At the iPod's height, three walls fade from white to cool gray, so that its steel sides look as in Apple's product picture.
-const FADED = ['#dadbdd', '#d8d8db', '#d1d2d6', '#c0c2c9', '#a9aeb8', '#959fab'];
+const FADED = ['#dadbdd', '#d8d8db', '#d3d4d6', '#c6c7cb', '#b6b8bd', '#a6a9af'];
 
 function side(paint) {
   const canvas = Object.assign(document.createElement('canvas'), { width: SIZE, height: SIZE });
@@ -19,39 +19,21 @@ function side(paint) {
     gradient.addColorStop(1, 'transparent');
     rect(gradient, x - radius, y - radius, 2 * radius, 2 * radius);
   };
-  // Daylight through a window with a frame.
-  const window = (x, y, width, height, across, down) => {
-    rect('#1d1c1b', x - 14, y - 14, width + 28, height + 28);
-    fade(['#fff', '#fff', '#e3ebf2', '#b9c4c4'], x, y, width, height);
-    for (let i = 1; i < across; i++) rect('#1d1c1b', x + (width * i) / across - 5, y, 10, height);
-    for (let i = 1; i < down; i++) rect('#1d1c1b', x, y + (height * i) / down - 5, width, 10);
-  };
-  paint({ c, rect, fade, glow, window });
+  paint({ rect, fade, glow });
   return canvas;
 }
 
-const fadedWall = (rect, fade) => {
-  rect(FADED[0], 0, 0, SIZE, SIZE);
-  fade(FADED, 0, 345, SIZE, 335);
-  rect(FADED.at(-1), 0, 680, SIZE, SIZE - 680);
+// The band at each end gives the steel its dark lines along the edges.
+const fadedWall = ({ fade }) => {
+  fade([...Array(5).fill(FADED[0]), ...FADED, ...Array(4).fill('#7f838b')], 0, 0, SIZE, SIZE);
+  fade(['#33363d', '#33363d00'], 0, 0, 110, SIZE, true);
+  fade(['#33363d00', '#33363d'], SIZE - 110, 0, 110, SIZE, true);
 };
 
 // In the order WebGL numbers the sides: right, left, ceiling, table, behind the viewer, behind the iPod.
 export const paintRoom = () => [
-  side(({ rect, fade, glow }) => {
-    fadedWall(rect, fade);
-    glow('#ffe9c8cc', 300, 330, 300);
-    rect('#f8ead0', 262, 270, 76, 100); // a lamp
-    rect('#141312', 294, 370, 12, 330);
-    rect('#191817', 560, 180, 330, 420); // a picture
-    rect('#a7a39b', 582, 202, 286, 376);
-    fade(['#4a4039', '#332c27'], 0, 760, SIZE, 264);
-  }),
-  side(({ rect, fade, window }) => {
-    fadedWall(rect, fade);
-    window(250, 90, 520, 640, 2, 3);
-    fade(['#4a4039', '#332c27'], 0, 800, SIZE, 224);
-  }),
+  side(fadedWall),
+  side(fadedWall),
   side(({ rect, fade, glow }) => {
     fade(['#e6e3de', '#d2cfca'], 0, 0, SIZE, SIZE);
     glow('#fff9', 512, 560, 480);
@@ -62,16 +44,7 @@ export const paintRoom = () => [
     for (let x = 0; x < SIZE; x += 128) rect('#4a4541', x, 0, 4, SIZE);
     rect('#f1efea', 610, 300, 230, 300); // a sheet of paper
   }),
-  side(({ c, rect, fade, window }) => {
-    fadedWall(rect, fade);
-    window(130, 130, 330, 430, 2, 2);
-    rect('#3b342e', 640, 250, 250, 520); // a cupboard
-    c.fillStyle = '#2c2a29'; // the back of a chair
-    c.beginPath();
-    c.roundRect(60, 660, 420, 420, 70);
-    c.fill();
-    fade(['#4a4039', '#332c27'], 0, 800, SIZE, 224);
-  }),
+  side(fadedWall),
   side(({ rect, fade }) => {
     fade(['#d9d6d0', '#bcb8b1', '#908c86'], 0, 0, SIZE, SIZE);
     fade(['#fbf9f4', '#e2dfd8'], 90, 200, 210, 520);

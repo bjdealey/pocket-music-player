@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { songs } from './library.js?v=783d8e2a6f';
-import { notesAt, tuneOf } from './sound.js?v=783d8e2a6f';
+import { songs } from './library.js?v=4dcf7df8ad';
+import { notesAt, tuneOf } from './sound.js?v=4dcf7df8ad';
 
 const tune = (song) => JSON.stringify(Array.from({ length: 32 }, (_, step) => notesAt(tuneOf(song), step)));
 
