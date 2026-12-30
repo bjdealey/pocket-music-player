@@ -1,15 +1,15 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=57014aaa5b';
-import { BODY, EYE, LCD, axes } from './view.js?v=57014aaa5b';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=57014aaa5b';
-import { GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_PHOTO, IS_TUBE } from './generation.js?v=57014aaa5b';
-import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=57014aaa5b';
-import { SPREAD } from './light.js?v=57014aaa5b';
-import { mixed, paint } from './paint.js?v=57014aaa5b';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=57014aaa5b';
-import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP, fittingTints } from './ports3.js?v=57014aaa5b';
-import { paintRoom } from './room.js?v=57014aaa5b';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=57014aaa5b';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=0e409d6ae5';
+import { BODY, EYE, LCD, axes } from './view.js?v=0e409d6ae5';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=0e409d6ae5';
+import { GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_PHOTO, IS_TUBE } from './generation.js?v=0e409d6ae5';
+import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=0e409d6ae5';
+import { SPREAD } from './light.js?v=0e409d6ae5';
+import { mixed, paint } from './paint.js?v=0e409d6ae5';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=0e409d6ae5';
+import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP, fittingTints } from './ports3.js?v=0e409d6ae5';
+import { paintRoom } from './room.js?v=0e409d6ae5';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=0e409d6ae5';
 
 const CAMERA_PLATE = { middle: [13, 29.6], wide: 5.2, high: 12.45, corner: 2.6 };
 const PRESS_MM = 0.6;
@@ -360,7 +360,7 @@ precision highp float;
 uniform sampler2D marks, marksBefore, lcd;
 uniform float changed; // how far the marks of the color before have given way to those of this one
 uniform vec3 frontColor, wheelColor, printColor, backColor;
-uniform float gapShade, black; // black: 1 on the black ones
+uniform float gapShade, black, blackLight; // black: 1 on the black ones
 uniform samplerCube room;
 uniform mat3 turn;
 uniform int kind;
@@ -649,7 +649,7 @@ ${HAS_METAL_FRONT ? '    steel *= mix(1., mix(.62, 1., smoothstep(.5, .95, facin
 const LCD_UNIT = 2;
 const eased = (part) => part * part * (3 - 2 * part);
 const ATTRIBUTES = [['corner', 3], ['normal', 3], ['tint', 4]];
-const UNIFORMS = ['turn', 'stands', 'stage', 'beyond', 'plugsOut', 'shift', 'movesFrom', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider', 'swing', 'changed', 'thinner', 'frontColor', 'wheelColor', 'printColor', 'backColor', 'gapShade', 'black', 'tints'];
+const UNIFORMS = ['turn', 'stands', 'stage', 'beyond', 'plugsOut', 'shift', 'movesFrom', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider', 'swing', 'changed', 'thinner', 'frontColor', 'wheelColor', 'printColor', 'backColor', 'gapShade', 'black', 'blackLight', 'tints'];
 // Resolves to { draw, setScreen, repaint }. Rejects when WebGL is unavailable.
 // draw takes the view, the stage size in millimetres and the pose: hold, light, awake (the LCD has power) and each button from 0 to 1, turned in degrees,
 // how far in the plugs are, from 0 to 1, painted: how far the color has changed since repaint, loose: where a hand has carried them, as in cords.js, and lean: where on Select the finger is, from -1 to 1 across and down. "fitted" says that LCD pixels are whole on the page.

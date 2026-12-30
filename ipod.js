@@ -1,13 +1,13 @@
 // Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first five iPod nanos. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=57014aaa5b';
-import { NAME, SERIAL, modelOf } from './brands.js?v=57014aaa5b';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=57014aaa5b';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=57014aaa5b';
-import { hasCover } from './covers.js?v=57014aaa5b';
-import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=57014aaa5b';
-import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=57014aaa5b';
-import { ALBUMS, PHOTOS } from './photos.js?v=57014aaa5b';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=57014aaa5b';
+import { createGame, movePaddle, serve, step } from './brick.js?v=0e409d6ae5';
+import { NAME, modelOf, serialOf } from './brands.js?v=0e409d6ae5';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=0e409d6ae5';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=0e409d6ae5';
+import { hasCover } from './covers.js?v=0e409d6ae5';
+import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=0e409d6ae5';
+import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=0e409d6ae5';
+import { ALBUMS, PHOTOS } from './photos.js?v=0e409d6ae5';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=0e409d6ae5';
 
 const HAS_LATER_NANO = IS_NANO_3 || IS_CURVED;
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
@@ -149,7 +149,8 @@ if (IS_PHOTO) {
   RELEASES['1.0'] = RELEASES['2.1'];
   RELEASES['1.2'] = { ...RELEASES['1.0'], main: RELEASES['2.3'].main, extras: RELEASES['2.3'].extras, savesPlaylists: true, title: `${NAME} mini` };
   RELEASES['1.3'] = { ...RELEASES['3.0'], title: `${NAME} mini` };
-  RELEASES['1.4.1'] = { ...RELEASES[IS_MINI_2 ? '1.3' : '1.2'], hasPodcasts: true };
+  const [first, second] = ['1.2', '1.3'].map((version) => ({ ...RELEASES[version], hasPodcasts: true }));
+  Object.defineProperty(RELEASES, '1.4.1', { enumerable: true, get: () => (IS_MINI_2 ? second : first) });
 } else if (HAS_COLOR) {
   RELEASES['1.0'] = {
     ...RELEASES['3.1.1'],
@@ -219,7 +220,7 @@ if (HAS_METAL_FRONT) {
   for (const version of ['1.0.1', '1.0.2', '1.0.3', '1.1', '1.1.1', '1.1.2', '1.1.3']) RELEASES[version] = RELEASES['1.0'];
 }
 // The last model's software. Holding Select brings up a menu, where the earlier ones add to the On-The-Go playlist at once.
-if (IS_SEVENTH) {
+if (HAS_METAL_FRONT && !HAS_LATER_NANO) {
   const { music, musicChoices, menuChoices } = RELEASES['1.0'];
   const withMixes = (ids) => ids.toSpliced(ids.indexOf('coverFlow') + 1, 0, 'geniusMixes');
   RELEASES['2.0.2'] = { ...RELEASES['1.0'], music: [...music, 'search'], musicChoices: [...musicChoices, 'search'], menuChoices: menuChoices.toSpliced(menuChoices.indexOf('videos'), 0, 'search'), hasGenius: true };
@@ -262,7 +263,8 @@ if (IS_NANO_5) {
 }
 
 // What each generation came with, and what it could be updated to.
-export const VERSIONS = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'], mini: ['1.0', '1.2', '1.4.1'], mini2: ['1.3', '1.4.1'], nano: ['1.0', '1.1.1', '1.2', '1.3.1'], nano2: ['1.0', '1.1', '1.1.3'], nano3: ['1.0', '1.0.1', '1.0.2', '1.0.3', '1.1', '1.1.2', '1.1.3'], nano4: ['1.0.2', '1.0.3', '1.0.4'], nano5: ['1.0.1', '1.0.2'] }[SHOWN];
+const VERSIONS_OF = { 1: ['1.0', '1.1', '1.2', '1.3', '1.5'], 2: ['1.2', '1.3', '1.5'], 3: ['2.0', '2.1', '2.3'], 4: ['3.0', '3.1.1'], photo: ['1.0', '1.1', '1.2.1'], 5: ['1.0', '1.1.1', '1.2', '1.3'], 6: ['1.0', '1.0.1', '1.1', '1.1.1', '1.1.2'], 7: ['2.0.2', '2.0.3', '2.0.4', '2.0.5'], mini: ['1.0', '1.2', '1.4.1'], mini2: ['1.3', '1.4.1'], nano: ['1.0', '1.1.1', '1.2', '1.3.1'], nano2: ['1.0', '1.1', '1.1.3'], nano3: ['1.0', '1.0.1', '1.0.2', '1.0.3', '1.1', '1.1.2', '1.1.3'], nano4: ['1.0.2', '1.0.3', '1.0.4'], nano5: ['1.0.1', '1.0.2'] };
+export let VERSIONS = VERSIONS_OF[SHOWN];
 // What Settings, then Main Menu can put on the main menu, in this order. Settings always stays there.
 const MENU_CHOICES = ['music', 'playlists', 'browse', 'artists', 'albums', 'songs', 'genres', 'composers', 'extras', 'clock', 'contacts', 'calendar', 'notes', 'games', 'settings', 'shuffleSongs', 'light'];
 const menuChoices = (version) => RELEASES[version].menuChoices ?? MENU_CHOICES;
@@ -371,8 +373,8 @@ export const SIZES = ['Fit Window', 'Large', 'Actual Size', 'Fill Screen'];
 export const VIEWS = ['Front', 'Angle', 'Side', 'Top', 'Back', ...(HAS_DOCK ? ['Bottom'] : [])];
 const OPTIONS = {
   model: { title: 'Model', values: GENERATIONS, now: () => GENERATIONS[MODELS.indexOf(SHOWN)] },
-  color: { title: 'Color', values: COLORS, now: () => COLOR },
-  software: { title: 'Software', values: VERSIONS, now: (ipod) => ipod.version },
+  color: { title: 'Color', get values() { return COLORS; }, now: () => COLOR },
+  software: { title: 'Software', get values() { return VERSIONS; }, now: (ipod) => ipod.version },
   size: { title: 'Size', values: SIZES, now: ({ simulator }) => simulator.size },
   view: { title: 'View', values: VIEWS, now: ({ simulator }) => simulator.view },
 };
@@ -604,7 +606,7 @@ export function storage() {
 const ABOUT_PAGES = [
   () => (IS_CURVED ? Object.entries({ Audio: storage().used, Video: '0 KB', Photos: '0 KB', Other: '0 KB', 'Free Space': storage().free }).map(([label, value]) => ({ label, value })) : [{ label: 'Used', value: storage().used }, { label: 'Free', value: storage().free }]),
   () => Object.entries({ Songs: songs.length, Videos: 0, Podcasts: 0, ...(IS_NANO_5 ? { 'iTunes U': 0 } : {}), Photos: PHOTOS.length, Games: 1, Contacts: Object.keys(CONTACTS).length - 1 }).map(([label, count]) => ({ label, value: String(count) })),
-  ({ version }) => [{ label: 'Serial Number', value: SERIAL }, { label: 'Model', value: modelOf().replace(/LL$/, '') }, { label: 'Version', value: `${version} Mac` }],
+  ({ version }) => [{ label: 'Serial Number', value: serialOf() }, { label: 'Model', value: modelOf().replace(/LL$/, '') }, { label: 'Version', value: `${version} Mac` }],
 ];
 const ABOUT = (ipod) => [
   { label: RELEASES[ipod.version].title ?? NAME, centered: true },
@@ -613,7 +615,7 @@ const ABOUT = (ipod) => [
   { label: 'Capacity', value: capacity() },
   { label: 'Available', value: freeSpace() },
   { label: 'Version', value: ipod.version },
-  { label: 'S/N', value: SERIAL },
+  { label: 'S/N', value: serialOf() },
   ...(HAS_DOCK ? [{ label: 'Model', value: modelOf() }] : []),
   ...(IS_PHOTO ? [{ label: 'Format', value: 'Windows' }] : []),
 ];
@@ -789,12 +791,25 @@ export const isAudible = ({ on, queue, held }) =>
   Boolean(on && queue?.playing && !queue.wait && !queue.scrubbing && !held.next?.used && !held.previous?.used);
 
 // Real iPods were updated from a computer. Switching here is this simulator's own addition.
-export function switchVersion(ipod, version) {
+// The settings that another version has too stay as they are.
+function settingsFor(ipod, version) {
   const settings = defaults(version);
   for (const key in settings) {
     if (valuesOf({ version }, key).includes(ipod.settings[key])) settings[key] = ipod.settings[key];
   }
-  restart(ipod, version, settings);
+  return settings;
+}
+export const switchVersion = (ipod, version) => restart(ipod, version, settingsFor(ipod, version));
+
+// Turns this iPod into another model with the same body, and its software with it. The song goes on, and the menu stays on the same row.
+export function changeModel(ipod, model, color, wanted) {
+  const labels = ipod.stack.map((screen) => rowsOf(ipod, screen)[screen.selected]?.label);
+  setModel(model, color);
+  VERSIONS = VERSIONS_OF[model];
+  const version = VERSIONS.includes(wanted) ? wanted : VERSIONS[0];
+  Object.assign(ipod, { version, settings: settingsFor(ipod, version), main: RELEASES[version].main, music: RELEASES[version].music });
+  ipod.stack[0].title = mainOf(version).title;
+  ipod.stack.forEach((screen, i) => select(screen, Math.max(rowsOf(ipod, screen).findIndex(({ label }) => label === labels[i]), 0)));
 }
 
 function restart(ipod, version, settings) {

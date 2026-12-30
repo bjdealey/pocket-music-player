@@ -1,5 +1,5 @@
 // How the light spreads over an aluminium front, measured in Apple's pictures from straight ahead (docs/ipod-look.md).
-import { HAS_METAL_FRONT, IS_CURVED, IS_MINI, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_SEVENTH } from './generation.js?v=57014aaa5b';
+import { HAS_METAL_FRONT, IS_CURVED, IS_MINI, IS_NANO_2, IS_NANO_3, IS_NANO_5 } from './generation.js?v=0e409d6ae5';
 
 // Pairs of a place, from 0 at the left or top edge to 1 at the other, and what the light there is multiplied by.
 export const LIGHT = {
@@ -23,7 +23,7 @@ export const LIGHT = {
     down: [[0.025, 1.2], [0.47, 1.19], [0.7, 1.02], [0.82, 0.88], [0.93, 0.73]] },
 };
 // The table of this model, and that of its black one where that differs.
-const [model, blackOne] = IS_MINI ? ['mini'] : IS_NANO_2 ? ['nano2', 'black2'] : IS_NANO_3 ? ['nano3'] : IS_NANO_5 ? ['nano5', 'black5'] : IS_CURVED ? ['nano4'] : IS_SEVENTH ? ['classic', 'black7'] : HAS_METAL_FRONT ? ['classic'] : [];
+const [model, blackOne] = IS_MINI ? ['mini'] : IS_NANO_2 ? ['nano2', 'black2'] : IS_NANO_3 ? ['nano3'] : IS_NANO_5 ? ['nano5', 'black5'] : IS_CURVED ? ['nano4'] : HAS_METAL_FRONT ? ['classic', 'black7'] : [];
 
 const float = (value) => value.toFixed(4);
 // GLSL for a function that joins the points with straight lines.
@@ -42,10 +42,10 @@ const TURNED = { nano4: [[0.06, 0.51], [0.11, 0.73], [0.15, 0.71], [0.2, 0.75], 
 const BESIDE = { nano4: [[0.03, 0.66], [0.07, 0.33], [0.11, 0.64], [0.15, 0.91], [0.2, 1.14], [0.26, 1.07], [0.32, 0.84], [0.38, 0.56], [0.44, 0.58], [0.5, 0.71], [0.56, 1.18], [0.62, 1.48], [0.68, 1.81], [0.74, 1.56], [0.8, 0.89], [0.85, 0.61], [0.89, 0.49], [0.93, 0.33]],
   nano5: [[0.03, 0.46], [0.07, 0.51], [0.11, 0.87], [0.15, 1.36], [0.2, 1.02], [0.26, 0.77], [0.32, 0.69], [0.38, 0.56], [0.44, 0.42], [0.5, 0.42], [0.56, 0.49], [0.62, 1.24], [0.68, 1.66], [0.74, 1.68], [0.8, 1.50], [0.85, 0.40], [0.89, 0.52], [0.93, 0.40]] };
 const curved = IS_CURVED && (IS_NANO_5 ? 'nano5' : 'nano4');
-// "black" is a uniform of the shader: 1 on a black one.
+// "blackLight" is a uniform of the shader: 1 on a black one, but for the sixth, whose black front has the light of its silver one.
 const side = (name) => !blackOne ? curve(name, LIGHT[model][name]) : `${curve(`${name}Plain`, LIGHT[model][name])}
 ${curve(`${name}Black`, LIGHT[blackOne][name])}
-float ${name}(float x) { return mix(${name}Plain(x), ${name}Black(x), black); }`;
+float ${name}(float x) { return mix(${name}Plain(x), ${name}Black(x), blackLight); }`;
 export const SPREAD = model ? [side('across'), side('down'),
   ...(curved ? [curve('turnedLight', TURNED[curved]), curve('sideLight', BESIDE[curved])] : IS_MINI || IS_NANO_2 ? [curve('around', AROUND)] : [])]
   .map((source) => `${source}\n`).join('') : '';

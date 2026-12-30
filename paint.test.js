@@ -3,12 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":"nano2"}' }, configurable: true });
-const { COLORS, setColor } = await import('./generation.js?v=57014aaa5b');
-const { mixed, paint } = await import('./paint.js?v=57014aaa5b');
-const { SPREAD } = await import('./light.js?v=57014aaa5b');
-const { CAP, fittingTints } = await import('./ports3.js?v=57014aaa5b');
-const { buildParts } = await import('./model.js?v=57014aaa5b');
-const { createIpod, current, press, rowsOf } = await import('./ipod.js?v=57014aaa5b');
+const { COLORS, setColor } = await import('./generation.js?v=0e409d6ae5');
+const { mixed, paint } = await import('./paint.js?v=0e409d6ae5');
+const { SPREAD } = await import('./light.js?v=0e409d6ae5');
+const { CAP, fittingTints } = await import('./ports3.js?v=0e409d6ae5');
+const { buildParts } = await import('./model.js?v=0e409d6ae5');
+const { createIpod, current, press, rowsOf } = await import('./ipod.js?v=0e409d6ae5');
 
 test('each color has paint of its own, all of it numbers in the same places', () => {
   const fronts = COLORS.map((name) => {

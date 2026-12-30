@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":3}' }, configurable: true });
-const { LAYOUT, buildParts } = await import('./model.js?v=57014aaa5b');
-const { HOLD_TRAVEL_MM, SLOT } = await import('./ports.js?v=57014aaa5b');
-const { DOCK, DOCK_CABLE, REMOTE } = await import('./ports3.js?v=57014aaa5b');
-const { CLEAR, PLUGS, createCord, shiftOf } = await import('./cords.js?v=57014aaa5b');
-const { VERSIONS, buttonDown, buttonUp, cableMessage, createIpod, current, press, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=57014aaa5b');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=57014aaa5b');
-const { BODY } = await import('./view.js?v=57014aaa5b');
+const { LAYOUT, buildParts } = await import('./model.js?v=0e409d6ae5');
+const { HOLD_TRAVEL_MM, SLOT } = await import('./ports.js?v=0e409d6ae5');
+const { DOCK, DOCK_CABLE, REMOTE } = await import('./ports3.js?v=0e409d6ae5');
+const { CLEAR, PLUGS, createCord, shiftOf } = await import('./cords.js?v=0e409d6ae5');
+const { VERSIONS, buttonDown, buttonUp, cableMessage, createIpod, current, press, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=0e409d6ae5');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=0e409d6ae5');
+const { BODY } = await import('./view.js?v=0e409d6ae5');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const bounds = (...names) => [0, 1, 2].map((axis) => {

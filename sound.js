@@ -1,6 +1,6 @@
 // Plays streamed previews where a song has one, a small made-up tune where it does not, and the noises of the case.
-import { SHOWN } from './generation.js?v=57014aaa5b';
-import { noisesOf, samplesOf } from './noises.js?v=57014aaa5b';
+import { SHOWN } from './generation.js?v=0e409d6ae5';
+import { noisesOf, samplesOf } from './noises.js?v=0e409d6ae5';
 
 const SCALE = [0, 2, 4, 7, 9];
 const CHORDS = [0, 9, 5, 7];
@@ -44,8 +44,8 @@ export function createSound() {
   let playing = null; // the current unbroken stretch of one song
   let clicksHeard = 0;
   let isSpotify = false; // its audio may not be mixed with other sound
-  const noises = noisesOf(SHOWN);
-  const buffers = {};
+  let noises = noisesOf(SHOWN);
+  let buffers = {};
   const isDown = {}; // the parts that are pressed, switched on or plugged in
   let previewSong = null;
   const preview = typeof Audio === 'undefined' ? null : new Audio();
@@ -124,6 +124,10 @@ export function createSound() {
   }
 
   return {
+    // The model shown is another one now.
+    changeCase() {
+      [noises, buffers] = [noisesOf(SHOWN), {}];
+    },
     // Browsers allow sound only after a click or key press, so call this from one.
     unlock() {
       if (!context) {

@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":2}' }, configurable: true });
-const { LAYOUT, buildParts } = await import('./model.js?v=57014aaa5b');
-const { COVER, HOLD_TRAVEL_MM, OPENING, SLOT, SOCKET } = await import('./ports.js?v=57014aaa5b');
-const { VERSIONS, createIpod, rowsOf } = await import('./ipod.js?v=57014aaa5b');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=57014aaa5b');
+const { LAYOUT, buildParts } = await import('./model.js?v=0e409d6ae5');
+const { COVER, HOLD_TRAVEL_MM, OPENING, SLOT, SOCKET } = await import('./ports.js?v=0e409d6ae5');
+const { VERSIONS, createIpod, rowsOf } = await import('./ipod.js?v=0e409d6ae5');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=0e409d6ae5');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const bounds = (...names) => [0, 1, 2].map((axis) => {

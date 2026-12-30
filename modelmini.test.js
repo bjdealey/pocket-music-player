@@ -3,15 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":"mini","colormini":"Blue"}' }, configurable: true });
-const { COLOR, COLORS, GENERATIONS, IS_BLACK, MODELS } = await import('./generation.js?v=57014aaa5b');
-const { NAME } = await import('./brands.js?v=57014aaa5b');
-const { MINI, MINI_LIGHT, measure } = await import('./font.js?v=57014aaa5b');
-const { LAYOUT, buildParts } = await import('./model.js?v=57014aaa5b');
-const { VERSIONS, VISIBLE_ROWS, createIpod, current, press, rowsOf, setCable, tick, titleOf, turn } = await import('./ipod.js?v=57014aaa5b');
-const { DOCK, JACK_X, SLOT } = { ...await import('./ports.js?v=57014aaa5b'), ...await import('./ports3.js?v=57014aaa5b') };
-const { HEIGHT, WIDTH, draw } = await import('./screen.js?v=57014aaa5b');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=57014aaa5b');
-const { BODY, LCD } = await import('./view.js?v=57014aaa5b');
+const { COLOR, COLORS, GENERATIONS, IS_BLACK, MODELS } = await import('./generation.js?v=0e409d6ae5');
+const { NAME } = await import('./brands.js?v=0e409d6ae5');
+const { MINI, MINI_LIGHT, measure } = await import('./font.js?v=0e409d6ae5');
+const { LAYOUT, buildParts } = await import('./model.js?v=0e409d6ae5');
+const { VERSIONS, VISIBLE_ROWS, createIpod, current, press, rowsOf, setCable, tick, titleOf, turn } = await import('./ipod.js?v=0e409d6ae5');
+const { DOCK, JACK_X, SLOT } = { ...await import('./ports.js?v=0e409d6ae5'), ...await import('./ports3.js?v=0e409d6ae5') };
+const { HEIGHT, WIDTH, draw } = await import('./screen.js?v=0e409d6ae5');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=0e409d6ae5');
+const { BODY, LCD } = await import('./view.js?v=0e409d6ae5');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const size = (name, axis) => [...parts[name].filter((_, i) => i % FLOATS_PER_VERTEX === axis)].reduce(([low, high], at) => [Math.min(low, at), Math.max(high, at)], [Infinity, -Infinity]);
