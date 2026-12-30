@@ -78,15 +78,20 @@ export const test = base.extend<{ problems: string[] }>({
   ],
 });
 
-/** Opens the page as a phone would that last showed this model. */
-export async function open(page: Page, model: string | number) {
+/** Gives the page at `address` this as the site's settings, before its first script reads them. */
+export async function keep(page: Page, address: string, settings: object) {
   await page.addInitScript(
     ({ address, settings }) => {
       // Not on the browser's own page for an address it could not load, which has no storage.
       const inPage = globalThis as unknown as Settings;
       if (inPage.location.href === address) inPage.localStorage.setItem('ipod-1g', settings);
     },
-    { address: ADDRESS, settings: JSON.stringify({ model }) },
+    { address, settings: JSON.stringify(settings) },
   );
+}
+
+/** Opens the page as a phone would that last showed this model, with whatever else it had kept. */
+export async function open(page: Page, model: string | number, kept: object = {}) {
+  await keep(page, ADDRESS, { model, ...kept });
   await page.goto(ADDRESS);
 }
