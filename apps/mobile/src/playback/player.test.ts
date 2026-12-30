@@ -365,6 +365,27 @@ describe('a status', () => {
     expect(status()).toMatchObject({ index: 1, duration: 180, playing: true });
   });
 
+  test('has no length of the song before when the window is made anew', () => {
+    const { phone, player, queue, last: status } = setUp();
+    player.play(1, queue, 100, at());
+    phone.tick(1);
+    phone.loading = true;
+    // Both places are the 11th of their window.
+    player.move(2, 160, song(160), at());
+    expect(status()).toMatchObject({ id: song(160), duration: 0 });
+  });
+
+  test('has no length of the song before when a queue is played after a stop', () => {
+    const { phone, player, queue, last: status } = setUp();
+    player.play(1, queue, 100, at());
+    phone.tick(1);
+    player.stop(2);
+    phone.loading = true;
+    player.play(3, queue, 50, at());
+    expect(status()).toMatchObject({ id: song(50), duration: 0 });
+    expect(player.now()?.status).toMatchObject({ duration: 0 });
+  });
+
   test('has the place asked for until the phone has sought to it', async () => {
     const { phone, player, queue, last: status } = setUp();
     phone.slowSeeks = true;

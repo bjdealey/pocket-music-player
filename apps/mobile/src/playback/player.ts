@@ -65,12 +65,17 @@ export function createPlayer(
     for (const hear of listeners) hear(status);
   }
 
-  function select(index: number): void {
-    if (index === current) return;
+  /** Makes the window's index `index` current, with nothing known yet of its song. */
+  function begin(index: number): void {
     current = index;
     seeking = null;
     seconds = 0;
     duration = 0;
+  }
+
+  /** Within one window, the same index is the same song. */
+  function select(index: number): void {
+    if (index !== current) begin(index);
   }
 
   /** Makes what the window holds after the current song follow the queue and Repeat. */
@@ -93,7 +98,8 @@ export function createPlayer(
     queue.window = windowOf(queue.list, index);
     playlist.clear();
     for (const id of queue.window.songs) playlist.add(sourceOf(id));
-    select(index - queue.window.start);
+    // The list is new, so what was known is of another song, even at the same index.
+    begin(index - queue.window.start);
     fit(queue);
     playlist.skipTo(current);
   }
