@@ -250,6 +250,16 @@ describe('a file with all tags', () => {
     expect(reported()).toEqual([]);
   });
 
+  // ID3v2.3 has no separator of its own, so a slash in a name is part of the name.
+  test.each(['mp3', 'wav'])('a slash is part of a name, not between two: %s', async (ending) => {
+    const tag = id3([textFrame('TPE1', 'AC/DC'), textFrame('TCOM', 'Lennon/McCartney')]);
+    const bytes = ending === 'mp3' ? mp3(tag) : wav(chunk('id3 ', tag), samples);
+    await expect(read(`Slash.${ending}`, bytes)).resolves.toMatchObject({
+      artist: 'AC/DC',
+      composer: 'Lennon/McCartney',
+    });
+  });
+
   test('the cover is a copy of its own, not a view into the whole tag', async () => {
     const { cover } = await read('song.mp3', mp3(id3(allFrames())));
     expect(cover?.byteOffset).toBe(0);
@@ -460,6 +470,45 @@ describe('limits', () => {
     await expect(readTags(file)).resolves.toMatchObject({ ...TAGS, seconds: 0 });
     expect(seen.bytes).toBeLessThan(MB / 2);
     expect(reported()).toEqual([{ code: 'tags-unreadable', format: 'mp3' }]);
+  });
+
+  // Files of nothing but tiny parts: each part is work for the parser, and no work for the file.
+  test.each<[string, string, () => Buffer]>([
+    [
+      'empty ID3 tags',
+      'mp3',
+      () => Buffer.alloc(4 * MB, join(latin('ID3'), [3, 0, 0], syncsafe(0))),
+    ],
+    ['empty M4A atoms', 'm4a', () => m4a({ items: [Buffer.alloc(4 * MB, atom('free'))] })],
+  ])('a file of %s is given up early', async (_what, format, make) => {
+    const file = onDisk(`Tiny.${format}`, make());
+    const seen = watched(file);
+    await expect(readTags(file)).resolves.toMatchObject({ title: 'Tiny' });
+    expect(seen.bytes).toBeLessThan(MB);
+    expect(reported()).toEqual([{ code: 'tags-unreadable', format }]);
+  });
+
+  test('a FLAC file of empty blocks is given up early, and what came before is kept', async () => {
+    const [, tags] = allComments();
+    const file = onDisk(
+      'Blocks.flac',
+      join(
+        latin('fLaC'),
+        [0, 0, 0, streamInfo.length],
+        streamInfo,
+        [4, 0, 0, tags.length],
+        tags,
+        // Padding of no length, over and over, then the last block.
+        Buffer.alloc(4 * MB, Buffer.from([1, 0, 0, 0])),
+        [0x81, 0, 0, 0],
+        [0xff, 0xf8],
+        zeros(1000),
+      ),
+    );
+    const seen = watched(file);
+    await expect(readTags(file)).resolves.toMatchObject(TAGS);
+    expect(seen.bytes).toBeLessThan(MB);
+    expect(reported()).toEqual([{ code: 'tags-unreadable', format: 'flac' }]);
   });
 
   test('a large FLAC file that does not give its length is not read through for it', async () => {

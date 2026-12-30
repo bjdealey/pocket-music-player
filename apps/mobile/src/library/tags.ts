@@ -10,10 +10,11 @@ const MB = 1024 * 1024;
 export const MAX_TAG_BYTES = 32 * MB;
 export const MAX_COVER_BYTES = 20 * MB;
 /**
- * How often the parser may skip on. A few thousand times is plenty for a song, but it skips noise that
- * looks like the start of a frame byte by byte: minutes of that, with the app standing still.
+ * How often the file may be asked for something or skipped on in. A long song takes under a hundred
+ * calls, and one with junk after every frame some thousands. A file of nothing but tiny parts takes
+ * millions, even within MAX_TAG_BYTES: seconds to minutes of that, with the app standing still.
  */
-const MAX_SKIPS = 50_000;
+const MAX_CALLS = 50_000;
 /** A title or a name is far shorter. The library and the page hold every song's. */
 const MAX_TEXT = 500;
 /** A week. A header that says more lies, and the stored library takes no number without end. */
@@ -31,8 +32,8 @@ export type SongTags = Pick<
 };
 
 /**
- * music-metadata's view of the file's handle. Gives no more than MAX_TAG_BYTES of it, and skips on
- * no more than MAX_SKIPS times.
+ * music-metadata's view of the file's handle. Gives no more than MAX_TAG_BYTES of it, and answers no
+ * more than MAX_CALLS calls.
  */
 class HandleTokenizer extends AbstractRandomAccessTokenizer {
   fileInfo: { size: number; path: string };
@@ -40,7 +41,7 @@ class HandleTokenizer extends AbstractRandomAccessTokenizer {
   readFailed = false;
   private readonly handle: FileHandle;
   private read = 0;
-  private skips = 0;
+  private calls = 0;
   private block: Uint8Array = new Uint8Array(0);
   private blockStart = 0;
 
@@ -52,8 +53,12 @@ class HandleTokenizer extends AbstractRandomAccessTokenizer {
   }
 
   override async ignore(length: number): Promise<number> {
-    if (++this.skips > MAX_SKIPS) this.giveUp();
+    this.count();
     return super.ignore(length);
+  }
+
+  private count(): void {
+    if (++this.calls > MAX_CALLS) this.giveUp();
   }
 
   /** To the parser the file ends here, so that it keeps what it has. */
@@ -66,6 +71,8 @@ class HandleTokenizer extends AbstractRandomAccessTokenizer {
     target: Uint8Array,
     { length, position, mayBeLess }: { length: number; position: number; mayBeLess: boolean },
   ): Promise<number> {
+    // Every read and every peek comes through here.
+    this.count();
     const wanted = Math.max(0, Math.min(length, this.fileInfo.size - position));
     let done = 0;
     while (done < wanted) {
@@ -146,6 +153,8 @@ async function parse(file: File, name: string): Promise<{ found?: Found; failure
     const size = handle.size ?? file.size;
     tokenizer = new HandleTokenizer(handle, size, name);
     found = await parseFromTokenizer(tokenizer, {
+      // ID3v2.3 names no separator, and a slash is part of many names, such as "AC/DC".
+      id3v23Separator: '',
       // Asks for a length that no header gives. An MP3's is judged from samples of it. Other kinds
       // are read through for it, which only a file within the limit allows.
       duration: size <= MAX_TAG_BYTES || name.toLowerCase().endsWith('.mp3'),
@@ -156,7 +165,8 @@ async function parse(file: File, name: string): Promise<{ found?: Found; failure
         found = metadata;
       },
     });
-    if (await flacCutShort(tokenizer)) failure = 'tags-unreadable';
+    // A file that was given up on is not walked through again.
+    if (!tokenizer.overLimit && (await flacCutShort(tokenizer))) failure = 'tags-unreadable';
   } catch {
     // The error's text can hold what the file holds, so only a code goes on.
     failure = tokenizer && !tokenizer.readFailed ? 'tags-unreadable' : 'read-failed';
