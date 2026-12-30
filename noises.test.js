@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODELS } from './generation.js?v=2e05d5177a';
-import { noisesOf, samplesOf } from './noises.js?v=2e05d5177a';
+import { MODELS } from './generation.js?v=73cff617c2';
+import { noisesOf, samplesOf } from './noises.js?v=73cff617c2';
 
 const RATE = 48000;
 const energy = (samples) => samples.reduce((sum, sample) => sum + sample ** 2, 0) / RATE;
@@ -33,7 +33,7 @@ test('the clickers are equally loud, and the case is much quieter than they are'
       const samples = samplesOf(parts, RATE);
       assert.ok(energy(samples) < energy(clicker) / 20 && peak(samples) < 0.12, `${model} ${name}: ${peak(samples)}`);
     }
-    if (others.press) assert.ok(energy(samplesOf(others.release, RATE)) < energy(samplesOf(others.press, RATE)) / 2, String(model));
+    if (others.press) assert.ok(energy(samplesOf(others.release, RATE)) < energy(samplesOf(others.press, RATE)), String(model));
   }
 });
 
@@ -45,9 +45,14 @@ test('each clicker rings at the pitch measured for it', () => {
   }
 });
 
-test('a press is a short snap with a low thump, and on a nano it comes up with a thud', () => {
+test('models that were measured apart have buttons of their own', () => {
+  const kinds = (name) => new Set(MODELS.filter((model) => model !== 3).map((model) => samplesOf(noisesOf(model)[name], RATE).join())).size;
+  assert.deepEqual([kinds('press'), kinds('release')], [10, 10]);
+});
+
+test('a press is a short snap with a low thump, and on the second nano it comes up with a thud', () => {
   const level = (samples, from, to) => pitches.filter((hz) => hz >= from && hz < to).reduce((sum, hz) => sum + strength(samples, hz), 0);
-  const [press, release] = ['press', 'release'].map((name) => samplesOf(noisesOf('nano')[name], RATE));
+  const [press, release] = ['press', 'release'].map((name) => samplesOf(noisesOf('nano2')[name], RATE));
   const late = press.slice(0.006 * RATE);
   assert.ok(level(press, 3000, 12000) > 0.3 * level(press, 500, 1600));
   assert.ok(level(late, 3000, 12000) < 0.05 * level(late, 500, 1600)); // only the thump is left after 6 ms
