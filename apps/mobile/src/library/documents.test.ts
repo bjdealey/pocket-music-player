@@ -350,6 +350,68 @@ describe('a file that cannot be read', () => {
   });
 });
 
+describe('a <file>.new that cannot be read, with no <file> that can', () => {
+  // A crash between the two steps of a move leaves it as the only copy of the newest document.
+  test('is kept when the system fails to read it', async () => {
+    disk.files.set('player.json.new', json(player('a')));
+    failOn('read', 'player.json.new');
+    const documents = createDocuments();
+
+    expect(await documents.read('player')).toBeNull();
+    expect(await documents.save('player', player('b'))).toEqual({ ok: true });
+
+    expect(disk.files.get('player.json.new.kept')).toBe(json(player('a')));
+    expect(disk.files.get('player.json')).toBe(json(player('b')));
+    expect(reportProblem).toHaveBeenCalledWith({ code: 'read-failed', format: 'json' });
+  });
+
+  test('is kept by a save when it was never read', async () => {
+    const newer = json({ ...player('a'), version: 2 });
+    disk.files.set('player.json.new', newer);
+
+    expect(await createDocuments().save('player', player('b'))).toEqual({ ok: true });
+
+    expect(disk.files.get('player.json.new.kept')).toBe(newer);
+    expect(disk.files.get('player.json')).toBe(json(player('b')));
+  });
+
+  test('is kept when the library before it is read', async () => {
+    disk.files.set('library.old.json', json(library(1)));
+    disk.files.set('library.json.new', json(library(2)));
+    failOn('read', 'library.json.new');
+    const documents = createDocuments();
+
+    expect(await documents.read('library')).toEqual({ value: library(1), from: 'old' });
+    expect(await documents.save('library', library(3))).toEqual({ ok: true });
+
+    expect(disk.files.get('library.json.new.kept')).toBe(json(library(2)));
+    expect(disk.files.get('library.json')).toBe(json(library(3)));
+  });
+
+  test('is kept when <file> is set aside as well', async () => {
+    disk.files.set('player.json', 'one');
+    disk.files.set('player.json.new', 'two');
+
+    expect(await createDocuments().save('player', player('b'))).toEqual({ ok: true });
+
+    expect(disk.files.get('player.json.kept')).toBe('one');
+    expect(disk.files.get('player.json.new.kept')).toBe('two');
+  });
+
+  test('is not written over when it cannot be renamed', async () => {
+    disk.files.set('player.json.new', json(player('a')));
+    disk.before = (operation, name) => {
+      if (name === 'player.json.new' && (operation === 'read' || operation === 'rename')) {
+        throw new Error('Refused');
+      }
+    };
+
+    expect(await createDocuments().save('player', player('b'))).toEqual({ ok: false });
+
+    expect([...disk.files]).toEqual([['player.json.new', json(player('a'))]]);
+  });
+});
+
 describe('a save that fails', () => {
   test('a full disk gives an error value and leaves the old file', async () => {
     const documents = createDocuments();

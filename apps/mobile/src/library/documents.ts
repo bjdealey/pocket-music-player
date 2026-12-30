@@ -74,7 +74,8 @@ async function settle<T>({ file, old, parse }: Kind<T>) {
   if (current) return answer({ value: current.value, from: 'newest' });
   if (at(file).exists) safe = setAside(file);
 
-  // Not set aside if it can't be read: it is what a crash left half written.
+  // With no <file> to fall back on, <file>.new may be the only copy of the newest document, so one
+  // that can't be read is kept too. While <file> can be read it is left for the next save.
   const next = await parsed(`${file}.new`, parse);
   if (next) {
     try {
@@ -84,6 +85,7 @@ async function settle<T>({ file, old, parse }: Kind<T>) {
     }
     return answer({ value: next.value, from: 'newest' });
   }
+  if (at(`${file}.new`).exists) safe = setAside(`${file}.new`) && safe;
 
   if (old) {
     const before = await parsed(old, parse);
