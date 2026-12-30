@@ -2,6 +2,7 @@
 // much of a document as they ask for. The site's modules are the ones in the page. A canvas has no
 // WebGL, as on a phone without 3D graphics. It is for tests, which start it in a process of its own
 // (run-node.ts): it takes over that process's globals.
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -66,7 +67,14 @@ function element(tag = 'div') {
       return (parent ??= element());
     },
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 700 }),
-    getContext: (kind) => (kind === '2d' ? drawing() : null),
+    getContext: (kind) => (kind === '2d' ? drawing(self) : null),
+    // In place of a browser's encoder: the first bytes of the type, then a hash of the pixels put.
+    toDataURL(type = 'image/png') {
+      const start = type === 'image/jpeg' ? [0xff, 0xd8, 0xff] : [0x89, 0x50, 0x4e, 0x47];
+      const hash = createHash('sha256').update(self.pixels ?? '');
+      const bytes = Buffer.concat([Buffer.from(start), hash.digest()]);
+      return `data:${type};base64,${bytes.toString('base64')}`;
+    },
     addEventListener() {},
     append() {},
     remove() {},
@@ -80,9 +88,11 @@ function element(tag = 'div') {
   return self;
 }
 
-const drawing = () => ({
+const drawing = (canvas) => ({
   createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
-  putImageData() {},
+  putImageData(image) {
+    canvas.pixels = image.data;
+  },
   drawImage() {},
 });
 

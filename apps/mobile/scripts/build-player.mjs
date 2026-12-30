@@ -27,7 +27,7 @@ const PAGE = join(import.meta.dirname, '..', 'assets', 'player.html');
  * The modules that player/ has: one of its own for some of the site's, by the same name, and those
  * that the site hasn't got.
  */
-const OWN = ['afresh.js', 'host.js', 'sound.js', 'spotify.js'];
+const OWN = ['afresh.js', 'host.js', 'invented.js', 'sound.js', 'spotify.js'];
 const VERSIONS = /\?v=[0-9a-f]+/g;
 const ICON_LINKS = /[ \t]*<link rel="(?:apple-touch-)?icon"[^>]*>\r?\n?/g; // the app has its own icon
 const PICTURES = /url\(([\w-]+\.webp)\)/g;

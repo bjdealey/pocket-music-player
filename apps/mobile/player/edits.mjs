@@ -29,8 +29,14 @@ export default [
   {
     file: 'index.html',
     find: '<script type="module">',
-    put: '<script type="module">\n  import {} from \'./host.js\';',
-    why: 'the app is heard by a module of ours, made anew with the rest at each start',
+    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';",
+    why: 'the app is heard, and told the invented songs, by modules of ours, made anew at each start',
+  },
+  {
+    file: 'library.js',
+    find: 'function invented() {',
+    put: 'export function invented() {',
+    why: 'the app is told the invented songs, also when the library shown is another',
   },
   {
     file: 'index.html',
