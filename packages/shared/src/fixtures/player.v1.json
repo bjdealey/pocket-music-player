@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "site": "{\"model\":\"nano4\",\"tilt\":false}",
+  "player": {
+    "volume": 42.5,
+    "volumeLimit": 100,
+    "brightness": 80,
+    "model": "nano4",
+    "version": "1.0",
+    "settings": { "shuffle": "Off", "repeat": "All" },
+    "onTheGo": ["3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f"],
+    "savedLists": [
+      { "name": "New Playlist 1", "songs": ["3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f"] },
+      { "name": "Low Tide - Harbour Street", "songs": ["demo:0"], "seed": "demo:0" }
+    ],
+    "ratings": [["3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f", 5]],
+    "clocks": [{ "city": "Oslo", "hours": 1 }],
+    "main": ["music", "extras"],
+    "music": ["playlists"],
+    "queue": {
+      "source": ["3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f", "00000000-0000-4000-8000-000000000001"],
+      "list": ["00000000-0000-4000-8000-000000000001", "3f2b8c1a-9d4e-4f6a-8b2c-1a2b3c4d5e6f"],
+      "index": 1
+    }
+  },
+  "feel": true,
+  "buttons": false
+}

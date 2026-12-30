@@ -338,6 +338,22 @@ const savedPlayer: Read<SavedPlayer> = object({
   queue: orNull(inList(object({ source: songIds, list: songIds, index }))),
 });
 
+/** The checks that stored.ts shares: part of what is stored arrives through the bridge. */
+export const CHECKS = {
+  between,
+  flag,
+  list,
+  object,
+  optional,
+  orNull,
+  plain,
+  refuse,
+  savedPlayer,
+  songId,
+  text,
+  whole,
+};
+
 // A check for every type of message, or this file doesn't typecheck.
 type Checks<M extends { type: string }> = {
   [T in M['type']]: Read<Omit<Extract<M, { type: T }>, 'type'>>;
