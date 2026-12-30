@@ -1,5 +1,5 @@
 // How the light spreads over an aluminium front, measured in Apple's pictures from straight ahead (docs/ipod-look.md).
-import { HAS_METAL_FRONT, IS_BLACK, IS_CURVED, IS_MINI, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_SEVENTH } from './generation.js?v=1e3d93bbcd';
+import { HAS_METAL_FRONT, IS_CURVED, IS_MINI, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_SEVENTH } from './generation.js?v=57014aaa5b';
 
 // Pairs of a place, from 0 at the left or top edge to 1 at the other, and what the light there is multiplied by.
 export const LIGHT = {
@@ -22,7 +22,8 @@ export const LIGHT = {
   black7: { across: [[0.05, 0.73], [0.11, 0.98], [0.15, 0.99], [0.2, 0.99], [0.3, 1], [0.4, 1.01], [0.5, 1.01], [0.6, 1.01], [0.7, 1], [0.8, 0.99], [0.85, 0.99], [0.89, 0.98], [0.95, 0.73]],
     down: [[0.025, 1.2], [0.47, 1.19], [0.7, 1.02], [0.82, 0.88], [0.93, 0.73]] },
 };
-const model = IS_MINI ? 'mini' : IS_NANO_2 ? (IS_BLACK ? 'black2' : 'nano2') : IS_NANO_3 ? 'nano3' : IS_NANO_5 ? (IS_BLACK ? 'black5' : 'nano5') : IS_CURVED ? 'nano4' : IS_SEVENTH && IS_BLACK ? 'black7' : HAS_METAL_FRONT ? 'classic' : null;
+// The table of this model, and that of its black one where that differs.
+const [model, blackOne] = IS_MINI ? ['mini'] : IS_NANO_2 ? ['nano2', 'black2'] : IS_NANO_3 ? ['nano3'] : IS_NANO_5 ? ['nano5', 'black5'] : IS_CURVED ? ['nano4'] : IS_SEVENTH ? ['classic', 'black7'] : HAS_METAL_FRONT ? ['classic'] : [];
 
 const float = (value) => value.toFixed(4);
 // GLSL for a function that joins the points with straight lines.
@@ -41,6 +42,10 @@ const TURNED = { nano4: [[0.06, 0.51], [0.11, 0.73], [0.15, 0.71], [0.2, 0.75], 
 const BESIDE = { nano4: [[0.03, 0.66], [0.07, 0.33], [0.11, 0.64], [0.15, 0.91], [0.2, 1.14], [0.26, 1.07], [0.32, 0.84], [0.38, 0.56], [0.44, 0.58], [0.5, 0.71], [0.56, 1.18], [0.62, 1.48], [0.68, 1.81], [0.74, 1.56], [0.8, 0.89], [0.85, 0.61], [0.89, 0.49], [0.93, 0.33]],
   nano5: [[0.03, 0.46], [0.07, 0.51], [0.11, 0.87], [0.15, 1.36], [0.2, 1.02], [0.26, 0.77], [0.32, 0.69], [0.38, 0.56], [0.44, 0.42], [0.5, 0.42], [0.56, 0.49], [0.62, 1.24], [0.68, 1.66], [0.74, 1.68], [0.8, 1.50], [0.85, 0.40], [0.89, 0.52], [0.93, 0.40]] };
 const curved = IS_CURVED && (IS_NANO_5 ? 'nano5' : 'nano4');
-export const SPREAD = model ? [['across', LIGHT[model].across], ['down', LIGHT[model].down],
-  ...(curved ? [['turnedLight', TURNED[curved]], ['sideLight', BESIDE[curved]]] : IS_MINI || IS_NANO_2 ? [['around', AROUND]] : [])]
-  .map(([name, points]) => `${curve(name, points)}\n`).join('') : '';
+// "black" is a uniform of the shader: 1 on a black one.
+const side = (name) => !blackOne ? curve(name, LIGHT[model][name]) : `${curve(`${name}Plain`, LIGHT[model][name])}
+${curve(`${name}Black`, LIGHT[blackOne][name])}
+float ${name}(float x) { return mix(${name}Plain(x), ${name}Black(x), black); }`;
+export const SPREAD = model ? [side('across'), side('down'),
+  ...(curved ? [curve('turnedLight', TURNED[curved]), curve('sideLight', BESIDE[curved])] : IS_MINI || IS_NANO_2 ? [curve('around', AROUND)] : [])]
+  .map((source) => `${source}\n`).join('') : '';

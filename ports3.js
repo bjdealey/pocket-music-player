@@ -1,16 +1,22 @@
 // The openings of the models with a dock connector: on the top edge the remote's socket, which the last two lack, the headphone jack and the
 // Hold slot, each set straight into the steel, and on the bottom edge the dock connector with its cable. See section 1 of docs/ipod-3g-spec.md
 // and of the later ones.
-import { HAS_CLICK_WHEEL, HAS_JACK_BELOW, IS_BLACK, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_TUBE } from './generation.js?v=1e3d93bbcd';
-import { CORD, DARK, GOLD, HOLD_IS_LEFT, JACK_LINE, JACK_X, KNOB, KNOB_UP, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, WHITE, distanceTo, hang, shapeOf, slab, stand } from './ports.js?v=1e3d93bbcd';
-import { cap, collar, curve, dye, face, ovalDistance, ovalHeight, spin, straight, wall } from './shapes.js?v=1e3d93bbcd';
+import { HAS_CLICK_WHEEL, HAS_JACK_BELOW, IS_BLACK, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_TUBE } from './generation.js?v=57014aaa5b';
+import { CORD, DARK, GOLD, HOLD_IS_LEFT, JACK_LINE, JACK_X, KNOB, KNOB_UP, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, WHITE, distanceTo, hang, shapeOf, slab, stand } from './ports.js?v=57014aaa5b';
+import { cap, collar, curve, dye, face, ovalDistance, ovalHeight, spin, straight, wall } from './shapes.js?v=57014aaa5b';
 
-// From the fifth on, black ones have black frames and a black Hold switch. The fourth's stay white.
 const GRAY = [0.6, 0.61, 0.635, 0];
 const IN_PLATE = IS_TUBE || HAS_JACK_BELOW; // openings cut into one flat plate, or a tube's cap
-export const CAP = IS_CURVED ? (IS_BLACK ? [0.13, 0.13, 0.135, 0] : [0.8, 0.795, 0.78, 0]) : IS_NANO_2 && IS_BLACK ? [0.07, 0.07, 0.075, 0] : WHITE; // of the tubes
-const BLACK = [0.02, 0.02, 0.02, 0];
-const [FRAME, SWITCH] = IS_CURVED ? [CAP, [0.74, 0.74, 0.745, 0.6]] : IS_NANO_3 ? [[0.72, 0.725, 0.73, 0], [0.8, 0.805, 0.81, 0]] : IS_NANO_2 ? [CAP, IS_BLACK ? [0.1, 0.1, 0.105, 0] : [0.9, 0.9, 0.895, 0]] : IS_NANO ? [[0.665, 0.66, 0.65, 0], [0.86, 0.86, 0.865, 0]] : IS_MINI ? [GRAY, GRAY] : IS_FLAT && IS_BLACK ? [[0.07, 0.07, 0.072, 0], [0.09, 0.09, 0.092, 0]] : [WHITE, GRAY];
+// The tints that differ between colors. The parts hold only which one they have, as -1, -2 and so on, and the shader looks it up in the
+// list below, so that a color can change without building the parts again.
+export const [CAP, FRAME, SWITCH, FRAME_BELOW, BORE, BORE_ABOVE] = [-1, -2, -3, -4, -5, -6].map((place) => [place, 0, 0, 0]);
+export function fittingTints() {
+  // From the fifth on, black ones have black frames and a black Hold switch. The fourth's stay white.
+  const cap = IS_CURVED ? (IS_BLACK ? [0.13, 0.13, 0.135, 0] : [0.8, 0.795, 0.78, 0]) : IS_NANO_2 && IS_BLACK ? [0.07, 0.07, 0.075, 0] : WHITE;
+  const [frame, holdSwitch] = IS_CURVED ? [cap, [0.74, 0.74, 0.745, 0.6]] : IS_NANO_3 ? [[0.72, 0.725, 0.73, 0], [0.8, 0.805, 0.81, 0]] : IS_NANO_2 ? [cap, IS_BLACK ? [0.1, 0.1, 0.105, 0] : [0.9, 0.9, 0.895, 0]] : IS_NANO ? [[0.665, 0.66, 0.65, 0], [0.86, 0.86, 0.865, 0]] : IS_MINI ? [GRAY, GRAY] : IS_FLAT && IS_BLACK ? [[0.07, 0.07, 0.072, 0], [0.09, 0.09, 0.092, 0]] : [WHITE, GRAY];
+  const bore = cap === WHITE ? DARK : [0.02, 0.02, 0.02, 0];
+  return [cap, frame, holdSwitch, frame === WHITE ? SHADE : frame, bore, frame === WHITE ? SHADE : bore].flat();
+}
 export const REMOTE = IS_MINI ? { middle: [11.8, LINE], wide: 5.8, high: 2.9, rim: 0.3 } : { middle: [-6.65, LINE], wide: 6.8, high: 3.5, rim: 0.75 };
 // The mini's remote socket and jack lie in one gray plate, level with the white cap around it.
 export const PLATE_MINI = { middle: [14.85, LINE], wide: 13.1, high: 5.2 };
@@ -28,7 +34,7 @@ const pill = ({ middle, wide, high, corner = high / 2 }) => distanceTo({ middle,
 // A frame with a soft edge that lines an opening down to its floor, and the thin dark gap between it and the steel.
 // The openings in a plate only have a wall.
 const lined = (middle, edge, rim, deep, tint = FRAME) => IN_PLATE ? dye(collar(middle, edge, [[-rim, -deep], [-rim, -0.1], [0.03 - rim, -0.03], [0.1 - rim, 0], ...(rim > 0.1 ? [[0, 0]] : [])]), tint) : [
-  ...dye(collar(middle, edge, [[-rim, -deep], [-rim, -0.12], [0.03 - rim, -0.03], [0.12 - rim, 0.05], [-0.12, 0.05], [-0.03, 0], [0, -0.1], [0, -0.6]]), (v) => (v[2] < -2 && FRAME === WHITE ? SHADE : FRAME)),
+  ...dye(collar(middle, edge, [[-rim, -deep], [-rim, -0.12], [0.03 - rim, -0.03], [0.12 - rim, 0.05], [-0.12, 0.05], [-0.03, 0], [0, -0.1], [0, -0.6]]), (v) => (v[2] < -2 ? FRAME_BELOW : FRAME)),
   ...dye(collar(middle, edge, [[0, -0.5], [0.1, -0.5], [0.1, -0.06]]), DARK),
 ];
 
@@ -55,8 +61,8 @@ export function dockPorts() {
   ];
   const jackParts = [
     ...lined(jack, round(JACK.radius), JACK.radius - JACK.bore, 2),
-    ...dye(collar(jack, round(JACK.bore), [[0, -PLUG_MM], [0, -5], [0, -2]]), (v) => (v[2] > -3 && FRAME === WHITE ? SHADE : CAP === WHITE ? DARK : BLACK)),
-    ...dye(face(jack, null, round(JACK.bore), -PLUG_MM), CAP === WHITE ? DARK : BLACK),
+    ...dye(collar(jack, round(JACK.bore), [[0, -PLUG_MM], [0, -5], [0, -2]]), (v) => (v[2] > -3 ? BORE_ABOVE : BORE)),
+    ...dye(face(jack, null, round(JACK.bore), -PLUG_MM), BORE),
   ];
 
   // The dock connector: a tongue with 30 contacts, half a millimetre apart, in a black well.

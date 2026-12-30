@@ -3,7 +3,7 @@
 // large color screen of 2005, 6, the one with the metal front of 2007, 7, the last one, of 2009, 'mini', the small one of early 2004 in
 // a colored metal tube, 'mini2', the one that followed it in 2005, 'nano', the thin one that took the minis' place that autumn, 'nano2', the
 // one of 2006 in a metal tube like theirs, 'nano3', the short wide one of 2007, 'nano4', the tall curved one of 2008,
-// or 'nano5', the glossy one with the camera of 2009. It is read once, when the page loads, because every size follows from it. Choosing another one saves it and loads the page again.
+// or 'nano5', the glossy one with the camera of 2009. It is read once, when the page loads, because every size follows from it. Choosing another one saves it and loads the page again. A color changes on the spot.
 // In the order they came out. Two pairs came on one day: the sixth and the third nano, and the seventh and the fifth nano.
 export const MODELS = [1, 2, 3, 'mini', 4, 'photo', 'mini2', 'nano', 5, 'nano2', 6, 'nano3', 'nano4', 7, 'nano5'];
 export const GENERATIONS = ['1st Generation', '2nd Generation', '3rd Generation', 'Mini', '4th Generation', 'Photo', 'Mini 2', 'Nano', '5th Generation', 'Nano 2', '6th Generation', 'Nano 3', 'Nano 4', '7th Generation', 'Nano 5'];
@@ -33,6 +33,11 @@ export const IS_SEVENTH = GENERATION === 7; // the sixth's body, in a lighter bl
 const CURVED_COLORS = ['Silver', 'Black', 'Purple', 'Blue', 'Green', 'Yellow', 'Orange', 'Red', 'Pink'];
 export const COLORS = { 4: ['White', 'Black/Red'], photo: ['White', 'Black/Red'], 5: ['White', 'Black', 'Black/Red'], 6: ['Silver', 'Black'], 7: ['Black', 'Silver'], mini: ['Silver', 'Gold', 'Blue', 'Pink', 'Green'], mini2: ['Silver', 'Blue', 'Pink', 'Green'], nano: ['White', 'Black'], nano2: ['Silver', 'Blue', 'Green', 'Pink', 'Black', 'Red'], nano3: ['Silver', 'Blue', 'Green', 'Pink', 'Black', 'Red'], nano4: CURVED_COLORS, nano5: CURVED_COLORS }[SHOWN] ?? ['White'];
 export const COLOR_KEY = `color${SHOWN}`;
-export const COLOR = COLORS.includes(saved[COLOR_KEY]) ? saved[COLOR_KEY] : COLORS[0];
-export const IS_BLACK = COLOR.startsWith('Black');
-export const IS_RED = COLOR === 'Black/Red';
+// These three follow the color shown, so what depends on them must be worked out when it is needed, not when a module loads.
+export let COLOR, IS_BLACK, IS_RED;
+export function setColor(name) {
+  COLOR = COLORS.includes(name) ? name : COLORS[0];
+  IS_BLACK = COLOR.startsWith('Black');
+  IS_RED = COLOR === 'Black/Red';
+}
+setColor(saved[COLOR_KEY]);

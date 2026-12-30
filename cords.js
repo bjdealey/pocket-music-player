@@ -1,10 +1,10 @@
 // The cords of the two plugs: elastic curves that are pulled straight, resist bending and have a weight. Each runs from its plug to a
 // point beyond the top of the picture, or beyond the bottom for a dock connector's cable, however the body is turned, so its end never shows. A hand can take hold of it anywhere and
 // carry it about, and then more cord comes from beyond the picture.
-import { HAS_DOCK, HAS_JACK_BELOW } from './generation.js?v=1e3d93bbcd';
-import { CABLE, EARPHONES, JACK_LINE, JACK_X, SOCKET } from './ports.js?v=1e3d93bbcd';
-import { DOCK, DOCK_CABLE } from './ports3.js?v=1e3d93bbcd';
-import { BODY, EYE, axes, seenAt } from './view.js?v=1e3d93bbcd';
+import { HAS_DOCK, HAS_JACK_BELOW } from './generation.js?v=57014aaa5b';
+import { CABLE, EARPHONES, JACK_LINE, JACK_X, SOCKET } from './ports.js?v=57014aaa5b';
+import { DOCK, DOCK_CABLE } from './ports3.js?v=57014aaa5b';
+import { BODY, EYE, axes, seenAt } from './view.js?v=57014aaa5b';
 
 const NODES = 40;
 const FINER = 4; // rings drawn for each node
@@ -37,7 +37,7 @@ const mix = (a, b, part) => a.map((from, i) => from + (b[i] - from) * part);
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const fromBody = (own, [x, y, z]) => [0, 1, 2].map((i) => x * own[0][i] + y * own[1][i] + z * own[2][i]);
 const toBody = (own, point) => own.map((axis) => dot(axis, point));
-const smallerAt = (z) => 1 - (z - BODY.front) / EYE;
+const smallerAt = (z) => 1 - (z - BODY.front + BODY.thinner) / EYE;
 
 // How far a plug has moved, along the body's own axes, when it is this many millimetres on its way out. "loose" is where a hand has
 // carried it: { by, from }, how far along the picture's axes, and how far out it was then. It fades towards both ends of the way.
@@ -51,7 +51,7 @@ export function shiftOf(view, name, out, loose) {
 // A place on a plug, so far out from its edge of the body, along the body's own axes.
 export function placeOn(view, name, out, up, loose) {
   const { at: [x, z], way } = PLUGS[name];
-  return add([x, way * (BODY.height / 2 + up), z], shiftOf(view, name, out, loose));
+  return add([x, way * (BODY.height / 2 + up), z - BODY.thinner], shiftOf(view, name, out, loose));
 }
 // Where a free plug is when a hand has carried it so far across the picture from where it came free: { out, loose }.
 export function carried(view, name, x, y) {
@@ -66,7 +66,7 @@ export function carried(view, name, x, y) {
 // The point beyond the picture where a cord ends, along the picture's axes. "top" is how far the picture goes that way from its middle.
 function endOf(name, own, top) {
   const { at: [x, z], lean, way } = PLUGS[name];
-  const start = fromBody(own, [x, (way * BODY.height) / 2, z]);
+  const start = fromBody(own, [x, (way * BODY.height) / 2, z - BODY.thinner]);
   const side = fromBody(own, [PLUGS.cable.at[0], 0, 0]);
   const depth = side[2] * Math.sign(lean) * 0.5 - 10;
   return [start[0] + side[0] * lean, way * (top + BEYOND) * smallerAt(depth), depth];
@@ -85,7 +85,7 @@ function bendOf({ root, up, end }, way) {
 
 export function createCord(name) {
   const { stiff, damp, round, sleeve, radius, way: outwards } = PLUGS[name];
-  const half = [BODY.width / 2 + radius, BODY.height / 2 + radius, BODY.front + radius];
+  const half = [BODY.width / 2 + radius, BODY.height / 2 + radius, 0]; // the last one follows the color
   let nodes = null;
   let before = null; // where the nodes were a step ago, which is also their speed
   let ends = null; // { root, up, end }
@@ -205,6 +205,7 @@ export function createCord(name) {
     // Moves on by so many seconds. Returns the nodes, along the picture's axes, and whether the cord still moves.
     // "calm" is for people who prefer less motion: the cord still follows, but does not swing.
     follow(view, out, top, seconds, { loose, calm = false } = {}) {
+      half[2] = BODY.front - BODY.thinner + radius;
       const own = axes(view);
       const next = endsNow(view, out, top, loose);
       if (!nodes) {

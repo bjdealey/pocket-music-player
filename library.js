@@ -1,6 +1,6 @@
 // The songs on the iPod: Apple's when brands.js finds them, otherwise these invented ones.
-import { loadSongs } from './brands.js?v=1e3d93bbcd';
-import { COLOR, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED } from './generation.js?v=1e3d93bbcd';
+import { loadSongs } from './brands.js?v=57014aaa5b';
+import { COLOR, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED } from './generation.js?v=57014aaa5b';
 
 const ALBUMS = [
   ['Paper Lanterns', 'Harbour Street', 'Alternative', 'M. Okafor', ['Low Tide', 'Paper Lanterns', 'Ferry to Nowhere', 'Salt on the Window']],
@@ -36,12 +36,13 @@ function invented() {
       ['Sunday Morning', pick('Quilt', 'No. 1 in Grey', 'Barn Swallow', 'Blue Kazoo')],
       ['Top Rated', pick('Low Tide', '1979 Hatchback', 'Extra Mustard')],
     ],
-    available: IS_NANO_2 && IS_BLACK || IS_NANO_3 && COLOR !== 'Silver' || IS_CURVED ? '7.3 GB' : IS_NANO || IS_NANO_3 || IS_MINI && !IS_MINI_2 ? '3.6 GB' : '4.5 GB',
   };
 }
 
 export const sortedByTitle = (songs) => [...songs].sort((a, b) => byText(a.title, b.title));
 
-export let albumOrder, songs, artists, playlists, available;
+export let albumOrder, songs, artists, playlists;
+let available; // our own songs leave as much as the size of this model and color does
 export const setLibrary = (library) => { ({ albumOrder, songs, artists, playlists, available } = library); };
+export const freeSpace = () => available ?? (IS_NANO_2 && IS_BLACK || IS_NANO_3 && COLOR !== 'Silver' || IS_CURVED ? '7.3 GB' : IS_NANO || IS_NANO_3 || IS_MINI && !IS_MINI_2 ? '3.6 GB' : '4.5 GB');
 setLibrary((await loadSongs()) ?? invented());

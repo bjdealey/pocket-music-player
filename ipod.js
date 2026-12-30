@@ -1,13 +1,13 @@
 // Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first five iPod nanos. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=1e3d93bbcd';
-import { MODEL, NAME, SERIAL } from './brands.js?v=1e3d93bbcd';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=1e3d93bbcd';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=1e3d93bbcd';
-import { hasCover } from './covers.js?v=1e3d93bbcd';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=1e3d93bbcd';
-import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=1e3d93bbcd';
-import { ALBUMS, PHOTOS } from './photos.js?v=1e3d93bbcd';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=1e3d93bbcd';
+import { createGame, movePaddle, serve, step } from './brick.js?v=57014aaa5b';
+import { NAME, SERIAL, modelOf } from './brands.js?v=57014aaa5b';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=57014aaa5b';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=57014aaa5b';
+import { hasCover } from './covers.js?v=57014aaa5b';
+import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=57014aaa5b';
+import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=57014aaa5b';
+import { ALBUMS, PHOTOS } from './photos.js?v=57014aaa5b';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=57014aaa5b';
 
 const HAS_LATER_NANO = IS_NANO_3 || IS_CURVED;
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
@@ -594,27 +594,27 @@ const SCREENS = {
   brick: { title: 'Brick', rows: () => [] },
 };
 if (IS_NANO_5) Object.assign(SCREENS, ownScreens({ link, emptyList, settingRows, dated }));
-const CAPACITY = { 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB', mini2: '5.6 GB', nano: '3.7 GB', nano2: IS_BLACK ? '7.4 GB' : '3.7 GB', nano3: COLOR === 'Silver' ? '3.7 GB' : '7.4 GB', nano4: '7.4 GB', nano5: '7.4 GB' }[SHOWN];
+const capacity = () => ({ 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB', mini2: '5.6 GB', nano: '3.7 GB', nano2: IS_BLACK ? '7.4 GB' : '3.7 GB', nano3: COLOR === 'Silver' ? '3.7 GB' : '7.4 GB', nano4: '7.4 GB', nano5: '7.4 GB' })[SHOWN];
 // What the later nanos say and show of their memory: "part" of it is used.
 export function storage() {
-  const all = parseFloat(CAPACITY);
-  const free = Math.min(parseFloat(available), all);
+  const all = parseFloat(capacity());
+  const free = Math.min(parseFloat(freeSpace()), all);
   return { used: `${(all - free).toFixed(1)} GB`, free: `${free.toFixed(1)} GB`, part: 1 - free / all };
 }
 const ABOUT_PAGES = [
   () => (IS_CURVED ? Object.entries({ Audio: storage().used, Video: '0 KB', Photos: '0 KB', Other: '0 KB', 'Free Space': storage().free }).map(([label, value]) => ({ label, value })) : [{ label: 'Used', value: storage().used }, { label: 'Free', value: storage().free }]),
   () => Object.entries({ Songs: songs.length, Videos: 0, Podcasts: 0, ...(IS_NANO_5 ? { 'iTunes U': 0 } : {}), Photos: PHOTOS.length, Games: 1, Contacts: Object.keys(CONTACTS).length - 1 }).map(([label, count]) => ({ label, value: String(count) })),
-  ({ version }) => [{ label: 'Serial Number', value: SERIAL }, { label: 'Model', value: MODEL.replace(/LL$/, '') }, { label: 'Version', value: `${version} Mac` }],
+  ({ version }) => [{ label: 'Serial Number', value: SERIAL }, { label: 'Model', value: modelOf().replace(/LL$/, '') }, { label: 'Version', value: `${version} Mac` }],
 ];
 const ABOUT = (ipod) => [
   { label: RELEASES[ipod.version].title ?? NAME, centered: true },
   { label: 'Songs', value: String(songs.length) },
   ...(HAS_PHOTOS ? [{ label: 'Photos', value: String(PHOTOS.length) }] : HAS_COLOR ? [{ label: 'Videos', value: '0' }, { label: 'Photos', value: '0' }] : []),
-  { label: 'Capacity', value: CAPACITY },
-  { label: 'Available', value: available },
+  { label: 'Capacity', value: capacity() },
+  { label: 'Available', value: freeSpace() },
   { label: 'Version', value: ipod.version },
   { label: 'S/N', value: SERIAL },
-  ...(HAS_DOCK ? [{ label: 'Model', value: MODEL }] : []),
+  ...(HAS_DOCK ? [{ label: 'Model', value: modelOf() }] : []),
   ...(IS_PHOTO ? [{ label: 'Format', value: 'Windows' }] : []),
 ];
 

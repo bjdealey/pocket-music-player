@@ -1,9 +1,9 @@
 // Builds the body's parts in millimetres, at sizes measured from photos of real units.
-import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_TUBE } from './generation.js?v=1e3d93bbcd';
-import { OVAL, OVAL_INSIDE, TOP, plugParts, portParts, stand } from './ports.js?v=1e3d93bbcd';
-import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=1e3d93bbcd';
-import { band, bent, boxDistance, curve, dome, dye, cap, face, outline, ovalEdge, range, spin, straight, surface, wall } from './shapes.js?v=1e3d93bbcd';
-import { BODY } from './view.js?v=1e3d93bbcd';
+import { HAS_CLICK_WHEEL, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_PHOTO, IS_TUBE } from './generation.js?v=57014aaa5b';
+import { OVAL, OVAL_INSIDE, TOP, plugParts, portParts, stand } from './ports.js?v=57014aaa5b';
+import { CAP, dockCable, dockPorts, tubeCaps } from './ports3.js?v=57014aaa5b';
+import { band, bent, boxDistance, curve, dome, dye, cap, face, outline, ovalEdge, range, spin, straight, surface, wall } from './shapes.js?v=57014aaa5b';
+import { BODY } from './view.js?v=57014aaa5b';
 
 // Offsets are from the body's center. See section 1 of docs/ipod-1g-spec.md.
 // Everything on the front is centered. The clear margin beside the ring equals the one above the window, 5.1 mm.
@@ -153,6 +153,7 @@ function dockParts() {
   const corners = outline(flat).map((o) => [o.x + o.dx * o.corner, o.y + o.dy * o.corner]);
   const top = HAS_CLICK_WHEEL ? plate(flat, front, corners) : face([0, glass.y], boxDistance(hole), boxDistance(flat), front, corners);
   const pane = (z) => cap({ ...hole, y: 0 }, 0, z, 1).map((v) => v.with(1, v[1] + glass.y));
+  // In the photo's thinner color the shader shortens the steel sides behind z = -2.4, where nothing is cut into them or printed on them.
   return {
     panel: { kind: 'panel', vertices: [...wall(shell, [...straight(seam, front - round), ...curve(inset, front - round, round, 1, IS_NANO_3 ? 1 / 3 : HAS_METAL_FRONT ? 2 / 3 : 0)]), ...top, ...wall(hole, straight(lip, front), -1)] },
     surround: { kind: 'fitting', vertices: dye([...wall(hole, straight(screenZ, lip), -1)], [0.065, 0.06, 0.058, 0]) },
@@ -161,7 +162,7 @@ function dockParts() {
     ...dockPorts(),
     ...plugParts(),
     cable: dockCable(),
-    steel: { kind: 'steel', vertices: [...wall(box, straight(seam, bend - BODY.back)), ...dome(box, bend - BODY.back, bend, IS_NANO_3 ? 3.5 : 7), ...band(box, { halfWidth: HAS_JACK_BELOW ? box.halfWidth - 1.2 : 29.3, halfHeight: box.halfHeight - 1.2, corner: HAS_JACK_BELOW ? CORNER - 1.2 : 4.8 }, seam - 0.02)] },
+    steel: { kind: 'steel', vertices: [...wall(box, IS_PHOTO ? [...straight(seam, -2.4), ...straight(-2.4, bend - BODY.back).slice(1)] : straight(seam, bend - BODY.back)), ...dome(box, bend - BODY.back, bend, IS_NANO_3 ? 3.5 : 7), ...band(box, { halfWidth: HAS_JACK_BELOW ? box.halfWidth - 1.2 : 29.3, halfHeight: box.halfHeight - 1.2, corner: HAS_JACK_BELOW ? CORNER - 1.2 : 4.8 }, seam - 0.02)] },
     clear: { kind: 'clear', vertices: pane(front) },
   };
 }

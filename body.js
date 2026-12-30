@@ -1,23 +1,17 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=1e3d93bbcd';
-import { BODY, EYE, LCD, axes } from './view.js?v=1e3d93bbcd';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=1e3d93bbcd';
-import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_RED, IS_SEVENTH, IS_TUBE } from './generation.js?v=1e3d93bbcd';
-import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=1e3d93bbcd';
-import { SPREAD } from './light.js?v=1e3d93bbcd';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=1e3d93bbcd';
-import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP } from './ports3.js?v=1e3d93bbcd';
-import { paintRoom } from './room.js?v=1e3d93bbcd';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=1e3d93bbcd';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=57014aaa5b';
+import { BODY, EYE, LCD, axes } from './view.js?v=57014aaa5b';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=57014aaa5b';
+import { GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_PHOTO, IS_TUBE } from './generation.js?v=57014aaa5b';
+import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=57014aaa5b';
+import { SPREAD } from './light.js?v=57014aaa5b';
+import { mixed, paint } from './paint.js?v=57014aaa5b';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=57014aaa5b';
+import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP, fittingTints } from './ports3.js?v=57014aaa5b';
+import { paintRoom } from './room.js?v=57014aaa5b';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=57014aaa5b';
 
-// What each color is made of, measured in Apple's pictures and in photos: the front with Select, the wheel, its print and the dark around it.
-const FACE = IS_NANO_5 ? { Silver: 'vec3(.741, .745, .738)', Black: 'vec3(.27, .27, .278)', Purple: 'vec3(.27, .198, .48)', Blue: 'vec3(.188, .495, .808)', Green: 'vec3(.16, .433, .218)', Yellow: 'vec3(1., .793, .234)', Orange: 'vec3(.912, .517, .18)', Red: 'vec3(.691, .155, .131)', Pink: 'vec3(.756, .2, .427)' }[COLOR] : IS_CURVED ? { Silver: 'vec3(.789, .786, .787)', Black: 'vec3(.382, .374, .382)', Purple: 'vec3(.408, .329, .657)', Blue: 'vec3(.241, .504, .679)', Green: 'vec3(.52, .718, .303)', Yellow: 'vec3(.883, .773, .264)', Orange: 'vec3(.846, .557, .242)', Red: 'vec3(.762, .213, .184)', Pink: 'vec3(.768, .294, .587)' }[COLOR] : IS_NANO_3 ? { Silver: 'vec3(.903, .92, .932)', Blue: 'vec3(.574, .847, .848)', Green: 'vec3(.633, .838, .66)', Pink: 'vec3(.828, .365, .608)', Black: 'vec3(.231, .245, .268)', Red: 'vec3(.653, .193, .278)' }[COLOR] : IS_NANO_2 ? { Silver: 'vec3(.999, 1., 1.)', Blue: 'vec3(.273, .649, .838)', Green: 'vec3(.651, .864, .327)', Pink: 'vec3(.872, .301, .608)', Black: 'vec3(.09, .115, .15)', Red: 'vec3(.87, .19, .195)' }[COLOR] : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.327, .724, .885)', Pink: 'vec3(.885, .503, .681)', Green: 'vec3(.621, .762, .32)' }[COLOR] : IS_MINI ? { Silver: 'vec3(.959, .969, .975)', Gold: 'vec3(.975, .876, .64)', Blue: 'vec3(.647, .828, .998)', Pink: 'vec3(1., .735, .851)', Green: 'vec3(.864, 1., .597)' }[COLOR] : !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.912, .92, .914)' : IS_NANO ? 'vec3(.97, .987, .99)' : IS_FLAT ? 'vec3(.955, .957, .955)' : HAS_CLICK_WHEEL ? 'vec3(.975, .975, .975)' : HAS_DOCK ? 'vec3(.945, .945, .945)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.444, .443, .449)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.003, .008, .015)';
 const CAMERA_PLATE = { middle: [13, 29.6], wide: 5.2, high: 12.45, corner: 2.6 };
-const HAS_DARK_WHEEL = IS_BLACK || IS_CURVED && COLOR === 'Silver';
-const WHEEL_FACE = (IS_NANO_2 || IS_NANO_3 || IS_CURVED) && HAS_DARK_WHEEL ? 'vec3(.125, .13, .14)' : IS_TUBE ? 'vec3(.93, .93, .922)' : IS_RED ? 'vec3(.80, .115, .13)' : IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.06, .06, .062)' : IS_NANO ? 'vec3(.09, .09, .1)' : 'vec3(.12, .138, .146)') : HAS_METAL_FRONT ? 'vec3(.905, .91, .915)' : IS_FLAT && !IS_NANO ? 'vec3(.735, .75, .765)' : IS_NANO ? 'vec3(.75, .765, .775)' : 'vec3(.79, .797, .796)';
-const WHEEL_PRINT = IS_NANO_2 || IS_CURVED ? (HAS_DARK_WHEEL ? 'vec3(.80)' : 'vec3(.64, .65, .655)') : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.20, .65, .80)', Pink: 'vec3(.86, .45, .62)', Green: 'vec3(.56, .66, .28)' }[COLOR] : IS_MINI ? 'vec3(.62, .625, .625)' : HAS_METAL_FRONT && !IS_BLACK ? 'vec3(.50, .525, .55)' : 'vec3(1.02)';
-const GAP_SHADE = HAS_DARK_WHEEL ? '.03' : HAS_CLICK_WHEEL ? '.42' : '.13';
-const BACK = IS_RED && IS_FLAT ? 'vec3(.17, .17, .18)' : 'vec3(.80, .80, .795)'; // the fifth's Black/Red has a black back too
 const PRESS_MM = 0.6;
 const { ring: RING, dish: DISH, dome: DOME } = HEIGHTS;
 const LEAN_MM = 0.15; // how much lower Select goes on the side under the finger
@@ -175,7 +169,7 @@ float printShadow() {
 // Aluminium, blasted with fine beads: a dull metal with a grain that fades where screen pixels are too few to draw it. The fifth nano's is
 // polished under its color, so it has no grain, and a gloss on top.
 const ALUMINIUM = !HAS_ALUMINIUM ? '' : IS_NANO_5 ? `
-    color = ${FACE};
+    color = frontColor;
     metal = 1.;
     rough = .3;
     blasted = true;` : `
@@ -183,7 +177,7 @@ const ALUMINIUM = !HAS_ALUMINIUM ? '' : IS_NANO_5 ? `
     float shown = 1. - smoothstep(.35, 1.1, max(fwidth(bead.x), fwidth(bead.y)));
     vec2 speck = vec2(grain(bead), grain(bead + 57.)) - .5;
     n = normalize(n + turn * vec3(speck, 0.) * .05 * shown);
-    color = ${FACE} * (1. + .22 * shown * speck.x);
+    color = frontColor * (1. + .22 * shown * speck.x);
     metal = 1.;
     rough = .82;
     blasted = true;`;
@@ -252,7 +246,7 @@ const PANEL = HAS_CLICK_WHEEL ? `${ALUMINIUM}${ETCHED}${CAMERA}${AROUND_PLATE}
     if (ownNormal.y < -.9) color *= (1. - .4 * printShadow()) * besidePlugs(own.xz);`;
 const WHEEL = HAS_CLICK_WHEEL ? `  } else if (kind == 5) {
     // Flat plastic with a dull surface: its color with white print, or on the silver ones white with gray print.
-    color = mix(${WHEEL_FACE}, ${WHEEL_PRINT}, ${inked('ring', 'own.xy')});
+    color = mix(wheelColor, printColor, ${inked('ring', 'own.xy')});
     rough = .55;
 ${HAS_METAL_FRONT || IS_NANO_2 ? `  } else if (kind == 4) {${ALUMINIUM}${IS_CURVED ? '' : `
     n = normalize(n - turn * vec3(fromWheel, 0.) * .022); // slightly hollow: in Apple's pictures its shade runs the other way`}
@@ -326,6 +320,8 @@ uniform vec3 shift, sunk;
 uniform vec2 swing; // how far the cover of the FireWire port is open
 uniform float movesFrom; // only what lies further forward than this moves forward or back
 uniform vec2 wider; // how much wider and taller the body is, to each side
+uniform vec2 thinner; // how much closer to the middle its front and its back are, and how far to move this part for it
+uniform vec4 tints[${fittingTints().length / 4}]; // those that differ between colors
 varying vec3 at, facing, own, ownNormal;
 varying vec4 dyed;
 varying float low;
@@ -350,17 +346,21 @@ void main() {
   ownNormal = straight;
   low = dot(sunk, vec3(1., place.xy - vec2(0., ${float(LAYOUT.wheel.y)})));
   place += vec3(shift.xy, shift.z * step(movesFrom, place.z) - low);
-  at = turn * place - vec3(0., 0., ${float(BODY.front)});
-  vec3 shown = stands * place - vec3(0., 0., ${float(BODY.front)});
+${IS_PHOTO ? '  place.z += corner.z > -3. ? -thinner.y : thinner.y; // its straight sides get shorter, and everything else keeps its shape\n' : ''}  vec3 axis = vec3(0., 0., ${float(BODY.front)} - thinner.x);
+  at = turn * place - axis;
+  vec3 shown = stands * place - axis;
   facing = turn * (straight + vec3(sunk.yz * normal.z, 0.));
-  dyed = tint;
+  dyed = tint.r < 0. ? tints[int(-tint.r - .5)] : tint;
   float w = 1. - shown.z / ${float(EYE)};
   gl_Position = vec4(shown.x * 2. / stage.x, -(shown.y * 2. + (beyond.x - beyond.y) * w) / (stage.y + beyond.x + beyond.y), -shown.z / 200. * w, w);
 }`;
 
 const FRAGMENT = `
 precision highp float;
-uniform sampler2D marks, lcd;
+uniform sampler2D marks, marksBefore, lcd;
+uniform float changed; // how far the marks of the color before have given way to those of this one
+uniform vec3 frontColor, wheelColor, printColor, backColor;
+uniform float gapShade, black; // black: 1 on the black ones
 uniform samplerCube room;
 uniform mat3 turn;
 uniform int kind;
@@ -385,7 +385,10 @@ float grain(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9898, 78.233))) * 4
 
 float inked(vec2 p, vec2 low, vec2 high, vec2 corner) {
   vec2 inside = step(low, p) * step(p, high);
-  return texture2D(marks, (corner + (p - low) * ${float(MARKS_SCALE)}) / ${pair(MARKS_SIZE)}).a * inside.x * inside.y;
+  vec2 place = (corner + (p - low) * ${float(MARKS_SCALE)}) / ${pair(MARKS_SIZE)};
+  float ink = texture2D(marks, place).a;
+  if (changed < 1.) ink = mix(texture2D(marksBefore, place).a, ink, changed);
+  return ink * inside.x * inside.y;
 }
 
 // A soft window, for the highlight on glossy plastic.
@@ -561,13 +564,13 @@ ${IS_CURVED ? '    gl_FragColor = mix(gl_FragColor, vec4(vec3(.02) + .3 * reflec
     return;
   }
   // Light enters the gap around the ring through the clear front, so it is gray where the others are nearly black.
-  if (kind == 6) { gl_FragColor = vec4(vec3(length(fromWheel) > 25. ? OUTER_GAP : ${GAP_SHADE}), 1.); return; }
+  if (kind == 6) { gl_FragColor = vec4(vec3(length(fromWheel) > 25. ? OUTER_GAP : gapShade), 1.); return; }
 
-  vec3 color = ${HAS_ALUMINIUM ? 'vec3(.955, .957, .955)' : FACE};
+  vec3 color = ${HAS_ALUMINIUM ? 'vec3(.955, .957, .955)' : 'frontColor'};
   float metal = 0., rough = .05, open = 1., glow = 0.;
 ${HAS_ALUMINIUM ? '  bool blasted = false;\n' : ''}  if (kind == 0) {
     color = dyed.rgb;${IS_TUBE ? `
-    color = mix(color, vec3(${IS_BLACK ? '.72' : '.52, .53, .55'}), ${inked('top', 'own.xz')} * step(ownNormal.y, -.9)); // printed on the cap` : ''}
+    color = mix(color, mix(vec3(.52, .53, .55), vec3(.72), black), ${inked('top', 'own.xz')} * step(ownNormal.y, -.9)); // printed on the cap` : ''}
     metal = dyed.a;
     rough = .22;
     // Less light reaches the bottom of the ports.
@@ -579,7 +582,7 @@ ${HAS_ALUMINIUM ? '  bool blasted = false;\n' : ''}  if (kind == 0) {
     metal = 1.;
     float etched = inner ? 0. : ${inked('back', 'vec2(-own.x, own.y)')} * step(ownNormal.z, -.9)${HAS_DOCK ? ` + ${inked('top', 'own.xz')} * step(ownNormal.y, -.9)` : ''};
     rough = inner ? .4 : ownNormal.z > .5 ? 1. : etched; // the lip facing the front is a cut edge, not polished
-    color = mix(${BACK}, vec3(${HAS_DOCK ? `ownNormal.y < -.9 ? ${IS_NANO ? '1.4' : '1.12'} : 1.75` : '1.75'}), etched) * mix(1., TOP_STEEL, smoothstep(.6, 1., -ownNormal.y));
+    color = mix(backColor, vec3(${HAS_DOCK ? `ownNormal.y < -.9 ? ${IS_NANO ? '1.4' : '1.12'} : 1.75` : '1.75'}), etched) * mix(1., TOP_STEEL, smoothstep(.6, 1., -ownNormal.y));
     // Pressed steel is never quite flat; a slight bulge lets reflections sweep across it.
     n = normalize(n + turn * vec3(own.xy * .0012, 0.) * smoothstep(.96, 1., abs(ownNormal.z)));${STRIP_BELOW}
   } else if (kind == 3) {
@@ -598,11 +601,11 @@ ${SHADES}  vec3 r = reflect(-toEye, n);
   // It counts only a curve's own slope. Turning the iPod changes the light on all of its white parts alike.
   float level = max(dot(turn * vec3(0., 0., 1.), normalize(SUN)), 0.);
   vec3 plastic = color * (.93 + .15 * (level - .7) + modeled * (lit - level) + .05 * sky);
-  plastic += gleam(r, min(1.5 + 22. * rough, 9.)) * (${IS_BLACK && !HAS_ALUMINIUM ? '.008' : '.035'} + .4 * grazing) * (1. - rough);
+  plastic += gleam(r, min(1.5 + 22. * rough, 9.)) * (${HAS_ALUMINIUM ? '.035' : 'mix(.035, .008, black)'} + .4 * grazing) * (1. - rough);
 ${!HAS_CLICK_WHEEL ? `  if (kind == 3) plastic *= 1. - .07 * pow(clamp(.5 - .5 * own.x / HALF.x, 0., 1.), 4.); // Apple's pictures shade the left side
 ` : ''}${IS_FLAT && !HAS_ALUMINIUM ? `  if (kind == 3) {
-${IS_NANO || IS_BLACK ? '' : `    vec2 share = .5 + .5 * own.xy / HALF;
-    plastic *= 1. - .1 * share.y * (1. - .75 * share.x); // the white fifth is grayer towards its lower left corner
+${IS_NANO ? '' : `    vec2 share = .5 + .5 * own.xy / HALF;
+    plastic *= 1. - .1 * (1. - black) * share.y * (1. - .75 * share.x); // the white fifth is grayer towards its lower left corner
 `}    plastic += slantedLamp(r);
   }
 ` : ''}  plastic += .1 * windowPane(r, SUN, vec2(.42, .3), .05 + rough) * (1. - 1.6 * rough);
@@ -630,7 +633,7 @@ ${IS_CURVED && !IS_NANO_5 ? '    lamp.y += 1.5 * at.y; // in Apple\'s pictures o
     straight *= mix(mix(.9, 1.32, smoothstep(-.15, .1, side)), mix(1., .75, smoothstep(.15, .9, side)), smoothstep(.135, .15, side));` : ''}${IS_CURVED ? `
     float aside = turn[0].z * sign(turn[2].z);
     straight = mix(straight, turnedLight(aside < 0. ? place : 1. - place), smoothstep(0., .5, abs(aside)));
-    steel *= mix(straight, sideLight(.5 + .5 * own.z / HALF_DEPTH)${IS_NANO_5 && IS_BLACK ? ' * 2.' : ''}, smoothstep(.75, 1., abs(aside)));` : IS_TUBE ? `
+    steel *= mix(straight, sideLight(.5 + .5 * own.z / HALF_DEPTH)${IS_NANO_5 ? ' * (1. + black)' : ''}, smoothstep(.75, 1., abs(aside)));` : IS_TUBE ? `
     // Turned, two lamps draw light bands down the rounded sides: what counts is where the metal faces.
     float edge = smoothstep(.15, .7, abs(ownNormal.x));
     float faces = atan(n.x, n.z) / 3.1416;
@@ -638,30 +641,61 @@ ${IS_CURVED && !IS_NANO_5 ? '    lamp.y += 1.5 * at.y; // in Apple\'s pictures o
       straight * (1. - .3 * edge), smoothstep(.45, .95, facing01));` : `
     steel *= mix(1., straight, smoothstep(.5, .95, facing01));`}
     steel *= down(.5 + .5 * own.y / HALF.y);
-${HAS_METAL_FRONT && IS_BLACK ? '    steel *= mix(.62, 1., smoothstep(.5, .95, facing01)); // Apple\'s black front darkens as it turns; the silver one hardly does\n' : ''}    steel = upTo(max(${IS_TUBE && !IS_CURVED ? '.92 + .08 * edge' : '.92'}, brightest(color) * .9), steel); // so that the etching still shows
+${HAS_METAL_FRONT ? '    steel *= mix(1., mix(.62, 1., smoothstep(.5, .95, facing01)), black); // Apple\'s black front darkens as it turns; the silver one hardly does\n' : ''}    steel = upTo(max(${IS_TUBE && !IS_CURVED ? '.92 + .08 * edge' : '.92'}, brightest(color) * .9), steel); // so that the etching still shows
   }
 ` : ''}  gl_FragColor = vec4(mix(mix(plastic, steel, metal) * open, vec3(1., .3, .24), glow), 1.);
 }`;
 
+const LCD_UNIT = 2;
+const eased = (part) => part * part * (3 - 2 * part);
 const ATTRIBUTES = [['corner', 3], ['normal', 3], ['tint', 4]];
-const UNIFORMS = ['turn', 'stands', 'stage', 'beyond', 'plugsOut', 'shift', 'movesFrom', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider', 'swing'];
-// Resolves to { draw, setScreen }. Rejects when WebGL is unavailable.
+const UNIFORMS = ['turn', 'stands', 'stage', 'beyond', 'plugsOut', 'shift', 'movesFrom', 'kind', 'light', 'awake', 'turned', 'square', 'held', 'selectSunk', 'sunk', 'holdAt', 'wider', 'swing', 'changed', 'thinner', 'frontColor', 'wheelColor', 'printColor', 'backColor', 'gapShade', 'black', 'tints'];
+// Resolves to { draw, setScreen, repaint }. Rejects when WebGL is unavailable.
 // draw takes the view, the stage size in millimetres and the pose: hold, light, awake (the LCD has power) and each button from 0 to 1, turned in degrees,
-// how far in the plugs are, from 0 to 1, loose: where a hand has carried them, as in cords.js, and lean: where on Select the finger is, from -1 to 1 across and down. "fitted" says that LCD pixels are whole on the page.
+// how far in the plugs are, from 0 to 1, painted: how far the color has changed since repaint, loose: where a hand has carried them, as in cords.js, and lean: where on Select the finger is, from -1 to 1 across and down. "fitted" says that LCD pixels are whole on the page.
 // "wider" moves the edges of the body outwards, in millimetres to each side. "lit" is a view of its own for the light, for a body that keeps still.
 // "above" and "below" say how many millimetres the canvas goes on above and below the stage. "cords" holds the skin of each cord that shows.
 export async function createBody(canvas) {
   const gl = canvas.getContext('webgl', { antialias: true });
   if (!gl) throw new Error('WebGL is not available');
   const model = buildParts();
-  const marks = paintMarks();
+  let marks = paintMarks();
+  let [from, to] = [paint(), paint()];
+  let marksShown, marksBefore; // their textures. The one before is there only while a color changes.
   const sides = paintRoom();
   let uniforms, slots, parts, latest, pixels, skin, corners;
+
+  function uploadMarks() {
+    const sharper = gl.getExtension('EXT_texture_filter_anisotropic'); // keeps small print readable at a slant
+    const texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, gl.ALPHA, gl.UNSIGNED_BYTE, marks);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    if (sharper) gl.texParameteri(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    return texture;
+  }
+
+  // The color shown is another one now. From here on, draw turns the old one into it.
+  function repaint(painted = 1) {
+    [from, to] = [mixed(from, to, eased(painted)), paint()];
+    marks = paintMarks();
+    gl.deleteTexture(marksBefore);
+    marksBefore = marksShown;
+    marksShown = uploadMarks();
+    holdMarks(marksBefore);
+  }
+  // The fourth texture unit has the marks before, or for want of them those shown: browsers complain about an empty one.
+  function holdMarks(texture) {
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.activeTexture(gl.TEXTURE0 + LCD_UNIT);
+  }
 
   function setUp() {
     gl.getExtension('OES_standard_derivatives');
     gl.getExtension('EXT_shader_texture_lod');
-    const sharper = gl.getExtension('EXT_texture_filter_anisotropic'); // keeps small print readable at a slant
     const program = gl.createProgram();
     for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, `#extension GL_OES_standard_derivatives : enable\n#extension GL_EXT_shader_texture_lod : enable\n${FRAGMENT}`]]) {
       const shader = gl.createShader(type);
@@ -679,13 +713,11 @@ export async function createBody(canvas) {
     slots.forEach(({ slot }) => gl.enableVertexAttribArray(slot));
     gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
 
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, gl.ALPHA, gl.UNSIGNED_BYTE, marks);
-    gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (sharper) gl.texParameteri(gl.TEXTURE_2D, sharper.TEXTURE_MAX_ANISOTROPY_EXT, 8);
+    marksShown = uploadMarks();
+    marksBefore = null;
+    holdMarks(marksShown);
     gl.uniform1i(gl.getUniformLocation(program, 'marks'), 0);
+    gl.uniform1i(gl.getUniformLocation(program, 'marksBefore'), 3);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, gl.createTexture());
     sides.forEach((picture, i) => gl.texImage2D(gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture));
@@ -693,13 +725,12 @@ export async function createBody(canvas) {
     gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.uniform1i(gl.getUniformLocation(program, 'room'), 1);
     // The LCD keeps the last texture unit active, so setScreen can upload straight to it.
-    const lcd = 2;
-    gl.activeTexture(gl.TEXTURE0 + lcd);
+    gl.activeTexture(gl.TEXTURE0 + LCD_UNIT);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.uniform1i(gl.getUniformLocation(program, 'lcd'), lcd);
+    gl.uniform1i(gl.getUniformLocation(program, 'lcd'), LCD_UNIT);
 
     parts = model.map(({ name, kind, vertices }) => {
       const buffer = gl.createBuffer();
@@ -721,6 +752,7 @@ export async function createBody(canvas) {
 
   function drawCord(vertices) {
     gl.uniform3f(uniforms.shift, 0, 0, 0);
+    gl.uniform2f(uniforms.thinner, BODY.thinner, 0); // a cord comes with its places as they are
     gl.bindBuffer(gl.ARRAY_BUFFER, skin);
     gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.DYNAMIC_DRAW);
     const [corner, normal, tint] = slots.map(({ slot }) => slot);
@@ -735,6 +767,16 @@ export async function createBody(canvas) {
   function draw(...request) {
     latest = request;
     const [view, width, height, pose, { fitted = true, wider = [0, 0], lit = view, above = 0, below = 0, cords = {} } = {}] = request;
+    const part = marksBefore ? eased(pose.painted) : 1;
+    const { thinner: [thinner], ...colors } = mixed(from, to, part);
+    BODY.thinner = thinner;
+    for (const [name, values] of Object.entries(colors)) gl[name === 'tints' ? 'uniform4fv' : `uniform${values.length}fv`](uniforms[name], values);
+    gl.uniform1f(uniforms.changed, part);
+    if (marksBefore && part === 1) {
+      gl.deleteTexture(marksBefore);
+      marksBefore = null;
+      holdMarks(marksShown);
+    }
     gl.uniform2fv(uniforms.wider, wider);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -753,8 +795,9 @@ export async function createBody(canvas) {
     for (const { name, kind, buffer, count } of parts) {
       const isPlug = PLUGS.includes(name);
       if (isPlug && (!pose[name] || wider[0])) continue; // gone, or beyond the edges of the screen
-      const moved = isPlug ? shiftOf(view, name, outOf(pose[name]), pose.loose[name]) : [name === 'hold' ? (1 - pose.hold) * HOLD_TRAVEL_MM : 0, 0, name === 'panel' || name === 'surround' ? -DEEPER_MM * (1 - Math.abs(axes(view)[2][2])) : 0];
+      const moved = isPlug ? shiftOf(view, name, outOf(pose[name]), pose.loose[name]) : [name === 'hold' ? (1 - pose.hold) * HOLD_TRAVEL_MM : 0, 0, !HAS_DOCK && (name === 'panel' || name === 'surround') ? -DEEPER_MM * (1 - Math.abs(axes(view)[2][2])) : 0];
       gl.uniform3fv(uniforms.shift, moved);
+      gl.uniform2f(uniforms.thinner, thinner, thinner);
       gl.uniform2fv(uniforms.swing, swingOf(name, pose));
       gl.uniform1f(uniforms.movesFrom, isPlug ? -1000 : 8); // the edges of the window stay where they meet the body
       gl.uniform3fv(uniforms.sunk, sunkPlane(name, pose));
@@ -778,5 +821,5 @@ export async function createBody(canvas) {
     if (latest) draw(...latest);
   });
   setUp();
-  return { draw, setScreen };
+  return { draw, setScreen, repaint };
 }

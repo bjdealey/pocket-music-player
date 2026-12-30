@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":6}' }, configurable: true });
-const { LAYOUT, buildParts } = await import('./model.js');
-const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js');
-const { VERSIONS, buttonDown, buttonUp, createIpod, current, press, rotate, rowsOf, switchVersion, tick } = await import('./ipod.js');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js');
-const { LIGHT, eachPixel, measure } = await import('./smooth.js');
-const { BODY, LCD } = await import('./view.js');
+const { LAYOUT, buildParts } = await import('./model.js?v=57014aaa5b');
+const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js?v=57014aaa5b');
+const { VERSIONS, buttonDown, buttonUp, createIpod, current, press, rotate, rowsOf, switchVersion, tick } = await import('./ipod.js?v=57014aaa5b');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=57014aaa5b');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=57014aaa5b');
+const { LIGHT, eachPixel, measure } = await import('./smooth.js?v=57014aaa5b');
+const { BODY, LCD } = await import('./view.js?v=57014aaa5b');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const bounds = (...names) => [0, 1, 2].map((axis) => {

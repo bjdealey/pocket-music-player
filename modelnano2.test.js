@@ -3,14 +3,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":"nano2","colornano2":"Red"}' }, configurable: true });
-const { NAME } = await import('./brands.js');
-const { PLUGS } = await import('./cords.js');
-const { COLOR, COLORS, GENERATIONS, MODELS } = await import('./generation.js');
-const { LAYOUT, buildParts } = await import('./model.js');
-const { SEARCH_KEYS, VERSIONS, createIpod, current, press, rotate, rowsOf, tick, titleOf, turn } = await import('./ipod.js');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js');
-const { BODY, LCD } = await import('./view.js');
+const { NAME } = await import('./brands.js?v=57014aaa5b');
+const { PLUGS } = await import('./cords.js?v=57014aaa5b');
+const { COLOR, COLORS, GENERATIONS, MODELS } = await import('./generation.js?v=57014aaa5b');
+const { LAYOUT, buildParts } = await import('./model.js?v=57014aaa5b');
+const { SEARCH_KEYS, VERSIONS, createIpod, current, press, rotate, rowsOf, tick, titleOf, turn } = await import('./ipod.js?v=57014aaa5b');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=57014aaa5b');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=57014aaa5b');
+const { BODY, LCD } = await import('./view.js?v=57014aaa5b');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const span = (axis, ...names) => names.flatMap((name) => [...parts[name].filter((_, i) => i % FLOATS_PER_VERTEX === axis)]).reduce(([low, high], at) => [Math.min(low, at), Math.max(high, at)], [Infinity, -Infinity]);
