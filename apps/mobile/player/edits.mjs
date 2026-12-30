@@ -85,6 +85,13 @@ export default [
     why: "the app's songs are sorted and grouped as the site's are",
   },
   {
+    file: 'covers.js',
+    find: 'export const hasCover = ({ cover, album }) => Boolean(cover ?? PAINTED[album]);',
+    // Only the invented songs have no ID. Every object answers to names such as `constructor`.
+    put: 'export const hasCover = ({ cover, album, id }) => Boolean(cover ?? (!id && Object.hasOwn(PAINTED, album)));',
+    why: "the painted covers are the invented songs' alone, whatever an album's tag says",
+  },
+  {
     file: 'index.html',
     find: "document.querySelector('script[type=module]')",
     put: "document.querySelector('script[data-host]')",

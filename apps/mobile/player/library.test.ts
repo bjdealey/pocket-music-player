@@ -594,38 +594,43 @@ const ALL = [
   'nano5',
 ];
 
+/** What a run has to hand to draw the menus: `walk(true)`, and `drift` between presses. */
+const WALK = `
+  const realNow = performance.now.bind(performance);
+  let stopped = 0;
+  performance.now = () => realNow() + stopped;
+  /** Lets what drifts beside a menu go by. */
+  const drift = () => {
+    for (let step = 0; step < 4; step += 1) {
+      stopped += 250;
+      host.act();
+    }
+  };
+  let drawn = 0;
+  /** Goes to every row of the page shown, and into the ones that lead to the music. */
+  const walk = (deeper) => {
+    const rows = ip.rowsOf(ipod);
+    for (const [n, row] of rows.entries()) {
+      host.act(() => { ip.current(ipod).selected = n; });
+      drift();
+      drawn += 1;
+      if (deeper && ['music', 'playlists', 'artists', 'albums', 'songs', 'coverFlow'].includes(row.open?.id)) {
+        press('select');
+        drift();
+        walk(row.open.id === 'music');
+        press('menu');
+        drift();
+      }
+      if (rows.length > 20) break; // one row of a long list will do
+    }
+  };
+`;
+
 // The site's own songs have covers on every album, and one's own have none yet: each model draws that.
 test.each(ALL)('model %s draws its menus and a song of one’s own that has no cover', (model) => {
   const got = run<number>(
     `
-      const realNow = performance.now.bind(performance);
-      let stopped = 0;
-      performance.now = () => realNow() + stopped;
-      /** Lets what drifts beside a menu go by. */
-      const drift = () => {
-        for (let step = 0; step < 4; step += 1) {
-          stopped += 250;
-          host.act();
-        }
-      };
-      let drawn = 0;
-      /** Goes to every row of the page shown, and into the ones that lead to the music. */
-      const walk = (deeper) => {
-        const rows = ip.rowsOf(ipod);
-        for (const [n, row] of rows.entries()) {
-          host.act(() => { ip.current(ipod).selected = n; });
-          drift();
-          drawn += 1;
-          if (deeper && ['music', 'playlists', 'artists', 'albums', 'songs', 'coverFlow'].includes(row.open?.id)) {
-            press('select');
-            drift();
-            walk(row.open.id === 'music');
-            press('menu');
-            drift();
-          }
-          if (rows.length > 20) break; // one row of a long list will do
-        }
-      };
+      ${WALK}
       walk(true);
       choose(10);
       drift();
@@ -637,3 +642,44 @@ test.each(ALL)('model %s draws its menus and a song of one’s own that has no c
   );
   expect(got).toBeGreaterThan(3);
 });
+
+/**
+ * Albums that a file's tag may name: names that every object answers to, and one of the site's own.
+ * The site looks its painted covers up by the album's name.
+ */
+const ODD_ALBUMS = ['constructor', '__proto__', 'toString', 'valueOf', 'Second Shift'];
+
+test.each([7, 'photo', 'nano5'])(
+  'model %s draws albums named like what every object has, and paints them no cover',
+  (model) => {
+    const odd = join(folder, 'odd.json');
+    const stored = STORED.slice(0, 50).map((song, n) => ({
+      ...song,
+      album: ODD_ALBUMS[Math.floor(n / 10)]!,
+    }));
+    writeFileSync(odd, JSON.stringify(pageLibrary(stored, '12.3 GB')));
+    const got = run<{ albums: string[]; covered: number; withCovers: number }>(
+      `
+        ${WALK}
+        const { hasCover } = await page.module('covers.js');
+        walk(true);
+        const albums = [];
+        // Now Playing with a song of each.
+        for (const album of new Set(lib.library.albumOrder.map((song) => song.album))) {
+          choose(lib.library.songs.findIndex((song) => song.album === album));
+          drift();
+          albums.push(ip.nowPlaying(ipod).album);
+          press('menu');
+          drift();
+        }
+        return {
+          albums: albums.sort(),
+          covered: lib.library.albumOrder.filter(hasCover).length,
+          withCovers: ip.songsWithCovers().length,
+        };
+      `,
+      { model, library: odd },
+    );
+    expect(got).toEqual({ albums: [...ODD_ALBUMS].sort(), covered: 0, withCovers: 0 });
+  },
+);
