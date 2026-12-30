@@ -104,7 +104,7 @@ describe('the modules in the page', () => {
     expect(Object.keys(modules).sort()).toEqual([...siteModules, ...added].sort());
   });
 
-  test("are the site's own, word for word, without the ?v= parts and but for the edits", () => {
+  test("are the site's own, word for word, without the ?v= parts and but for the listed edits", () => {
     const replaced = ['afresh.js', 'brands.js', 'sound.js', 'spotify.js'];
     const own = siteModules.filter((module) => !replaced.includes(module));
     // The files are read there: they are too long for a command line.

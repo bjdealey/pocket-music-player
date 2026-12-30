@@ -114,6 +114,30 @@ export default [
     put: "console.warn('Loading the page again:', error.message);\n      globalThis.page.failed('script');",
     why: 'the page has no address to load again from: the app loads it',
   },
+  {
+    file: 'index.html',
+    find: 'const passed = (now - last) / 1000;',
+    put: 'const passed = Math.min((now - last) / 1000, 0.25);',
+    why: 'a gap is one short step: it ends no song, switches nothing off and moves no page or game',
+  },
+  {
+    file: 'ipod.js',
+    find: '  queue.wait = buffer.length ? REFILL_SECONDS : SPIN_UP_SECONDS;\n',
+    put: '',
+    why: 'the phone has no disk to wait for: a song starts at once',
+  },
+  {
+    file: 'ipod.js',
+    find: 'queue.seconds += seconds - waited;\n  if (queue.seconds >= nowPlaying(ipod).seconds) finishSong(ipod);',
+    put: 'queue.seconds = Math.min(queue.seconds + seconds - waited, nowPlaying(ipod).seconds);',
+    why: "a song's time stops at its end: the app's audio says which song comes next",
+  },
+  {
+    file: 'ipod.js',
+    find: 'if (ipod.sleepLeft && (ipod.sleepLeft -= seconds) <= 0) return powerOff(ipod);',
+    put: 'if (ipod.sleepLeft) ipod.sleepLeft = Math.max(ipod.sleepLeft - seconds, 0);',
+    why: "the Sleep Timer is the app's to fire: the page only counts down",
+  },
 
   // The app has no Spotify.
   {
