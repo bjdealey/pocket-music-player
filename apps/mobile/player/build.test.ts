@@ -104,10 +104,25 @@ describe('the modules in the page', () => {
     expect(Object.keys(modules).sort()).toEqual([...siteModules, ...added].sort());
   });
 
-  test("are the site's own, word for word, without the ?v= parts", () => {
+  test("are the site's own, word for word, without the ?v= parts and but for the listed edits", () => {
     const replaced = ['afresh.js', 'brands.js', 'sound.js', 'spotify.js'];
+    const listed = runNode(
+      `
+        const { list } = JSON.parse(process.argv[1]);
+        process.stdout.write(JSON.stringify((await import(list)).default));
+      `,
+      { list: pathToFileURL(join(__dirname, 'edits.mjs')).href },
+    );
+    const edits: { file: string; find: string; put: string }[] = JSON.parse(listed.stdout);
+    const edited = (name: string) =>
+      edits
+        .filter(({ file }) => file === name)
+        .reduce(
+          (text, { find, put }) => text.replace(find, () => put),
+          withoutVersions(site(name)),
+        );
     for (const name of siteModules.filter((module) => !replaced.includes(module))) {
-      expect([name, modules[name]]).toEqual([name, withoutVersions(site(name))]);
+      expect([name, modules[name]]).toEqual([name, edited(name)]);
     }
     expect(modules['sound-site.js']).toBe(withoutVersions(site('sound.js')));
   });
