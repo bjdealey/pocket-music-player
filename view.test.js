@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BODY, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=765aa2e26e';
+import { BODY, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=165d79e515';
 
 const onFront = (u, v) => [u, v, BODY.front];
 

@@ -3,15 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":"nano4","colornano4":"Purple"}' }, configurable: true });
-const { NAME } = await import('./brands.js?v=765aa2e26e');
-const { PLUGS } = await import('./cords.js?v=765aa2e26e');
-const { COLOR, COLORS, GENERATIONS, MODELS } = await import('./generation.js?v=765aa2e26e');
-const { LAYOUT, buildParts } = await import('./model.js?v=765aa2e26e');
-const { VERSIONS, createIpod, current, buttonDown, buttonUp, nowPlaying, press, rowsOf, setCable, tick, titleOf, turn } = await import('./ipod.js?v=765aa2e26e');
-const { SLOT } = await import('./ports.js?v=765aa2e26e');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=765aa2e26e');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=765aa2e26e');
-const { BODY, LCD } = await import('./view.js?v=765aa2e26e');
+const { NAME } = await import('./brands.js?v=165d79e515');
+const { PLUGS } = await import('./cords.js?v=165d79e515');
+const { COLOR, COLORS, GENERATIONS, MODELS } = await import('./generation.js?v=165d79e515');
+const { LAYOUT, buildParts } = await import('./model.js?v=165d79e515');
+const { VERSIONS, createIpod, current, buttonDown, buttonUp, nowPlaying, press, rowsOf, setCable, tick, titleOf, turn } = await import('./ipod.js?v=165d79e515');
+const { SLOT } = await import('./ports.js?v=165d79e515');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=165d79e515');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=165d79e515');
+const { BODY, LCD } = await import('./view.js?v=165d79e515');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const span = (axis, ...names) => names.flatMap((name) => [...parts[name].filter((_, i) => i % FLOATS_PER_VERTEX === axis)]).reduce(([low, high], at) => [Math.min(low, at), Math.max(high, at)], [Infinity, -Infinity]);
@@ -185,4 +185,15 @@ test('a cable shows a message, which goes away', () => {
   for (let i = 0; i < 6; i++) tick(ipod, 1);
   assert.notEqual(draw(ipod).join(), during);
   assert.equal(current(ipod).id, 'main');
+});
+
+test('the covers under the main menu pass by to the left, and other rows have a sign or their own pictures', () => {
+  const ipod = createIpod();
+  const banner = (seconds) => { const words = draw(Object.assign(ipod, { artSeconds: seconds })); return Array.from({ length: 70 }, (_, y) => words.slice((HEIGHT - 70 + y) * WIDTH, (HEIGHT - 69 + y) * WIDTH)); };
+  const [first, later] = [banner(0), banner(5)]; // 53 pixels on
+  later.forEach((line, y) => assert.deepEqual(line.slice(0, WIDTH - 53), first[y].slice(53)));
+  choose(ipod, 'Podcasts');
+  assert.deepEqual(banner(5), banner(0));
+  choose(ipod, 'Extras');
+  assert.notDeepEqual(banner(5), banner(0));
 });

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 
 const saved = { model: 5, color5: 'Black/Red', color6: 'Black' };
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => JSON.stringify(saved) }, configurable: true });
-const { COLOR, COLORS } = await import('./generation.js?v=765aa2e26e');
-const { createIpod, current, press, rowsOf } = await import('./ipod.js?v=765aa2e26e');
+const { COLOR, COLORS } = await import('./generation.js?v=165d79e515');
+const { createIpod, current, press, rowsOf } = await import('./ipod.js?v=165d79e515');
 
 const choose = (ipod, name) => {
   current(ipod).selected = rowsOf(ipod).findIndex(({ label }) => label === name);

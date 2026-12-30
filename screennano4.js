@@ -1,15 +1,16 @@
 // What only the upright screens of the fourth and the fifth nano show, for the sixth generation's software on it: the pictures under the main menu, songs and
 // albums on two lines, Now Playing on a cover as wide as the screen, the choices over it, About, and messages. screen5.js draws the rest.
 // Places and colors were measured in the screens of Apple's guide, and About's in a photo; see section 3 of docs/ipod-nano-4-spec.md.
-import { START_LOGO } from './brands.js?v=765aa2e26e';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=765aa2e26e';
-import { IS_NANO_5 } from './generation.js?v=765aa2e26e';
-import { VISIBLE_SONGS, current, dateText, nowPlaying, rowsOf, songsWithCovers, storage, timeText } from './ipod.js?v=765aa2e26e';
-import { stepsOf } from './nano5.js?v=765aa2e26e';
-import { PHOTOS, photoAt } from './photos.js?v=765aa2e26e';
-import { BAR_HIGH, LINE, ROW, TITLE, backdrop, curvedBlue as rowBlue, pictureOf } from './screen6.js?v=765aa2e26e';
-import { once } from './screennano3.js?v=765aa2e26e';
-import { measure } from './smooth.js?v=765aa2e26e';
+import { NAME, START_LOGO } from './brands.js?v=165d79e515';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=165d79e515';
+import { IS_NANO_5 } from './generation.js?v=165d79e515';
+import { VISIBLE_SONGS, current, dateText, nowPlaying, rowsOf, songsWithCovers, storage, timeText } from './ipod.js?v=165d79e515';
+import { songs } from './library.js?v=165d79e515';
+import { stepsOf } from './nano5.js?v=165d79e515';
+import { PHOTOS, photoAt } from './photos.js?v=165d79e515';
+import { BAR_HIGH, LINE, ROW, TITLE, backdrop, curvedBlue as rowBlue, pictureOf } from './screen6.js?v=165d79e515';
+import { drawBar, drawSign, hasSign, once } from './panels.js?v=165d79e515';
+import { measure } from './smooth.js?v=165d79e515';
 
 const PALE = [214, 215, 217];
 const GRAY = [120, 122, 126];
@@ -17,7 +18,7 @@ const HEADING = { ...ROW, size: 17 };
 const ARTIST = { ...LINE, size: 13.9 };
 const TIME = { ...ROW, size: 12.4 };
 export const PREVIEW = { y: HEIGHT - 80, size: 80 };
-const FEWEST = IS_NANO_5 ? 5 : 4; // things of a kind before the panel shows pictures of them, from Apple's guide
+const FEWEST = IS_NANO_5 ? 5 : 4; // covers before the panel shows them, from Apple's guide
 export const SONG_HIGH = 50;
 export const MENU = { ...ROW, size: 21 }; // the main menu's lettering, larger than the rest
 
@@ -68,25 +69,48 @@ export function drawShoe(shape, x, y, color) {
   shape(box, rounded(x, y + 7, 18, 2.2, 1), color);
 }
 
-// Under the main menu: three covers or photos, or a line about what the selected row holds.
-export function drawPreview(pen, ipod, { open, shuffleSongs, label }) {
-  const { plot, fill, shape } = pen;
+// The games that come with it, as small pictures of our own: a crown, a maze and a tunnel of light.
+const CROWN = polygon([[18, 58], [62, 58], [62, 50], [18, 50]]);
+const PEAKS = [[[18, 52], [14, 28], [32, 52]], [[27, 52], [40, 18], [53, 52]], [[48, 52], [66, 28], [62, 52]]].map(polygon);
+const GAMES = [
+  (x, y) => (Math.min(CROWN(x, y), ...PEAKS.map((away) => away(x, y))) < 0 ? mix([250, 214, 96], [196, 128, 24], y / 80) : mix([170, 22, 26], [96, 6, 14], (0.5 + 0.5 * Math.sin(x * 0.55) * Math.sin(y * 0.55)) * 0.8)),
+  (x, y) => { const lane = Math.max(Math.abs(x - 40), Math.abs(y - 40)) / 5; const isGap = Math.abs((lane & 2 ? x : y) - 40) < 5; return lane % 2 < 0.7 && !isGap ? [150, 190, 250] : mix([34, 70, 176], [14, 30, 100], y / 80); },
+  (x, y) => { const [far, turn] = [Math.hypot(x - 40, y - 40), Math.atan2(y - 40, x - 40)]; const isLit = far > 9 && Math.sin(turn * 9 + Math.floor(far / 8) * 1.7) > 0.1 && far % 8 > 1.5; return far < 9 ? [236, 246, 255] : isLit ? mix([90, 220, 200], [70, 60, 190], far / 56) : [12, 14, 26]; },
+].map((colorAt) => () => (colorAt.pixels ??= Array.from({ length: 6400 }, (_, i) => colorAt(i % 80, Math.floor(i / 80)))));
+
+const STREAM_SPEED = 10.6; // pixels in a second
+// Under the main menu: pictures that pass by to the left, or a sign and a line about what the chosen row holds.
+export function drawPreview(pen, ipod, { kind, label }) {
+  const { plot, fill, shape, text, fit } = pen;
   const { y, size } = PREVIEW;
   const covers = songsWithCovers();
-  const id = open?.id;
-  const draw = (pictures) => pictures.forEach((pixels, i) => pixels.forEach((color, at) => plot(i * size + (at % size), y + Math.floor(at / size), color)));
-  if (id === 'photos') draw(PHOTOS.slice(0, 3).map((photo) => photoAt(photo, size, size)));
-  else if ((shuffleSongs || !['extras', 'settings', 'videos', 'podcasts', 'radio', 'camera', 'pedometer'].includes(id)) && covers.length >= FEWEST) draw(covers.slice(0, 3).map((song) => pictureOf(song, size)));
-  else {
-    fill(0, y, WIDTH, size, (px, py) => backdrop((px * 4) / 3, ((py - y) * 240) / size));
-    if (id === 'settings') {
-      drawMemory(pen, 30, y + 22, 180, 12);
-      middle(pen, `${storage().free} Free`, y + 58, TITLE, WHITE);
-    } else if (id === 'extras') {
+  const pictures = {
+    songs: covers.length >= FEWEST && covers.map((song) => () => pictureOf(song, size)),
+    photos: PHOTOS.map((photo) => () => photoAt(photo, size, size)),
+    games: GAMES,
+  }[kind];
+  if (pictures) {
+    const gone = Math.floor(ipod.artSeconds * STREAM_SPEED);
+    for (let i = Math.floor(gone / size); i * size - gone < WIDTH; i++) {
+      pictures[i % pictures.length]().forEach((color, at) => plot(i * size - gone + (at % size), y + Math.floor(at / size), color));
+    }
+  } else {
+    fill(0, y, WIDTH, size, IS_NANO_5 ? shaded([y, [70, 76, 90]], [y + size, [42, 47, 58]]) : shaded([y, [112, 117, 124]], [y + size, [78, 83, 90]]));
+    if (kind === 'memory') {
+      middle(pen, NAME, y + 23, TITLE, WHITE);
+      drawBar(pen, 61, y + 34, 118, 9);
+      middle(pen, `${storage().free} Free`, y + 63, TITLE, WHITE);
+    } else if (kind === 'nowPlaying') {
+      const song = nowPlaying(ipod);
+      pictureOf(song, 50).forEach((color, at) => plot(20 + (at % 50), y + 15 + Math.floor(at / 50), color));
+      [song.title, song.artist, song.album].forEach((words, i) => words && text(fit(words, WIDTH - 88, TITLE), 82, y + 29 + i * 16, WHITE, TITLE));
+    } else if (kind === 'clock') {
       middle(pen, timeText(ipod, ipod.now()), y + 40, { ...ROW, size: 26 }, WHITE);
       middle(pen, dateText(ipod.now()), y + 62, TITLE, WHITE);
-    } else if (id === 'pedometer') middle(pen, `${stepsOf(ipod.walk).toLocaleString('en-US')} Steps`, y + 46, ROW, WHITE);
-    else middle(pen, ['videos', 'podcasts'].includes(id) ? `0 ${label}` : label, y + 46, ROW, WHITE);
+    } else if (hasSign(kind)) {
+      drawSign(pen, kind, WIDTH / 2, y + 28, 0.47);
+      middle(pen, ['videos', 'podcasts', 'audiobooks'].includes(kind) ? `0 ${label}` : kind === 'shuffleSongs' ? `${songs.length} Songs` : label, y + 66, TITLE, WHITE);
+    } else middle(pen, kind === 'pedometer' ? `${stepsOf(ipod.walk).toLocaleString('en-US')} Steps` : label, y + 46, ROW, WHITE);
   }
   for (let i = 0; i < 5; i++) fill(0, y + i, WIDTH, 1, BLACK, 0.4 * (1 - i / 5) ** 2);
   shape([0, y, WIDTH, y + 1], () => -1, [90, 92, 96], 0.6);

@@ -1,9 +1,9 @@
 // The openings of the models with a dock connector: on the top edge the remote's socket, which the last two lack, the headphone jack and the
 // Hold slot, each set straight into the steel, and on the bottom edge the dock connector with its cable. See section 1 of docs/ipod-3g-spec.md
 // and of the later ones.
-import { HAS_CLICK_WHEEL, HAS_JACK_BELOW, IS_BLACK, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_TUBE } from './generation.js?v=765aa2e26e';
-import { CORD, DARK, GOLD, HOLD_IS_LEFT, JACK_LINE, JACK_X, KNOB, KNOB_UP, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, WHITE, distanceTo, hang, shapeOf, slab, stand } from './ports.js?v=765aa2e26e';
-import { cap, collar, curve, dye, face, ovalDistance, ovalHeight, spin, straight, wall } from './shapes.js?v=765aa2e26e';
+import { HAS_CLICK_WHEEL, HAS_JACK_BELOW, IS_BLACK, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_TUBE } from './generation.js?v=165d79e515';
+import { CORD, DARK, GOLD, HOLD_IS_LEFT, JACK_LINE, JACK_X, KNOB, KNOB_UP, LINE, ORANGE, PLUG_MM, SHADE, SLOT, STEEL, WHITE, distanceTo, hang, shapeOf, slab, stand } from './ports.js?v=165d79e515';
+import { cap, collar, curve, dye, face, ovalDistance, ovalHeight, spin, straight, wall } from './shapes.js?v=165d79e515';
 
 const GRAY = [0.6, 0.61, 0.635, 0];
 const IN_PLATE = IS_TUBE || HAS_JACK_BELOW; // openings cut into one flat plate, or a tube's cap

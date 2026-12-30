@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { VERSIONS, buttonDown, buttonUp, createIpod, current, setCable, tick } from './ipod.js?v=765aa2e26e';
-import { WIDTH, draw } from './screen.js?v=765aa2e26e';
+import { VERSIONS, buttonDown, buttonUp, createIpod, current, setCable, tick } from './ipod.js?v=165d79e515';
+import { WIDTH, draw } from './screen.js?v=165d79e515';
 
 const push = (ipod, button) => { buttonDown(ipod, button); buttonUp(ipod, button); };
 const animated = (version) => Object.assign(createIpod(version), { animated: true });

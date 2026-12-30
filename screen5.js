@@ -2,23 +2,24 @@
 // otherwise for it follows "plain". Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-5g-spec.md.
 // The iPod photo and the nano have the same look on smaller screens, with places of their own; see section 3 of docs/ipod-photo-spec.md and
 // of docs/ipod-nano-spec.md. What only the nanos show is in screennano.js,
-// and what only the later ones show in screennano3.js, screennano4.js and screennano5.js.
-import { START_LOGO } from './brands.js?v=765aa2e26e';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=765aa2e26e';
-import { coverOf } from './covers.js?v=765aa2e26e';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=765aa2e26e';
-import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO } from './generation.js?v=765aa2e26e';
-import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, isTall, noteOf, nowPlaying, rowsOf, rowsShown, sayingOf, timeText, titleOf, tuned } from './ipod.js?v=765aa2e26e';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=765aa2e26e';
-import * as plain from './screen6.js?v=765aa2e26e';
-import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=765aa2e26e';
-import * as nano from './screennano.js?v=765aa2e26e';
-import * as short from './screennano3.js?v=765aa2e26e';
-import * as tall from './screennano4.js?v=765aa2e26e';
-import * as own from './screennano5.js?v=765aa2e26e';
-import * as last from './screen7.js?v=765aa2e26e';
-import { PANEL_SECONDS, changeSide, openDoors, pushMenu, slideList, swung } from './slide.js?v=765aa2e26e';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=765aa2e26e';
+// and what only the later ones show in screennano3.js, screennano4.js and screennano5.js. What stands beside the menus is in panels.js.
+import { START_LOGO } from './brands.js?v=165d79e515';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=165d79e515';
+import { coverOf } from './covers.js?v=165d79e515';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=165d79e515';
+import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO } from './generation.js?v=165d79e515';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, hasSide, isPlain, isTall, noteOf, nowPlaying, rowsOf, rowsShown, sayingOf, sideOf, timeText, titleOf, tuned } from './ipod.js?v=165d79e515';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=165d79e515';
+import { drawBeside } from './panels.js?v=165d79e515';
+import * as plain from './screen6.js?v=165d79e515';
+import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=165d79e515';
+import * as nano from './screennano.js?v=165d79e515';
+import * as short from './screennano3.js?v=165d79e515';
+import * as tall from './screennano4.js?v=165d79e515';
+import * as own from './screennano5.js?v=165d79e515';
+import * as last from './screen7.js?v=165d79e515';
+import { BANNER_SECONDS, PANEL_SECONDS, changeBanner, changeSide, openDoors, pushMenu, slideList, swung } from './slide.js?v=165d79e515';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=165d79e515';
 export { HEIGHT, WIDTH };
 
 const THUMBS = PHOTOS_DOWN * PHOTOS_ACROSS; // small photos on one screen
@@ -86,13 +87,16 @@ export function draw(ipod) {
   const screen = current(ipod);
   if (!ipod.on || ipod.booting || cableMessage(ipod)) return drawPage(ipod);
   const { slide } = ipod;
-  const isHalf = (state) => HAS_METAL_FRONT && plain.isHalf(current(state));
+  const isHalf = (state) => !IS_CURVED && hasSide(state);
+  const pictures = (state) => { const { kind } = sideOf(state); return ['songs', 'photos'].includes(kind) && kind; };
   if (!slide) {
     const { side } = screen;
     const words = drawPage(ipod);
-    if (!ipod.animated || !isHalf(ipod) || !side || side.was === side.at || side.seconds >= PANEL_SECONDS) return words;
+    if (!ipod.animated || !hasSide(ipod) || !side || side.was === side.at || side.seconds >= (IS_CURVED ? BANNER_SECONDS : PANEL_SECONDS)) return words;
     const before = { ...ipod, stack: [...ipod.stack.slice(0, -1), { ...screen, side: { ...side, at: side.was } }] };
-    changeSide(words, drawPage(before), words.slice(), side.seconds, plain.HALF, plain.hasCovers(before), plain.hasCovers(ipod));
+    if (sideOf(before).kind !== sideOf(ipod).kind) before.artSeconds = ipod.artWas;
+    if (IS_CURVED) changeBanner(words, drawPage(before), words.slice(), side.seconds, tall.PREVIEW.y);
+    else changeSide(words, drawPage(before), words.slice(), side.seconds, plain.HALF, pictures(before), pictures(ipod));
     return words;
   }
   const { from } = slide;
@@ -108,7 +112,7 @@ export function draw(ipod) {
   const [was, is] = [isHalf(from), isHalf(ipod)];
   if (was !== is) return pushMenu(old, next, slide, plain.HALF, was);
   const words = slideList(old, next, slide, HAS_METAL_FRONT ? plain.BAR_HIGH : BAR_HIGH + 1, is ? plain.HALF : WIDTH);
-  if (is) changeSide(words, old, next, slide.seconds, plain.HALF, plain.hasCovers(from), plain.hasCovers(ipod));
+  if (is) changeSide(words, old, next, slide.seconds, plain.HALF, pictures(from), pictures(ipod));
   return words;
 }
 
@@ -145,8 +149,8 @@ function drawPage(ipod) {
     if (screen.id === 'nowPlaying') return tall.drawNowPlaying(pen, ipod, clock, scrolling), words;
   }
   if (HAS_METAL_FRONT && !message) {
-    const half = plain.isHalf(screen);
-    if (half && !(IS_NANO_3 && short.drawPanel(pen, ipod, screen))) plain.drawHalf(pen, ipod, screen);
+    const half = !IS_CURVED && hasSide(ipod);
+    if (half) drawBeside(pen, ipod);
     const title = screen.game ? `${screen.game.balls}    ${screen.game.score}` : ipod.settings.timeInTitle === 'On' ? timeText(ipod, ipod.now()) : titleOf(screen);
     plain.drawTitle(pen, ipod, half ? plain.HALF : isSideways ? HEIGHT : WIDTH, isSideways || IS_NANO_5 && ipod.locked ? '' : title, (x, y) => enlarged(LOCK, IS_NANO_5 && !isSideways ? 8 : x, y, 1.1, [56, 58, 62]));
     if (ipod.walk?.on) tall.drawShoe(pen.shape, (isSideways ? HEIGHT : WIDTH) - 70, 5, [84, 86, 90]);
@@ -235,12 +239,12 @@ function drawPage(ipod) {
     const rows = rowsOf(ipod);
     if (ipod.settings.previewPanel === 'Off') return drawList(rows, { selected: screen.selected, top: Math.min(screen.top, Math.max(rows.length - VISIBLE_ROWS, 0)) }, LIST_Y, VISIBLE_ROWS, ROW_HEIGHT, tall.MENU);
     drawList(rows, screen, LIST_Y, rowsShown(screen), (tall.PREVIEW.y - LIST_Y) / rowsShown(screen), tall.MENU);
-    tall.drawPreview(pen, ipod, rows[screen.selected]);
+    tall.drawPreview(pen, ipod, sideOf(ipod));
   }
 
   function drawList(rows, { selected, top }, listY = LIST_Y, visible = VISIBLE_ROWS, rowHigh = ROW_HEIGHT, look = ROW) {
     const scrolls = rows.length > visible;
-    const isHalf = HAS_METAL_FRONT && plain.isHalf(screen);
+    const isHalf = !IS_CURVED && hasSide(ipod);
     const edge = isHalf ? plain.HALF : WIDTH;
     const wide = scrolls ? edge - SCROLLBAR.wide : edge;
     const right = wide - (scrolls ? 5 : 7) - (IS_PHOTO ? 2 : IS_NANO ? -2 : 0);
@@ -253,7 +257,7 @@ function drawPage(ipod) {
       if (isSelected && IS_CURVED) fill(0, y, wide, 30, tall.rowBlue(y));
       else if (isSelected && HAS_METAL_FRONT) fill(0, y, wide, 23, plain.rowBlue(y));
       else if (isSelected) fill(0, y, wide, ROW_HEIGHT, shaded([y, [100, 160, 234]], [y + ROW_HEIGHT - 2, [36, 100, 212]], [y + ROW_HEIGHT - 1, [44, 92, 176]]));
-      const value = isHalf && !IS_NANO_3 ? undefined : row.value; // the right half tells it
+      const { value } = row;
       const small = isHalf || IS_CURVED ? TITLE : ROW;
       const isCheck = HAS_METAL_FRONT && (row.onMenu || row.onMusicMenu);
       const extra = row.open ? 8 : isCheck ? 12 : value ? measure(value, small) : 0;

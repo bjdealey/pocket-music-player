@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":6}' }, configurable: true });
-const { LAYOUT, buildParts } = await import('./model.js?v=765aa2e26e');
-const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js?v=765aa2e26e');
-const { VERSIONS, buttonDown, buttonUp, createIpod, current, press, rotate, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=765aa2e26e');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=765aa2e26e');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=765aa2e26e');
-const { LIGHT, eachPixel, measure } = await import('./smooth.js?v=765aa2e26e');
-const { BODY, LCD } = await import('./view.js?v=765aa2e26e');
+const { LAYOUT, buildParts } = await import('./model.js?v=165d79e515');
+const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js?v=165d79e515');
+const { VERSIONS, buttonDown, buttonUp, createIpod, current, hasSide, sideOf, press, rotate, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=165d79e515');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=165d79e515');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=165d79e515');
+const { LIGHT, eachPixel, measure } = await import('./smooth.js?v=165d79e515');
+const { BODY, LCD } = await import('./view.js?v=165d79e515');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const bounds = (...names) => [0, 1, 2].map((axis) => {
@@ -279,4 +279,33 @@ test('what is beside a menu follows only when the wheel rests', () => {
   for (let i = 0; i < 12; i++) tick(ipod, 1 / 30);
   assert.notDeepEqual(columns(draw(ipod), 200, WIDTH), columns(about, 200, WIDTH));
   assert.deepEqual(draw(ipod), draw({ ...ipod, animated: false }));
+});
+
+test('each row has its own picture beside it, and the pages of Settings keep that of their row', () => {
+  const ipod = createIpod();
+  const kindsOf = () => rowsOf(ipod).map((row, i) => { current(ipod).selected = i; return sideOf(ipod).kind; });
+  assert.deepEqual(kindsOf(), ['songs', 'videos', 'noPhotos', 'podcasts', 'clock', 'memory', 'shuffleSongs']);
+  open(ipod, 'Extras');
+  assert.deepEqual(kindsOf(), ['clock', 'calendar', 'contacts', 'alarms', 'games', 'notes']);
+  open(ipod, 'Settings', 'Backlight');
+  assert.ok(hasSide(ipod));
+  assert.deepEqual([sideOf(ipod).kind, sideOf(ipod).key, sideOf(ipod).value], ['setting', 'backlight', '10 Seconds']);
+  open(ipod, 'Music', 'Songs');
+  assert.ok(!hasSide(ipod));
+});
+
+test('covers beside a menu go on from Music to its rows, and start again after a panel', () => {
+  const ipod = Object.assign(createIpod(), { animated: true, lit: true, litSeconds: 99 });
+  const rest = (seconds) => { for (let i = 0; i < seconds * 30; i++) tick(ipod, 1 / 30); };
+  rest(2);
+  open(ipod, 'Music');
+  rest(1);
+  assert.ok(ipod.artSeconds > 2.5);
+  press(ipod, 'menu');
+  turn(ipod, 1);
+  rest(1);
+  turn(ipod, -1);
+  rest(1);
+  assert.equal(sideOf(ipod).kind, 'songs');
+  assert.ok(ipod.artSeconds < 1);
 });

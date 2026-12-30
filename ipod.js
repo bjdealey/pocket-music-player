@@ -1,14 +1,14 @@
 // Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first five iPod nanos. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=765aa2e26e';
-import { NAME, modelOf, serialOf } from './brands.js?v=765aa2e26e';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=765aa2e26e';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=765aa2e26e';
-import { hasCover } from './covers.js?v=765aa2e26e';
-import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=765aa2e26e';
-import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=765aa2e26e';
-import { ALBUMS, PHOTOS } from './photos.js?v=765aa2e26e';
-import { DOORS, SWING } from './slide.js?v=765aa2e26e';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=765aa2e26e';
+import { createGame, movePaddle, serve, step } from './brick.js?v=165d79e515';
+import { NAME, modelOf, serialOf } from './brands.js?v=165d79e515';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=165d79e515';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=165d79e515';
+import { hasCover } from './covers.js?v=165d79e515';
+import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=165d79e515';
+import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=165d79e515';
+import { ALBUMS, PHOTOS } from './photos.js?v=165d79e515';
+import { DOORS, SWING } from './slide.js?v=165d79e515';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=165d79e515';
 
 const HAS_LATER_NANO = IS_NANO_3 || IS_CURVED;
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
@@ -20,8 +20,8 @@ const SETTINGS = {
   shuffle: { label: 'Shuffle', inline: true },
   repeat: { label: 'Repeat', inline: true, values: ['Off', 'One', 'All'] },
   soundCheck: { label: 'Sound Check', inline: true, values: ['Off', 'On'] },
-  equalizer: { label: 'EQ', values: EQUALIZERS, valueInLabel: !IS_NANO_2 && !HAS_LATER_NANO },
-  backlight: { label: IS_NANO_3 || IS_NANO_5 ? 'Backlight' : 'Backlight Timer', values: ['Off', '2 Seconds', '5 Seconds', '10 Seconds', 'Always On'] },
+  equalizer: { label: 'EQ', values: EQUALIZERS, valueInLabel: !IS_NANO_2 && !HAS_METAL_FRONT },
+  backlight: { label: HAS_METAL_FRONT && (!IS_CURVED || IS_NANO_5) ? 'Backlight' : 'Backlight Timer', values: ['Off', '2 Seconds', '5 Seconds', '10 Seconds', 'Always On'] },
   readingSpeed: { label: 'Audiobooks', values: ['Normal', 'Slower', 'Faster'] },
   contrast: { label: 'Contrast', values: ['Normal', 'Darker', 'Lighter'] },
   clicker: { label: 'Clicker', inline: true, values: ['On', 'Off'] },
@@ -302,7 +302,7 @@ const FLIP_SECONDS = { open: IS_CURVED ? 0.93 : 0.47, close: 1 }; // an album tu
 const GLIDE_SECONDS = 0.95; // to the next album
 const ROLLED_SECONDS = 0.6; // how long the bar beside the songs stays: estimated
 const TURN_SECONDS = 0.32; // one page of the menus sliding out and the next one in
-const SIDE_WAIT = 0.68; // how long the wheel rests before the picture beside a menu follows it
+const SIDE_WAIT = IS_CURVED ? 0.45 : 0.68; // how long the wheel rests before the picture beside a menu follows it, or the one under it
 const slowing = (seconds, all) => Math.max(1 - seconds / all, 0) ** 5; // the part that is left
 const GENIUS_SONGS = 25; // in a list that Genius makes, the usual number in iTunes
 const GENIUS_LEAST = 10; // other songs it needs; the real one wants them to be alike
@@ -545,13 +545,18 @@ const SCREENS = {
   },
   playback: { title: 'Playback', rows: (ipod) => settingRows(ipod, RELEASES[ipod.version].pages.playback) },
   general: { title: 'General', rows: (ipod) => settingRows(ipod, RELEASES[ipod.version].pages.general) },
-  photos: { title: 'Photos', rows: () => [link('slideshow'), ...(HAS_PHOTOS ? [[IS_NANO_5 ? 'All Photos' : 'Photo Library', PHOTOS], ...ALBUMS].map(([label, photos]) => ({ label, photos, open: { id: 'thumbs', title: label, photos } })) : [emptyList('Photo Library')])] },
+  photos: { title: 'Photos', rows: () => {
+    const isLate = HAS_METAL_FRONT && !IS_CURVED;
+    const name = isLate || IS_NANO_5 ? 'All Photos' : 'Photo Library';
+    const [all, ...albums] = HAS_PHOTOS ? [[name, PHOTOS], ...ALBUMS].map(([label, photos]) => ({ label, photos, open: { id: 'thumbs', title: label, photos } })) : [emptyList(name)];
+    return isLate ? [all, link('slideshow'), ...albums] : [link('slideshow'), all, ...albums];
+  } },
   thumbs: { rows: photoRows }, // small, five in a row
   photo: { rows: photoRows }, // one alone
   slides: { rows: photoRows },
-  slideshow: { title: IS_NANO_5 ? 'Settings' : 'Slideshow Settings', rows: (ipod) => settingRows(ipod, ['slideTime', ...(HAS_PHOTOS ? ['slideMusic'] : []), 'slideRepeat', 'slideShuffle', 'transitions', ...(IS_NANO ? [] : ['tvOut', 'tvSignal'])]) },
-  videos: { title: 'Videos', rows: () => [...(IS_CURVED ? ['Movies', 'Rentals', 'TV Shows', 'Music Videos', 'Video Playlists'] : ['Video Playlists', 'Movies', 'Music Videos', 'TV Shows', 'Video Podcasts']).map(emptyList), ...(IS_NANO_5 ? [{ label: 'Camera Videos', open: { id: 'cameraRoll' } }] : []), link('videoSettings')] },
-  videoSettings: { title: IS_NANO_5 ? 'Settings' : 'Video Settings', rows: (ipod) => settingRows(ipod, VIDEO_SETTINGS) },
+  slideshow: { title: IS_NANO_5 || HAS_METAL_FRONT && !IS_CURVED ? 'Settings' : 'Slideshow Settings', rows: (ipod) => settingRows(ipod, ['slideTime', ...(HAS_PHOTOS ? ['slideMusic'] : []), 'slideRepeat', 'slideShuffle', 'transitions', ...(IS_NANO ? [] : ['tvOut', 'tvSignal'])]) },
+  videos: { title: 'Videos', rows: ({ version }) => [...(HAS_METAL_FRONT ? ['Movies', ...(version === '1.0' ? [] : ['Rentals']), 'TV Shows', 'Music Videos', 'Video Playlists'] : ['Video Playlists', 'Movies', 'Music Videos', 'TV Shows', 'Video Podcasts']).map(emptyList), ...(IS_NANO_5 ? [{ label: 'Camera Videos', open: { id: 'cameraRoll' } }] : []), link('videoSettings')] },
+  videoSettings: { title: HAS_METAL_FRONT ? 'Settings' : 'Video Settings', rows: (ipod) => settingRows(ipod, VIDEO_SETTINGS) },
   dateTime: { title: 'Date & Time', rows: (ipod) => settingRows(ipod, ['time', 'timeInTitle']) },
   volumeLimit: { title: 'Volume Limit', rows: (ipod) => [{ label: 'Limit', value: VOLUME_LIMIT.show(ipod.volumeLimit), tune: VOLUME_LIMIT }] },
   brightness: { title: 'Brightness', rows: (ipod) => [{ label: 'Brightness', value: BRIGHTNESS.show(ipod.brightness), tune: BRIGHTNESS }] },
@@ -604,10 +609,11 @@ const SCREENS = {
 };
 if (IS_NANO_5) Object.assign(SCREENS, ownScreens({ link, emptyList, settingRows, dated }));
 const capacity = () => ({ 1: '4.6 GB', 2: '9.2 GB', 3: '13.9 GB', 4: '18.6 GB', photo: IS_RED ? '18.6 GB' : '55.8 GB', 5: '27.9 GB', 6: '74.4 GB', 7: '148.8 GB', mini: '3.7 GB', mini2: '5.6 GB', nano: '3.7 GB', nano2: IS_BLACK ? '7.4 GB' : '3.7 GB', nano3: COLOR === 'Silver' ? '3.7 GB' : '7.4 GB', nano4: '7.4 GB', nano5: '7.4 GB' })[SHOWN];
-// What the later nanos say and show of their memory: "part" of it is used.
+// What the metal fronts say and show of their memory: "part" of it is used.
 export function storage() {
   const all = parseFloat(capacity());
-  const free = Math.min(parseFloat(freeSpace()), all);
+  // Music is counted on a player of 4.6 GB, and takes as much on the large ones.
+  const free = HAS_METAL_FRONT && !HAS_LATER_NANO ? all - 4.6 + parseFloat(freeSpace()) : Math.min(parseFloat(freeSpace()), all);
   return { used: `${(all - free).toFixed(1)} GB`, free: `${free.toFixed(1)} GB`, part: 1 - free / all };
 }
 const ABOUT_PAGES = [
@@ -620,7 +626,7 @@ const ABOUT = (ipod) => [
   { label: 'Songs', value: String(songs.length) },
   ...(HAS_PHOTOS ? [{ label: 'Photos', value: String(PHOTOS.length) }] : HAS_COLOR ? [{ label: 'Videos', value: '0' }, { label: 'Photos', value: '0' }] : []),
   { label: 'Capacity', value: capacity() },
-  { label: 'Available', value: freeSpace() },
+  { label: 'Available', value: HAS_METAL_FRONT ? storage().free : freeSpace() },
   { label: 'Version', value: ipod.version },
   { label: 'S/N', value: serialOf() },
   ...(HAS_DOCK ? [{ label: 'Model', value: modelOf() }] : []),
@@ -630,7 +636,7 @@ const ABOUT = (ipod) => [
 export function createIpod(version = VERSIONS[0], random = Math.random) {
   return {
     version, settings: defaults(version), main: RELEASES[version].main, music: RELEASES[version].music, onTheGo: [], savedLists: [], ratings: new Map(), flash: 0, stack: [mainOf(version)], queue: null, booting: 0,
-    on: true, locked: false, lit: false, litSeconds: 0, volume: 50, volumeBar: 0, volumeLimit: 100, brightness: 100, artSeconds: 0, letter: null, // { text, seconds }: the big one over a list that rushes by
+    on: true, locked: false, lit: false, litSeconds: 0, volume: 50, volumeBar: 0, volumeLimit: 100, brightness: 100, artSeconds: 0, artWas: 0, letter: null, // { text, seconds }: the big one over a list that rushes by
     battery: { level: 1, charging: false },
     animated: false, slide: null, // whether pages slide, and the one that does: { from, way, seconds, all }, "from" being the iPod before it
     clocks: [homeClock()], stopwatch: { seconds: 0, laps: [], since: null }, sessions: [], combination: null, ringing: 0,
@@ -1445,6 +1451,38 @@ function flow(screen, seconds) {
   if (!closing.turned) screen.closing = null;
 }
 
+// Whether a menu keeps to the left half of the screen, or on the fourth and the fifth nano to the upper part, with something beside or under it.
+export function hasSide({ stack, settings }) {
+  const { id } = stack.at(-1);
+  if (IS_CURVED) return id === 'main' && settings.previewPanel !== 'Off';
+  if (id === 'choice') return ['settings', 'dateTime', 'alarms'].includes(stack.at(-2)?.id);
+  return HAS_METAL_FRONT && ['main', 'music', 'videos', 'photos', 'extras', 'alarms', 'settings', 'mainMenu', 'musicMenu', 'dateTime', 'reset'].includes(id);
+}
+// What that is: "songs" and "photos" are pictures that move on, and the rest are signs with some words. It belongs to the row where the wheel
+// rested, or on a page of Settings to the row that opened it.
+const SIDES = Object.fromEntries(['videos', 'photos', 'podcasts', 'audiobooks', 'clock', 'calendar', 'contacts', 'alarms', 'games', 'notes', 'shuffleSongs'].map((id) => [id, id]));
+Object.assign(SIDES, { extras: IS_CURVED ? 'games' : 'clock', settings: 'memory', about: 'memory' }, IS_CURVED && { radio: 'radio', camera: 'camera', pedometer: 'pedometer', nowPlaying: 'nowPlaying' });
+export function sideOf(ipod) {
+  const { stack } = ipod;
+  const isPage = !['main', 'music', 'videos', 'photos', 'extras', 'alarms', 'settings'].includes(current(ipod).id);
+  const screen = isPage && stack.at(-2) || current(ipod);
+  const rows = rowsOf(ipod, screen);
+  const row = rows[(ipod.animated && !isPage && screen.side?.at) ?? screen.selected] ?? rows[screen.selected] ?? {};
+  const id = row.shuffleSongs ? 'shuffleSongs' : row.open?.id;
+  if (screen.id === 'photos' || id === 'photos') return { kind: HAS_PHOTOS ? 'photos' : 'noPhotos', label: 'Photos' };
+  if (screen.id === 'videos') return { kind: /Playlists|Music/.test(row.label) ? 'videoLists' : 'videos', label: id === 'list' ? row.label.replace('Video ', '') : 'Videos' };
+  if (screen.id === 'alarms') return { kind: 'alarms', value: ipod.settings.sleep === 'Off' ? 'Inactive' : ipod.settings.sleep };
+  if (screen.id !== 'settings' && screen.id !== 'dateTime' || id === 'about') return { kind: SIDES[id] ?? 'songs', label: row.label };
+  const key = row.cycle ?? row.open?.setting ?? id;
+  const values = { mainMenu: 'Customize Main Menu', musicMenu: 'Customize Music Menu', volumeLimit: VOLUME_LIMIT.show(ipod.volumeLimit), brightness: BRIGHTNESS.show(ipod.brightness), dateTime: timeText(ipod, ipod.now()), reset: 'Reset All Settings' };
+  return { kind: 'setting', key, label: row.open?.title ?? row.label, value: values[key] ?? row.value ?? ipod.settings[key] };
+}
+// Pictures start from the first one whenever they come back.
+function restartPictures(ipod) {
+  const kind = hasSide(ipod) ? sideOf(ipod).kind : undefined;
+  if (kind !== ipod.sideKind) Object.assign(ipod, { sideKind: kind, artWas: ipod.artSeconds, artSeconds: 0 });
+}
+
 // What is beside a menu waits until the wheel rests. "at" is the row it belongs to and "was" the one before that.
 function restSide(screen, seconds) {
   const { side } = screen;
@@ -1490,7 +1528,10 @@ export function tick(ipod, seconds) {
     if (screen.seconds >= parseInt(ipod.settings.slideTime, 10)) nextSlide(ipod, screen, 1); // never when set to Manual
   }
   if (screen.id === 'coverFlow') flow(screen, seconds);
-  if (ipod.animated && HAS_METAL_FRONT) restSide(screen, seconds);
+  if (ipod.animated && HAS_METAL_FRONT) {
+    restSide(screen, seconds);
+    restartPictures(ipod);
+  }
   if (screen.card) {
     screen.seconds += seconds;
     screen.turned = 1 - (1 - screen.from) * slowing(screen.seconds, FLIP_SECONDS.open);

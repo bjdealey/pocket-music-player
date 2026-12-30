@@ -1,10 +1,11 @@
 // How one page of the menus makes way for the next, as measured in films of real ones; see docs/ipod-motion.md.
 // It puts two finished pictures together, whatever one pixel is in them: a shade of gray or a color. No drawing of its own here.
-import { LCD } from './view.js?v=765aa2e26e';
+import { LCD } from './view.js?v=165d79e515';
 
 const { across: WIDTH, down: HEIGHT } = LCD;
 export const PANEL_SECONDS = 0.2; // a picture beside a menu slides on or off
 const BLEND_SECONDS = 0.1; // or one gray-blue panel turns into another
+export const BANNER_SECONDS = 0.3; // and so does what is under the main menu of the fourth and the fifth nano
 
 const portion = (seconds, all) => Math.min(seconds / all, 1);
 const slowing = (part) => 1 - (1 - part) ** 2;
@@ -55,17 +56,19 @@ export function openDoors(old, next, { seconds }, half, bar) {
 export const SWING = { turn: 0.77, all: 0.74 };
 export const swung = ({ seconds }) => 1 - Math.max(1 - seconds / SWING.turn, 0) ** 5;
 
-// What is beside a menu. A cover comes in from the right, and goes back there. "were" and "are" say whether there was one, and is one.
+// What is beside a menu. A cover comes in from the right, and goes back there. "were" and "are" name the pictures there, "songs" or "photos",
+// and are empty for a panel.
 export function changeSide(words, old, next, seconds, half, were, are) {
-  if (were && are) return copy(words, next, half, half, WIDTH - half); // the covers drift on by themselves
-  if (!were && !are) return blend(words, old, next, portion(seconds, BLEND_SECONDS), half);
+  if (were && were === are) return copy(words, next, half, half, WIDTH - half); // the covers drift on by themselves
+  if (Boolean(were) === Boolean(are)) return blend(words, old, next, portion(seconds, BLEND_SECONDS), half);
   const wide = WIDTH - half;
   const moved = Math.round(wide * portion(seconds, PANEL_SECONDS));
   const [cover, under, off] = are ? [next, old, wide - moved] : [old, next, moved];
   copy(words, under, half, half, off);
   copy(words, cover, half, half + off, wide - off);
 }
-function blend(words, old, next, part, half) {
+export const changeBanner = (words, old, next, seconds, top) => blend(words, old, next, portion(seconds, BANNER_SECONDS), 0, top);
+function blend(words, old, next, part, half, top = 0) {
   const [to, a, b] = [words, old, next].map((picture) => new Uint8ClampedArray(picture.buffer, picture.byteOffset, picture.byteLength));
-  for (let y = 0; y < HEIGHT; y++) for (let i = (y * WIDTH + half) * 4; i < (y + 1) * WIDTH * 4; i++) to[i] = a[i] + (b[i] - a[i]) * part;
+  for (let y = top; y < HEIGHT; y++) for (let i = (y * WIDTH + half) * 4; i < (y + 1) * WIDTH * 4; i++) to[i] = a[i] + (b[i] - a[i]) * part;
 }

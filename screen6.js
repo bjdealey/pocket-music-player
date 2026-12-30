@@ -1,11 +1,12 @@
-// What the sixth and seventh generations' screens show: menus on its left half, tilted covers, Cover Flow, and gray-blue screens for messages.
+// What the sixth and seventh generations' screens show: covers that drift beside the menus, tilted covers, Cover Flow, and gray-blue screens for messages.
 // screen5.js draws the rest. Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-6g-spec.md.
-import { coverOf } from './covers.js?v=765aa2e26e';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=765aa2e26e';
-import { IS_NANO_3, IS_NANO_5, IS_CURVED, IS_SEVENTH } from './generation.js?v=765aa2e26e';
-import { current, nowPlaying, rowsOf, rowsShown, songsWithCovers } from './ipod.js?v=765aa2e26e';
-import { DOORS } from './slide.js?v=765aa2e26e';
-import { LIGHT, measure } from './smooth.js?v=765aa2e26e';
+import { coverOf } from './covers.js?v=165d79e515';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=165d79e515';
+import { IS_NANO_5, IS_CURVED, IS_SEVENTH } from './generation.js?v=165d79e515';
+import { nowPlaying, rowsOf, rowsShown, songsWithCovers } from './ipod.js?v=165d79e515';
+import { PHOTOS, photoAt } from './photos.js?v=165d79e515';
+import { DOORS } from './slide.js?v=165d79e515';
+import { LIGHT, measure } from './smooth.js?v=165d79e515';
 
 const BOLD = 2.4; // of the second set of letters
 const styled = (size, weight = BOLD) => ({ size, weight, face: 'plain' });
@@ -20,18 +21,6 @@ const DIM = [82, 82, 84];
 
 export const BAR_HIGH = 20;
 export const HALF = 160;
-// The row that what is beside the menu belongs to, which waits until the wheel rests.
-export const besideOf = (ipod, screen) => {
-  const rows = rowsOf(ipod, screen);
-  return rows[(ipod.animated && screen.side?.at) ?? screen.selected] ?? rows[screen.selected];
-};
-// Whether that is covers, and not a panel of its own.
-export const hasCovers = (ipod) => {
-  const screen = current(ipod);
-  const shown = IS_NANO_3 && screen.id === 'main' ? besideOf(ipod, screen).open?.id : screen.id;
-  return shown !== 'settings' && !(IS_NANO_3 && shown === 'extras');
-};
-export const isHalf = ({ id }) => !IS_CURVED && ['main', 'music', 'videos', 'photos', 'extras', 'settings'].includes(id);
 
 const ROW_BLUES = {
   7: [[0, [139, 195, 216]], [2, [64, 171, 224]], [8, [60, 163, 224]], [21, [25, 133, 210]], [22, [24, 100, 160]]],
@@ -131,40 +120,31 @@ function slant(plot, pixels, wide, [left, right], tops, highs, strength, reachin
   }
 }
 
-const SHOWN_SECONDS = 9; // how long each picture beside the menus stays, and how long the next takes to come: estimated
-const FADE_SECONDS = 1;
 export const backdrop = (x, y) => mix(mix([136, 152, 168], [70, 79, 86], y / HEIGHT), [84, 95, 106], 0.35 * Math.abs(x / WIDTH - 0.5) * 2);
 
-// The right half beside a menu: covers that drift past, or in Settings what the selected one is set to.
-export function drawHalf(pen, ipod, screen) {
-  const { fill, plot, text, fit } = pen;
-  const plainly = () => fill(HALF, 0, WIDTH - HALF, HEIGHT, (x, y) => backdrop((x - HALF) * 2, y));
-  if (screen.id === 'settings') {
-    plainly();
-    const row = besideOf(ipod, screen);
-    const value = row.value ?? ipod.settings[row.open?.setting];
-    const words = [[row.open?.title ?? row.label, 112, SMALL], ...(value ? [[value, 136, ROW]] : [])];
-    for (const [line, y, style] of words) {
-      const fitted = fit(line, WIDTH - HALF - 12, style);
-      text(fitted, HALF + (WIDTH - HALF - measure(fitted, style)) / 2, y, WHITE, style);
-    }
-  } else {
-    const songs = songsWithCovers();
-    const size = 264;
-    const turn = Math.floor(ipod.artSeconds / SHOWN_SECONDS);
-    const rest = ipod.artSeconds - turn * SHOWN_SECONDS;
-    const show = (index, seconds, part) => {
-      const pixels = songs.length && coverOf(songs[index % songs.length], size);
-      if (!pixels) return part === 1 && plainly();
-      // It moves by whole pixels, one way and then the other.
-      const along = seconds / (SHOWN_SECONDS + FADE_SECONDS);
-      const [left, top] = [Math.round((size - WIDTH + HALF) * (index % 2 ? along : 1 - along)), Math.round((size - HEIGHT) * along)];
-      for (let y = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH - HALF; x++) plot(HALF + x, y, pixels[(y + top) * size + x + left], part);
-    };
-    const isFading = turn > 0 && rest < FADE_SECONDS;
-    if (isFading) show(turn - 1, rest + SHOWN_SECONDS, 1);
-    show(turn, rest, isFading ? rest / FADE_SECONDS : 1);
-  }
+// The right half beside a menu when it is covers or photos: each drifts slowly, and turns into the next.
+const DRIFT = { shown: 6.7, fade: 0.5, size: 320, far: 32 };
+const WAYS = [[-1, -1], [1, 1], [-1, 1], [1, -1]];
+export function drawDrift(pen, kind, seconds) {
+  const { fill, plot } = pen;
+  const { shown, fade, size, far } = DRIFT;
+  const isPhotos = kind === 'photos';
+  const all = isPhotos ? PHOTOS : songsWithCovers();
+  const [wide, high] = isPhotos ? [Math.round((size * 4) / 3), size] : [size, size];
+  const show = (index, gone, part) => {
+    const one = all[index % all.length];
+    const pixels = one && (isPhotos ? photoAt(one, wide, high) : coverOf(one, size));
+    if (!pixels) return part === 1 && fill(HALF, 0, WIDTH - HALF, HEIGHT, (x, y) => backdrop((x - HALF) * 2, y));
+    // It moves by whole pixels, about its middle.
+    const along = (gone / (shown + fade) - 0.5) * far;
+    const [left, top] = [wide - WIDTH + HALF, high - HEIGHT].map((spare, axis) => Math.round(spare / 2 - along * WAYS[index % WAYS.length][axis]));
+    for (let y = 0; y < HEIGHT; y++) for (let x = 0; x < WIDTH - HALF; x++) plot(HALF + x, y, pixels[(y + top) * wide + x + left], part);
+  };
+  const turn = Math.floor(seconds / shown);
+  const rest = seconds - turn * shown;
+  const isFading = turn > 0 && rest < fade;
+  if (isFading) show(turn - 1, rest + shown, 1);
+  show(turn, rest, isFading ? rest / fade : 1);
   drawSeam(pen);
 }
 // The menu's shadow on the right half.

@@ -1,10 +1,10 @@
 // The nanos' own screens: clocks for several cities, the stopwatch, the screen lock and the second one's Search. Places and colors were measured in photos of the
 // real screens; see section 3 of docs/ipod-nano-spec.md
 // and of docs/ipod-nano-2-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, stroke } from './drawing.js?v=765aa2e26e';
-import { SEARCH_KEYS, VISIBLE_CLOCKS, rowsOf, stopwatchOf, timeText } from './ipod.js?v=765aa2e26e';
-import { timeOn } from './cities.js?v=765aa2e26e';
-import { BOLD, REGULAR, measure } from './smooth.js?v=765aa2e26e';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, stroke } from './drawing.js?v=165d79e515';
+import { SEARCH_KEYS, VISIBLE_CLOCKS, rowsOf, stopwatchOf, timeText } from './ipod.js?v=165d79e515';
+import { timeOn } from './cities.js?v=165d79e515';
+import { BOLD, REGULAR, measure } from './smooth.js?v=165d79e515';
 
 const CITY = { size: 14, weight: BOLD };
 const HANDS = { long: 16, short: 10 };

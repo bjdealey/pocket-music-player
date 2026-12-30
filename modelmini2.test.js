@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":"mini2","colormini2":"Gold"}' }, configurable: true });
-const { NAME } = await import('./brands.js?v=765aa2e26e');
-const { COLOR, COLORS, GENERATIONS, IS_MINI, MODELS } = await import('./generation.js?v=765aa2e26e');
-const { VERSIONS, createIpod, current, press, rowsOf, titleOf } = await import('./ipod.js?v=765aa2e26e');
-const { HEIGHT, WIDTH, draw } = await import('./screen.js?v=765aa2e26e');
-const { BODY } = await import('./view.js?v=765aa2e26e');
+const { NAME } = await import('./brands.js?v=165d79e515');
+const { COLOR, COLORS, GENERATIONS, IS_MINI, MODELS } = await import('./generation.js?v=165d79e515');
+const { VERSIONS, createIpod, current, press, rowsOf, titleOf } = await import('./ipod.js?v=165d79e515');
+const { HEIGHT, WIDTH, draw } = await import('./screen.js?v=165d79e515');
+const { BODY } = await import('./view.js?v=165d79e515');
 
 const labels = (ipod) => rowsOf(ipod).map(({ label }) => label);
 const open = (ipod, ...path) => {

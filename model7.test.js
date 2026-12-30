@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":7}' }, configurable: true });
-const { buildParts } = await import('./model.js?v=765aa2e26e');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=765aa2e26e');
-const { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, changeLibrary, createIpod, current, press, rowsOf, tick, titleOf, turn } = await import('./ipod.js?v=765aa2e26e');
-const { albumOrder, artists, available, playlists, songs } = await import('./library.js?v=765aa2e26e');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=765aa2e26e');
+const { buildParts } = await import('./model.js?v=165d79e515');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=165d79e515');
+const { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, changeLibrary, createIpod, current, press, rowsOf, tick, titleOf, turn } = await import('./ipod.js?v=165d79e515');
+const { albumOrder, artists, available, playlists, songs } = await import('./library.js?v=165d79e515');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=165d79e515');
 
 const labels = (ipod) => rowsOf(ipod).map(({ label }) => label);
 const choose = (ipod, name) => {
