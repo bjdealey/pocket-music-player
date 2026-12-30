@@ -51,7 +51,7 @@ function step(operation: Operation, name: string): void {
 
 const used = () => [...files.values()].reduce((sum, content) => sum + content.length, 0);
 
-export const Paths = { document: 'file:///documents' };
+export const Paths = { document: 'file:///documents', cache: 'file:///cache' };
 
 export class File {
   uri: string;
@@ -80,7 +80,8 @@ export class File {
     return this.content();
   }
 
-  async write(content: string): Promise<void> {
+  async write(given: string, { encoding = 'utf8' } = {}): Promise<void> {
+    const content = encoding === 'base64' ? atob(given) : given;
     step('empty', this.name);
     files.set(this.name, '');
     const room = disk.room - used();

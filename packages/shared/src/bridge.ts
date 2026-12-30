@@ -263,7 +263,7 @@ const picture: Read<string> = (value) => {
 
 const BUTTONS: readonly Button[] = ['menu', 'next', 'play', 'previous', 'select'];
 // The names are those of the site's noises.js.
-const NOISES: readonly NoiseName[] = [
+export const NOISES: readonly NoiseName[] = [
   'click',
   'hold',
   'cableIn',
