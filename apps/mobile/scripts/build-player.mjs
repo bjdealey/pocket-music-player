@@ -37,19 +37,26 @@ const SCRIPTS = /<script([^>]*)>([\s\S]*?)<\/script>/g;
 
 /**
  * Makes each edit in the text of its file. The text it looks for has to be there exactly once, so
- * that a change to the site can't leave an edit undone, or done in the wrong place.
+ * that a change to the site can't leave an edit undone, or done in the wrong place. With `to`, all
+ * from there to the first `to` after it is replaced, both included.
  * @param {Record<string, string>} files by name
  * @param {readonly import('../player/edits.mjs').Edit[]} list
  */
 export function applyEdits(files, list) {
-  for (const { file, find, put, why } of list) {
+  for (const { file, find, to, put, why } of list) {
     const text = files[file];
     const at = text?.indexOf(find) ?? -1;
     if (text === undefined || at < 0 || text.indexOf(find, at + 1) >= 0) {
       const problem = at < 0 ? 'is not there' : 'is there more than once';
       throw new Error(`${file}: the text of an edit ${problem} (${why}):\n${find}`);
     }
-    files[file] = text.replace(find, () => put); // as a string, `put` would have its $ read
+    let end = at + find.length;
+    if (to !== undefined) {
+      const last = text.indexOf(to, end);
+      if (last < 0) throw new Error(`${file}: the end of an edit is not there (${why}):\n${to}`);
+      end = last + to.length;
+    }
+    files[file] = text.slice(0, at) + put + text.slice(end);
   }
 }
 

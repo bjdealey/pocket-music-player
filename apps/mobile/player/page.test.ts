@@ -100,6 +100,7 @@ describe("the site's script in the page", () => {
       ) ?? [];
     const unchanged = site
       .replace(/\?v=[0-9a-f]+/g, '')
+      .replace(', spotify: null, spotifyPressed: null', '') // an edit takes it out
       .split('\n')
       .slice(0, 30);
     expect(host).toContain(unchanged.join('\n'));
