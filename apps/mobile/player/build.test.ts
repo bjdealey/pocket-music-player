@@ -107,6 +107,8 @@ describe('the modules in the page', () => {
       'invented.js',
       'playing.js',
       'following.js',
+      'own-songs.js',
+      'syncing.js',
     ];
     expect(Object.keys(modules).sort()).toEqual([...siteModules, ...added].sort());
   });
@@ -140,7 +142,7 @@ describe('the modules in the page', () => {
   test('have the edits made in them', () => {
     expect(site('brands.js')).toContain('export async function loadSongs() {}');
     expect(modules['brands.js']).not.toContain('export async function loadSongs() {}');
-    expect(modules['brands.js']).toContain('return undefined; // none yet');
+    expect(modules['brands.js']).toContain("export { loadSongs } from './own-songs.js';");
   });
 
   test('are written with no < that could end the script', () => {

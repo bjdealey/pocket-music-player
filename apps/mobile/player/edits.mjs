@@ -74,9 +74,15 @@ export default [
   {
     file: 'brands.js',
     find: 'export async function loadSongs() {}',
-    // Silent for now: with no songs from here, library.js uses the invented ones.
-    put: 'export async function loadSongs() {\n  return undefined; // none yet\n}',
-    why: 'the library will come from the app here',
+    // With no songs from here, library.js uses the invented ones.
+    put: "export { loadSongs } from './own-songs.js';",
+    why: "the library is made of the app's songs",
+  },
+  {
+    file: 'library.js',
+    find: '(await loadSongs()) ??',
+    put: '(await loadSongs({ groupBy, sortedByTitle })) ??',
+    why: "the app's songs are sorted and grouped as the site's are",
   },
   {
     file: 'index.html',
@@ -94,7 +100,7 @@ export default [
     file: 'library.js',
     find: 'function invented() {',
     put: 'export function invented() {',
-    why: 'the app is told the invented songs, also when the library shown is another',
+    why: 'the app is told the invented songs, and they come back, when the library shown is another',
   },
   {
     file: 'index.html',
