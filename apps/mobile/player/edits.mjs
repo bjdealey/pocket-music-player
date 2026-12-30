@@ -3,10 +3,68 @@
 // `find` has to be in its file exactly once, or the build stops and names it. Write `find` as the
 // text is without the ?v= parts.
 
+// The site's link from the song to Spotify, and what connects to it: all of it goes.
+const SONG_LINK = `  // The song on the screen is a link to Spotify, underlined under a mouse. Nothing else says so.
+  const songLink = document.querySelector('#song');
+  const canHover = matchMedia('(hover: hover)');
+  function linkSong(song) {
+    const isShown = current(ipod).id === 'nowPlaying' && ipod.on && !ipod.booting && !cableMessage(ipod);
+    const address = (isShown && song?.link) || '';
+    songLink.hidden = !address;
+    if (address && songLink.href !== address) songLink.href = address;
+    simulator.underlined = Boolean(address) && songLink.matches(canHover.matches ? ':hover, :focus-visible' : ':focus-visible');
+  }
+  let pressedAt = [0, 0];
+  songLink.addEventListener('pointerdown', (event) => { pressedAt = [event.clientX, event.clientY]; });
+  songLink.addEventListener('mousedown', (event) => event.preventDefault()); // a click must not leave the keys on the link
+  songLink.addEventListener('click', (event) => {
+    if (event.detail && Math.hypot(event.clientX - pressedAt[0], event.clientY - pressedAt[1]) > 8) event.preventDefault(); // it turned the player
+  });
+  // Once connected, the player goes on for every model. These two reach the one that is shown.
+  kept.fill = (songs) => act(() => changeLibrary(ipod, songs));
+  kept.hearPlaying = (playing) => { if (ipod.queue) ipod.queue.playing = playing; };
+  async function connectSpotify() {
+    const state = simulator.spotify = { connected: false, ownApp: Boolean(ownApp()), note: 'Play your own songs here. Needs Spotify Premium.' };
+    const tell = (text) => { state.note = text; };
+    kept.spotifyPressed = () => {
+      if (!state.connected) return signIn().catch(() => tell('This browser cannot connect.'));
+      signOut();
+      location.reload();
+    };
+    if (location.hostname === 'localhost') { // Spotify accepts only the number
+      kept.spotifyPressed = () => {};
+      return tell('Open this page at 127.0.0.1 to use Spotify.');
+    }
+    try {
+      if (!(state.connected = await resume())) return;
+      tell('Getting your songs...');
+      const onChange = (playing) => kept.hearPlaying(playing);
+      const [songs, player] = await Promise.all([loadLibrary(tell), createPlayer({ name: NAME, onChange, onProblem: tell })]);
+      kept.fill(songs);
+      kept.spotify = player;
+      tell(\`Liked songs: \${songs.songs.length}. Playlists: \${songs.playlists.length}.\`);
+    } catch (error) {
+      tell(error.message);
+    }
+  }
+
+`;
+
+// The page of Settings, Simulator where one connects.
+const SPOTIFY_PAGE = `  spotify: {
+    title: 'Spotify',
+    rows: ({ simulator: { spotify } }) => (spotify.connected
+      ? [{ label: 'Disconnect', request: 'spotify' }]
+      : [{ label: 'Connect', request: 'spotify' }, { label: 'My Own App', value: spotify.ownApp ? 'On' : 'Off', request: 'ownApp' }]),
+    note: ({ simulator }) => simulator.spotify.note,
+  },
+`;
+
 /**
  * @typedef {object} Edit
  * @property {string} file a file of the site's root: index.html or a module
  * @property {string} find
+ * @property {string} [to] with it, all from `find` to the first `to` after it is replaced
  * @property {string} put
  * @property {string} why
  */
@@ -85,5 +143,77 @@ export default [
     find: 'if (ipod.sleepLeft && (ipod.sleepLeft -= seconds) <= 0) return powerOff(ipod);',
     put: 'if (ipod.sleepLeft) ipod.sleepLeft = Math.max(ipod.sleepLeft - seconds, 0);',
     why: "the Sleep Timer is the app's to fire: the page only counts down",
+  },
+
+  // The app has no Spotify.
+  {
+    file: 'index.html',
+    find: '  <a id="song" target="_blank" rel="noopener" draggable="false" aria-label="Open this song in Spotify" hidden></a>\n',
+    put: '',
+    why: 'no link from the song to Spotify',
+  },
+  {
+    file: 'index.html',
+    find: 'sound: createSound(), spotify: null, spotifyPressed: null };',
+    put: 'sound: createSound() };',
+    why: 'no player of Spotify is kept',
+  },
+  {
+    file: 'index.html',
+    find: "    if (request?.spotify) kept.spotifyPressed();\n    if (request?.ownApp) location.assign('own-app.html');\n",
+    put: '',
+    why: 'no row connects, and the page has no other page to go to',
+  },
+  {
+    file: 'index.html',
+    find: '[sound.update(playing), kept.spotify?.update(playing)].some(Boolean) && ipod.queue;\n    if (kept.spotify) linkSong(song);',
+    put: 'sound.update(playing) && ipod.queue;',
+    why: 'the song waits for no Spotify, and links to none',
+  },
+  {
+    file: 'index.html',
+    find: '{ sound.unlock(); kept.spotify?.unlock(); }',
+    put: 'sound.unlock()',
+    why: 'no player of Spotify to unlock',
+  },
+  { file: 'index.html', find: SONG_LINK, put: '', why: 'the song link and the connecting go' },
+  {
+    file: 'ipod.js',
+    find: "      ...(ipod.simulator.spotify ? [link('spotify')] : []),\n",
+    put: '',
+    why: 'no menu row for Spotify',
+  },
+  { file: 'ipod.js', find: SPOTIFY_PAGE, put: '', why: 'no page for Spotify' },
+  {
+    file: 'ipod.js',
+    find: 'spotify: null, underlined: false',
+    put: 'underlined: false',
+    why: 'no state for Spotify',
+  },
+  // As a range, so that the logo's pixels are not written here too.
+  {
+    file: 'screen.js',
+    find: "// Spotify's own logo file, brought down to this screen's pixels.\nexport const SPOTIFY_LOGO = [\n",
+    to: '\n];\n',
+    put: '',
+    why: 'no logo of Spotify',
+  },
+  {
+    file: 'screen.js',
+    find: "  if (!message && screen.id === 'spotify') bitmap(SPOTIFY_LOGO, Math.round((WIDTH - SPOTIFY_LOGO[0].length) / 2), IS_MINI ? 85 : 95);\n",
+    put: '',
+    why: 'no logo to draw on a gray screen',
+  },
+  {
+    file: 'screen5.js',
+    find: 'import { BOLT, LOCK, SPOTIFY_LOGO, clock }',
+    put: 'import { BOLT, LOCK, clock }',
+    why: 'screen.js has no logo to give',
+  },
+  {
+    file: 'screen5.js',
+    find: "  if (!message && screen.id === 'spotify') enlarged(SPOTIFY_LOGO, WIDTH / 2 - (IS_NANO ? 40 : 60), HEIGHT - (IS_NANO ? 30 : 54), IS_NANO ? 1 : 1.5, BLACK);\n",
+    put: '',
+    why: 'no logo to draw on a color screen',
   },
 ];

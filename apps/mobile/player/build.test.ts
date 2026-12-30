@@ -106,24 +106,27 @@ describe('the modules in the page', () => {
 
   test("are the site's own, word for word, without the ?v= parts and but for the listed edits", () => {
     const replaced = ['afresh.js', 'brands.js', 'sound.js', 'spotify.js'];
-    const listed = runNode(
+    const own = siteModules.filter((module) => !replaced.includes(module));
+    // The files are read there: they are too long for a command line.
+    const edited = runNode(
       `
-        const { list } = JSON.parse(process.argv[1]);
-        process.stdout.write(JSON.stringify((await import(list)).default));
-      `,
-      { list: pathToFileURL(join(__dirname, 'edits.mjs')).href },
-    );
-    const edits: { file: string; find: string; put: string }[] = JSON.parse(listed.stdout);
-    const edited = (name: string) =>
-      edits
-        .filter(({ file }) => file === name)
-        .reduce(
-          (text, { find, put }) => text.replace(find, () => put),
-          withoutVersions(site(name)),
+        const { readFileSync } = await import('node:fs');
+        const { script, edits, root, own } = JSON.parse(process.argv[1]);
+        const { applyEdits } = await import(script);
+        const { default: list } = await import(edits);
+        const files = Object.fromEntries(
+          own.map((name) => [name, readFileSync(root + '/' + name, 'utf8').replace(/\\?v=[0-9a-f]+/g, '')]),
         );
-    for (const name of siteModules.filter((module) => !replaced.includes(module))) {
-      expect([name, modules[name]]).toEqual([name, edited(name)]);
-    }
+        applyEdits(files, list.filter(({ file }) => own.includes(file)));
+        console.log(JSON.stringify(files));
+      `,
+      { script, edits: pathToFileURL(join(__dirname, 'edits.mjs')).href, root, own },
+    );
+    expect(edited.stderr).toBe('');
+    const expected = JSON.parse(edited.stdout);
+    for (const name of own) expect([name, modules[name]]).toEqual([name, expected[name]]);
+    const changed = own.filter((name) => expected[name] !== withoutVersions(site(name)));
+    expect(changed).toEqual(['ipod.js', 'screen.js', 'screen5.js']);
     expect(modules['sound-site.js']).toBe(withoutVersions(site('sound.js')));
   });
 
@@ -245,6 +248,23 @@ describe('the edits', () => {
       edits: [{ file: 'a.js', find: 'two', put, why: 'a test' }],
     });
     expect(JSON.parse(applied.stdout)['a.js']).toBe(`one ${put} three`);
+  });
+
+  const range = { file: 'a.js', find: 'two', to: ';', put: '2', why: 'a test' };
+
+  test('with `to`, replace all from `find` to the first `to` after it', () => {
+    const applied = runNode(APPLY, {
+      script,
+      files: { 'a.js': '; one two three; four;' },
+      edits: [range],
+    });
+    expect(JSON.parse(applied.stdout)['a.js']).toBe('; one 2 four;');
+  });
+
+  test('stop the build when `to` is not after `find`', () => {
+    const applied = runNode(APPLY, { script, files: { 'a.js': '; one two' }, edits: [range] });
+    expect(applied.status).not.toBe(0);
+    expect(applied.stderr).toContain('a.js: the end of an edit is not there (a test)');
   });
 
   test('stop the build at an edit of a file that the page does not have', () => {
