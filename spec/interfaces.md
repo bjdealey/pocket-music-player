@@ -89,7 +89,7 @@ type FromPage =
 type Repeat = 'off' | 'one' | 'all';
 type NoiseName =
   | 'click'
-  | 'holdOn'
+  | 'hold'
   | 'cableIn'
   | 'cableOut'
   | 'earphonesIn'

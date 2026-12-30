@@ -17,7 +17,7 @@ from the site's figures and played by a few ready `expo-audio` players, with a h
 ## Alternatives
 
 - **Playing in the page:** stops when the phone is locked.
-- **`react-native-track-player`:** made for this, but a third party's, and its last release (4.1.2, March 2026) is older than this React Native.
+- **`react-native-track-player`:** made for this, but one more third-party native package, and whether its current version (4.1.2) works with this React Native wasn't checked.
 - **One `AudioPlayer` and the next song from JavaScript:** a gap between songs, and risky in the background.
 - **Noises with Web Audio in the page:** it isn't certain how iOS mixes a web view's sound with the app's own.
 - **`react-native-audio-api` for the noises:** probably quicker, but a second audio engine to agree with the first. It's what to try if the noises are late.
