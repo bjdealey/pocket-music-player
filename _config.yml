@@ -1,0 +1,29 @@
+# GitHub Pages: keeps the factory's files out of the site. The last ones are Jekyll's own defaults.
+exclude:
+  - CHANGELOG.md
+  - CLAUDE.md
+  - CONSTRAINTS.md
+  - apps/
+  - docs/
+  - eslint.config.mjs
+  - labels.json
+  - packages/
+  - pnpm-lock.yaml
+  - pnpm-workspace.yaml
+  - scripts/
+  - sentry.config.json
+  - spec/
+  - tasks/
+  - tsconfig.base.json
+  - tsconfig.json
+  - vitest.config.ts
+  - .sass-cache/
+  - .jekyll-cache/
+  - gemfiles/
+  - Gemfile
+  - Gemfile.lock
+  - node_modules/
+  - vendor/bundle/
+  - vendor/cache/
+  - vendor/gems/
+  - vendor/ruby/
