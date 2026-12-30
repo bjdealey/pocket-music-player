@@ -87,7 +87,7 @@ export default [
   {
     file: 'index.html',
     find: '<script type="module">',
-    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';\n  import { watch } from './playing.js';",
+    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';\n  import { watch } from './playing.js';\n  import { takeNow } from './following.js';",
     why: 'the app is heard, and told the invented songs and what plays, by modules of ours, made anew at each start',
   },
   {
@@ -99,8 +99,8 @@ export default [
   {
     file: 'index.html',
     find: 'if (CLIENT_ID && !before) connectSpotify();',
-    put: 'globalThis.host = { ipod, act, down, up, turnWheel, rotate, kept };',
-    why: 'the running player is handed to the bridge, where Spotify would start',
+    put: 'globalThis.host = { ipod, act, down, up, turnWheel, rotate, kept };\n  if (!before) takeNow();',
+    why: 'the running player is handed to the bridge, where Spotify would start, and at the first start takes over what the app plays',
   },
   {
     file: 'index.html',
@@ -129,8 +129,8 @@ export default [
   {
     file: 'index.html',
     find: 'tick(ipod, passed);\n    run?.();\n    render();',
-    put: 'const tell = watch(ipod);\n    tick(ipod, passed);\n    run?.();\n    render();\n    tell();',
-    why: 'the app is told of whatever changed the music: the clock, what was pressed or what the screen asked for',
+    put: 'const tell = watch(ipod);\n    if (!globalThis.page.away) tick(ipod, passed);\n    run?.();\n    render();\n    tell();',
+    why: 'the app is told of whatever changed the music: the clock, what was pressed or what the screen asked for. The clock stands while the app is away and until it has said where the music is',
   },
   {
     file: 'ipod.js',
@@ -149,6 +149,19 @@ export default [
     find: 'if (ipod.sleepLeft && (ipod.sleepLeft -= seconds) <= 0) return powerOff(ipod);',
     put: 'if (ipod.sleepLeft) ipod.sleepLeft = Math.max(ipod.sleepLeft - seconds, 0);',
     why: "the Sleep Timer is the app's to fire: the page only counts down",
+  },
+
+  {
+    file: 'ipod.js',
+    find: 'function endQueue(ipod) {',
+    put: 'export function endQueue(ipod) {',
+    why: "the app says when the queue is over, and it ends as at the site's last song",
+  },
+  {
+    file: 'ipod.js',
+    find: 'function powerOff(ipod) {',
+    put: 'export function powerOff(ipod) {',
+    why: 'the player is switched off when the app has paused for the Sleep Timer',
   },
 
   // The app has no Spotify.
