@@ -113,6 +113,11 @@ describe('the screen', () => {
     await post(message('ready'));
     const view = screen.getByTestId('web-view', { includeHiddenElements: true });
     expect(isHiddenFromAccessibility(view)).toBe(true);
+    // That is true with either system's prop alone, and the web view needs both: iOS's and Android's.
+    expect(view.parent?.props).toMatchObject({
+      accessibilityElementsHidden: true,
+      importantForAccessibility: 'no-hide-descendants',
+    });
     expect(isHiddenFromAccessibility(screen.getByTestId('player'))).toBe(false);
     expect(isHiddenFromAccessibility(screen.getByTestId('player-ready'))).toBe(false);
   });
