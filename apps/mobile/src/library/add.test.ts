@@ -13,7 +13,7 @@ jest.mock('expo-crypto', () => ({
   randomUUID: () => jest.requireActual<typeof import('node:crypto')>('node:crypto').randomUUID(),
 }));
 jest.mock('../report', () => ({ reportProblem: jest.fn() }));
-jest.mock('./covers', () => ({ storeCover: jest.fn() }));
+jest.mock('./covers', () => ({ storeCover: jest.fn(), unusedCovers: () => [] }));
 
 const MB = 1024 * 1024;
 

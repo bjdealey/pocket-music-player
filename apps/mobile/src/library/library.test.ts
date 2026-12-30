@@ -36,8 +36,11 @@ const OLD: StoredSong = {
   seconds: 60,
 };
 
-const storedBefore = () =>
+/** A song that is stored, with its file: a start leaves out a song whose file is gone. */
+const storedBefore = () => {
+  disk.files.set(OLD.file, '\xff\xfb\x90\x00 old');
   disk.files.set('library.json', JSON.stringify({ version: 1, songs: [OLD], adding: false }));
+};
 
 /** library.json as it is now. */
 function stored() {
@@ -51,7 +54,7 @@ function watched() {
   const documents = createDocuments();
   const saves: [number, boolean][] = [];
   const library = createLibrary({
-    read: documents.read,
+    ...documents,
     save: (name, value) => {
       if ('adding' in value) saves.push([value.songs.length, value.adding]);
       return documents.save(name, value);
@@ -155,12 +158,18 @@ describe('library.json', () => {
   });
 
   test('that can not be written is reported, and the adding goes on', async () => {
+    let begun = false;
     disk.before = (_operation, name) => {
-      if (name.startsWith('library.json')) throw new Error('Refused');
+      if (begun && name.startsWith('library.json')) throw new Error('Refused');
     };
     const { library } = watched();
 
-    const result = await library.add(picked(2), quietly());
+    const result = await library.add(picked(2), {
+      signal: never(),
+      onProgress: () => {
+        begun = true;
+      },
+    });
 
     expect(result.added).toHaveLength(2);
     expect(library.songs()).toHaveLength(2);
