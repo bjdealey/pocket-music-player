@@ -1,0 +1,1271 @@
+{
+  "issues": [
+    {
+      "key": "native-packages",
+      "title": "Add the native packages with no permission but the notification one",
+      "goal": "Every package of the spec's tech stack is in the app, upright only, and the config that Expo makes asks for nothing but Android's notifications.",
+      "acceptance": [
+        "The packages of the spec's tech stack (react-native-webview to expo-crypto) and music-metadata are added, in the versions `expo install --check` accepts, so that later issues leave package.json alone. Where Expo can't be reached: EXPO_OFFLINE=1.",
+        "app.config.ts has orientation portrait, ios.supportsTablet false and android.allowBackup false.",
+        "expo-audio's plugin has microphonePermission false, recordAudioAndroid false, enableBackgroundRecording false and enableBackgroundPlayback true. POST_NOTIFICATIONS is added in android.permissions, as the plugin adds it only for recording.",
+        "A test runs `expo config --type introspect --json` in a child process: of the Android permissions a person is asked for only POST_NOTIFICATIONS is there; RECORD_AUDIO and ACTIVITY_RECOGNITION are blocked; UIBackgroundModes is [\"audio\"].",
+        "The same test finds no NSMicrophoneUsageDescription. A text for motion may stay, named there as the one exception: Apple may want it for expo-sensors at upload, and the app never asks."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/config.test.ts",
+      "likelyFiles": [
+        "apps/mobile/package.json",
+        "apps/mobile/app.config.ts",
+        "apps/mobile/src/config.test.ts",
+        "pnpm-lock.yaml"
+      ],
+      "spec": "spec/SPEC.md#tech-stack",
+      "dependsOn": [],
+      "risk": "high",
+      "riskReason": "the app's permissions",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "bridge-messages",
+      "title": "Check every message between the page and the app",
+      "goal": "packages/shared has the types of all bridge messages and one checker for each direction, which gives the message or null and never throws.",
+      "acceptance": [
+        "bridge.ts and songs.ts have the types of spec/interfaces.md, \"Songs\" and \"The bridge\", and `readFromPage(text)` and `readToPage(value)`. SongId is a UUID or `demo:<n>`.",
+        "Each message type has a good and a bad case in the tests. Bad: an unknown type, NaN or Infinity, a missing field, an ID of another shape, a noise name that isn't in the list, text where base64 belongs, and lists or texts beyond a stated limit.",
+        "A message the interfaces lack is added there and here: `{ type: 'copy'; text: string }` from the page, at most 2,000 characters, for the Simulator's Copy Values.",
+        "bridge.ts imports nothing but types and uses only TypeScript that Node can strip, so that the page's build can put it into the page as it is."
+      ],
+      "verify": "pnpm exec vitest run --passWithNoTests=false packages/shared/src/bridge.test.ts",
+      "likelyFiles": [
+        "packages/shared/src/bridge.ts",
+        "packages/shared/src/bridge.test.ts",
+        "packages/shared/src/songs.ts",
+        "packages/shared/src/index.ts",
+        "spec/interfaces.md"
+      ],
+      "spec": "spec/interfaces.md#the-bridge",
+      "dependsOn": [],
+      "risk": "high",
+      "riskReason": "the check at the boundary with the page",
+      "areas": ["shared"]
+    },
+    {
+      "key": "queue-window",
+      "title": "Work out which songs of the queue the phone gets",
+      "goal": "packages/shared says which part of a queue the phone's player holds, what to add as it plays, and what is left when songs are removed.",
+      "acceptance": [
+        "`windowOf(list, index, size?)` gives up to 10 songs before the current one and 40 after it. Other sizes can be asked for, as invented songs need fewer.",
+        "`topUp` gives the songs to add when fewer than 10 are left ahead. With Repeat All the first ones follow the last, also in a queue shorter than the window.",
+        "`placeInQueue` turns an index of the window into the queue's, also after top-ups and past the end with Repeat All.",
+        "`without(list, index, ids)` leaves out removed songs, and gives the next one that is left if the current one goes, or none.",
+        "Each has good and bad cases, with queues of 0, 1, 10 and 5,000 songs, a song that is in the queue twice, and an index out of range."
+      ],
+      "verify": "pnpm exec vitest run --passWithNoTests=false packages/shared/src/queue.test.ts",
+      "likelyFiles": [
+        "packages/shared/src/queue.ts",
+        "packages/shared/src/queue.test.ts",
+        "packages/shared/src/index.ts"
+      ],
+      "spec": "spec/interfaces.md#playback-in-the-app",
+      "dependsOn": ["bridge-messages"],
+      "risk": "low",
+      "riskReason": "isolated logic with its own tests",
+      "areas": ["shared"]
+    },
+    {
+      "key": "music-player",
+      "title": "Play a queue from song to song with the phone's own player",
+      "goal": "The app plays a queue of files natively, so that it goes on without JavaScript or the page, behind the `Player` type of the interfaces.",
+      "acceptance": [
+        "player.ts has play, move, stop, setLoudness, now and subscribe as in the interfaces, over one AudioPlaylist of expo-audio that only playlist.ts touches, so that another package could take its place. A lookup it is given turns a SongId into a source.",
+        "With a fake playlist, a queue of 200 songs plays to its end. Songs are added at the end of the window, and none is taken out in front while one plays. Repeat All, One and Off do as in the interfaces.",
+        "`move` within the window uses skipTo and seekTo, and outside it makes the window anew. A `seq` that isn't newer, and a `move` whose index and id disagree, are dropped.",
+        "A status comes twice a second while playing and at once on every change. Its `playing` is what is wanted, true also while a song loads. The queue's end gives `ended`.",
+        "The audio mode has playsInSilentMode, shouldPlayInBackground, interruptionMode doNotMix and no recording. A pause by the system shows as `playing: false`, and going on as true: the app itself never starts it again."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/playback/player.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/playback/player.ts",
+        "apps/mobile/src/playback/player.test.ts",
+        "apps/mobile/src/playback/playlist.ts",
+        "apps/mobile/src/playback/fakePlaylist.ts"
+      ],
+      "spec": "spec/interfaces.md#playback-in-the-app",
+      "dependsOn": ["native-packages", "queue-window"],
+      "risk": "medium",
+      "riskReason": "new playback module that runs in the background",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "noises-and-taps",
+      "title": "Make each click heard and felt on the phone",
+      "goal": "Each click and press gives the model's own noise and a tap in the hand, and never disturbs the music.",
+      "acceptance": [
+        "noises.ts has a small interface of its own (`load(model, wavs)`, `make(name)`), so that another audio package could take its place. Players are ready before the first noise, and several for `click`, so that quick ones overlap.",
+        "WAV files are named only after the fixed list of noises and go to the cache folder. A sound that can't be decoded is left out.",
+        "It never sets the audio mode or touches the Player. A test makes 100 noises while a song plays, and the song's status is the same.",
+        "feel.ts gives a light tap for a click and a stronger one for a button, at most 20 a second, also when `heard` is false. It can be switched off. A phone that has none doesn't cause an error."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/playback/noises.test.ts src/playback/feel.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/playback/noises.ts",
+        "apps/mobile/src/playback/noises.test.ts",
+        "apps/mobile/src/playback/feel.ts",
+        "apps/mobile/src/playback/feel.test.ts"
+      ],
+      "spec": "spec/SPEC.md#r2-clicks-you-hear-and-feel",
+      "dependsOn": ["native-packages", "bridge-messages", "music-player"],
+      "risk": "medium",
+      "riskReason": "new module over two native packages",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-build",
+      "title": "Build one page from the site's files, with checked edits",
+      "goal": "A script turns the site's index.html and modules into one HTML file without writing to them, and stops, naming the edit, if an edit doesn't find its place exactly once.",
+      "acceptance": [
+        "build-player.mjs exports `default build({ root, out })`. It drops each `?v=` part (/\\?v=[0-9a-f]+/g) and the icon links, and makes each `url(name.webp)` a `data:image/webp;base64,` address. A test shows that no site file changed.",
+        "player/edits.mjs lists `{ file, find, put, why }`. A `find` that is there no times or twice stops the build with the file and the text, shown on a copy of the site. `put` is inserted by a function, since texts hold `$`.",
+        "All root *.js but tests are in the page as JSON by name, `<` as \\u003c. sound.js is also kept as sound-site.js. spotify.js, afresh.js, sound.js and `export async function loadSongs() {}` of brands.js are replaced, at first by silent ones with the same exports.",
+        "jest.config.mjs has two projects: `app` as now, and `page` for player/ and scripts/ with testEnvironment node, babel-jest with babel-preset-expo, and no jest-expo. tsconfig.json includes player/.",
+        "Page tests run .mjs files and the site's modules in a child Node process: Jest can load neither .mjs nor top-level await. Notes on the trial that worked are in tasks/plan.md, \"Notes for Build\"."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/build.test.ts",
+      "likelyFiles": [
+        "apps/mobile/scripts/build-player.mjs",
+        "apps/mobile/player/edits.mjs",
+        "apps/mobile/player/build.test.ts",
+        "apps/mobile/jest.config.mjs",
+        "apps/mobile/tsconfig.json"
+      ],
+      "spec": "spec/interfaces.md#the-page",
+      "dependsOn": [],
+      "risk": "high",
+      "riskReason": "makes the HTML and the code that the app runs",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-loader",
+      "title": "Start the page from memory under a strict content policy",
+      "goal": "The built page starts the site's script and modules from memory, can load nothing from a network, and is made at every install.",
+      "acceptance": [
+        "The site's module script becomes `<script type=\"text/plain\" data-host>`. page.js starts it, with modules as blob: addresses and each import put in by the pattern in afresh.js, one module once per start. Model changes use the same loader (edit `script[type=module]` in becomeAnother).",
+        "The policy is the head's first tag: default-src 'none'; script-src blob: and a sha256 for each inline script; style-src 'unsafe-inline'; img-src data: blob:. A test works the hashes out again.",
+        "A test on the built page: at most 7 MB, and no http or https address that it could load from.",
+        "Before the site's modules run, page.js adds Map.groupBy where it is missing: iOS 16.4 to 17.3 lack it, and the app supports them.",
+        "postinstall and `player:build` make assets/player.html, which git ignores, and Jest's globalSetup makes it too (the script's default export). `pnpm install --frozen-lockfile && pnpm build` works on a clean checkout."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/page.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/page.js",
+        "apps/mobile/scripts/build-player.mjs",
+        "apps/mobile/player/page.test.ts",
+        "apps/mobile/package.json",
+        ".gitignore"
+      ],
+      "spec": "spec/interfaces.md#the-page",
+      "dependsOn": ["native-packages", "page-build"],
+      "risk": "high",
+      "riskReason": "content security policy, and a script that every install and release runs",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-host",
+      "title": "Connect the running player to the bridge",
+      "goal": "The page takes what the app gave it before its scripts run, sends and hears checked messages, and says when it is ready or has failed.",
+      "acceptance": [
+        "An edit puts `globalThis.host` in place of `if (CLIENT_ID && !before) connectSpotify();`, with the run's ipod, act, down, up, turnWheel, rotate and kept. After a change of model it is the new run's.",
+        "Our page modules join the module list and are imported by the page's script, so each start shares the site's own instances. What must outlive a model change is on one object that page.js makes. bridge.ts is put in through module.stripTypeScriptTypes.",
+        "page.js reads FromApp from `<script type=\"application/json\" id=\"from-app\">` and sets or removes localStorage `ipod-1g` to `site` before the site's first script. Without FromApp the page runs as the site does.",
+        "`post` sends `{ v: 1, ... }` by ReactNativeWebView, or keeps it in globalThis.posted in a browser. `hear` gives a message to its handler, and drops one that readToPage refuses.",
+        "`ready` is sent once, when the software runs and before the model is drawn. An error at the start sends `failed` with 'script' (also in place of `location.reload()` in becomeAnother), and missing 3D graphics 'graphics'."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/host.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/page.js",
+        "apps/mobile/player/host.js",
+        "apps/mobile/player/edits.mjs",
+        "apps/mobile/player/host.test.ts",
+        "apps/mobile/player/testing/run-page.mjs"
+      ],
+      "spec": "spec/interfaces.md#the-page",
+      "dependsOn": ["page-loader", "bridge-messages"],
+      "risk": "high",
+      "riskReason": "messages and app data enter the page here",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-in-browsers",
+      "title": "Run the page of all 15 models in Chromium and WebKit",
+      "goal": "`player:test` proves in both browser engines that each model starts, draws and takes a press, which was never tried in WebKit.",
+      "acceptance": [
+        "`player:test` runs Playwright on the built page at https://player.invalid/, which page.route answers. Any other request, page error or policy violation fails the test. The window is 390 by 800 at scale 2.",
+        "For each of the 15 models (`{\"model\":…}` in localStorage `ipod-1g`): `ready` arrives, `.stage` gets the class `modelled`, and Select changes the text in `.spoken`.",
+        "Models change on the open page: nano4 to nano2, which loads the modules again, and mini to mini2, which doesn't (`host.act(() => { host.ipod.simulator.request = { model: 'Nano 2' } })`). The new one draws.",
+        "Projects chromium (args --use-gl=swiftshader --enable-unsafe-swiftshader) and webkit. Playwright 1.63.0 fits the Chromium of the cloud sessions. Where WebKit can't be installed, run chromium: the workflow runs both.",
+        "A failure in WebKit that the page causes is fixed by an edit or in page.js, never in the site."
+      ],
+      "verify": "pnpm --filter ./apps/mobile player:test --project=chromium start.spec.ts",
+      "likelyFiles": [
+        "apps/mobile/player/browser/playwright.config.ts",
+        "apps/mobile/player/browser/open.ts",
+        "apps/mobile/player/browser/start.spec.ts",
+        "apps/mobile/package.json",
+        "pnpm-lock.yaml"
+      ],
+      "spec": "spec/SPEC.md#testing-strategy",
+      "dependsOn": ["page-host"],
+      "risk": "medium",
+      "riskReason": "a new browser test setup and package",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "player-page-workflow",
+      "title": "Add the workflow that tests the page in both browsers",
+      "goal": "GitHub runs `player:test` in Chromium and WebKit for each pull request that touches the site or the page and for each push to develop, and checks that the site's files are unchanged.",
+      "acceptance": [
+        "player-page.yml runs on pull_request, for paths of the site (root *.js, index.html, *.webp), apps/mobile/player/**, build-player.mjs, packages/shared/src/bridge.ts, the lockfile and itself, and on push to develop.",
+        "It has `permissions: contents: read` and no secret, never uses pull_request_target, and has a time limit. Actions are the versions that ci.yml uses. A failure uploads Playwright's pictures and report.",
+        "Chromium and WebKit are two jobs, each with `playwright install --with-deps <browser>`. Both are green on the pull request that adds the workflow.",
+        "check-site.mjs compares the files in `existing` of .factory/product.json with origin/main by `git diff --exit-code`, and names those that differ. The workflow fetches main and runs it for pull requests into develop and pushes to develop, not for the owner's into main.",
+        "A test reads the workflow's text for its triggers, permissions and lack of secrets, and tries check-site.mjs on a small repo with and without a change."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/workflow.test.ts",
+      "likelyFiles": [
+        ".github/workflows/player-page.yml",
+        "apps/mobile/scripts/check-site.mjs",
+        "apps/mobile/player/workflow.test.ts"
+      ],
+      "spec": "spec/SPEC.md#testing-strategy",
+      "dependsOn": ["page-in-browsers"],
+      "risk": "high",
+      "riskReason": "a workflow file",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "compare-with-site",
+      "title": "Compare every model and color with the site",
+      "goal": "For each model in each of its colors, the page's picture is the site's own in the same browser.",
+      "acceptance": [
+        "The site is served from the repo's root, unchanged. The site and the page get the same `ipod-1g`, window, clock (Playwright's), battery, light mode and reduced motion. The app's own data is left out.",
+        "All 55 pairs of model and color (COLORS_OF in generation.js) are compared, and the list comes from the site's module, so that a new color is tested by itself.",
+        "At most 0.5% of the pixels may differ, outside `.captions`. A pixel differs when one of its channels is more than 16 of 255 apart. The number is in the test's name or report.",
+        "A press of Select gives the same `.spoken` on both.",
+        "It runs in player-page.yml without a change there, within its time limit, in both browsers. No further package is needed: a canvas in the browser can count."
+      ],
+      "verify": "pnpm --filter ./apps/mobile player:test --project=chromium compare.spec.ts",
+      "likelyFiles": [
+        "apps/mobile/player/browser/compare.spec.ts",
+        "apps/mobile/player/browser/site.ts",
+        "apps/mobile/player/browser/playwright.config.ts"
+      ],
+      "spec": "spec/SPEC.md#testing-strategy",
+      "dependsOn": ["player-page-workflow"],
+      "risk": "low",
+      "riskReason": "tests only",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-boot",
+      "title": "Give the page its data as text that can't become code",
+      "goal": "The app reads the built page as an asset and puts the library and settings into it, so that no text from a music file can end or start a script.",
+      "acceptance": [
+        "`readPage()` gives the text of assets/player.html through expo-asset and expo-file-system, and reads it once.",
+        "`withData(page, fromApp)` puts the JSON into `<script type=\"application/json\" id=\"from-app\">` before every other script, with `<`, U+2028 and U+2029 escaped, inserted by a function and not as a replace pattern.",
+        "Songs named `</script><script>x()</script>`, `<!--`, `$&` and one with U+2028 come back the same from the page's block, and the page has as many script tags as before.",
+        "The policy's hashes still fit the page's inline scripts after the data is put in."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/page/boot.test.ts",
+      "likelyFiles": ["apps/mobile/src/page/boot.ts", "apps/mobile/src/page/boot.test.ts"],
+      "spec": "spec/interfaces.md#the-page",
+      "dependsOn": ["page-loader", "bridge-messages"],
+      "risk": "high",
+      "riskReason": "text of music files is put into HTML",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "player-screen",
+      "title": "Show the player on the app's first screen",
+      "goal": "The app opens on the 3D player, which fills the room between the system bars and works by touch.",
+      "acceptance": [
+        "The route `/` has the page in a web view, from text with the base address https://player.invalid/, without a header, inside the safe area. testID `player` is on the screen, and `player-ready` on a native view after `ready`.",
+        "The web view refuses every other address (a test calls its handler with http, https, file and intent ones), has no file access, and has textZoom 100, so that the system's text size doesn't change the player's screen.",
+        "Each message goes through readFromPage. A bad one is dropped and counted, and nothing of it is logged.",
+        "The web view is hidden from screen readers. The screen's background follows light and dark mode as the page's does.",
+        "Home.tsx, its test and .maestro/home.yaml are deleted. .maestro/player.yaml, with the first line `# screens: player` and the tag smoke, waits up to 60 seconds for `player-ready` and sees `player`. No step is optional."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/screens/Player.test.tsx",
+      "likelyFiles": [
+        "apps/mobile/src/screens/Player.tsx",
+        "apps/mobile/src/screens/Player.test.tsx",
+        "apps/mobile/src/app/index.tsx",
+        "apps/mobile/src/app/_layout.tsx",
+        "apps/mobile/.maestro/player.yaml"
+      ],
+      "spec": "spec/SPEC.md#key-screens",
+      "dependsOn": ["page-boot", "page-host"],
+      "risk": "high",
+      "riskReason": "the web view's limits are a security boundary",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "private-reports",
+      "title": "Keep names and paths out of crash reports",
+      "goal": "Sentry gets fixed codes for errors about files, tags and sound, and never a name, path or message of the bridge.",
+      "acceptance": [
+        "initSentry turns off sendDefaultPii, screenshots, view hierarchies, and console, navigation and network breadcrumbs.",
+        "`reportProblem({ code, format })` takes only codes and kinds of file from fixed lists, by its types and when it runs. Later issues use it for every caught error about files, tags and sound.",
+        "beforeSend replaces the whole text of any other error, and of its causes, that has `file:`, `content:` or a folder of the app. A test sends `/…/music/My Song.mp3` and finds none of it in the event.",
+        "Tags that may be added: model, own or invented songs, the number of songs as tens, hundreds or thousands, and the count of dropped messages. A `failed` of the page is reported by its reason alone.",
+        "The app's own code connects to nothing else: a test finds no fetch, XMLHttpRequest, WebSocket or web address in apps/mobile/src and packages/shared/src, other than https://player.invalid/. The tests for the DSN and the preview report still pass."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/sentry.test.ts src/report.test.ts src/layout.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/sentry.ts",
+        "apps/mobile/src/sentry.test.ts",
+        "apps/mobile/src/report.ts",
+        "apps/mobile/src/report.test.ts"
+      ],
+      "spec": "spec/interfaces.md#sentry",
+      "dependsOn": [],
+      "risk": "high",
+      "riskReason": "private data must not leave the phone",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "invented-tunes",
+      "title": "Turn the invented songs' notes into sound",
+      "goal": "The page tells the app the invented songs with their tunes and covers, and packages/shared renders a tune as samples that sound as on the site.",
+      "acceptance": [
+        "`renderTune(tune, rate)` gives one round of 96 steps as Int16Array, with the site's shape for each note (15 ms rise, then an exponential fall to 0.001 at its end). Notes that last beyond the round go on at its start. No sample clips.",
+        "`wavOf` gives the header of a mono, 16 bit, 22,050 Hz WAV file of a given length.",
+        "After `ready` the page sends `invented` once: the 23 songs as demo:0 and on in album order, their tunes from tuneOf and notesAt of sound-site.js, and one JPEG for each album from coverOf by way of a canvas.",
+        "A test fails if notesAt(step) and notesAt(step + 96) differ for any invented song. They are the same today.",
+        "The message passes readFromPage, for each of the 15 models."
+      ],
+      "verify": "pnpm exec vitest run --passWithNoTests=false packages/shared/src/tune.test.ts && pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/invented.test.ts",
+      "likelyFiles": [
+        "packages/shared/src/tune.ts",
+        "packages/shared/src/tune.test.ts",
+        "packages/shared/src/index.ts",
+        "apps/mobile/player/invented.js",
+        "apps/mobile/player/invented.test.ts"
+      ],
+      "spec": "spec/interfaces.md#invented-songs",
+      "dependsOn": ["page-host"],
+      "risk": "medium",
+      "riskReason": "new code in shared that page and app use",
+      "areas": ["mobile", "shared"]
+    },
+    {
+      "key": "invented-files",
+      "title": "Play the invented songs as files",
+      "goal": "An invented song plays by the same path as a file of one's own: its WAV file is written when it is needed.",
+      "acceptance": [
+        "The source of `demo:<n>` is a WAV file in the cache folder, as long as the song, made of the rendered round again and again, and written in parts and not as one text.",
+        "The current song and the next are made ahead, also in the background. At most 6 files are kept; the one that plays and the next are never deleted.",
+        "As a file must be there before the phone gets it, the window for invented songs is 1 before and 3 after, and it is topped up when fewer than 2 are left ahead.",
+        "The covers of the `invented` message are written as files for the lock screen. A song that isn't known gives no source, and doesn't throw.",
+        "With the fake playlist, 23 invented songs with Repeat All play for two rounds, and never without a file."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/playback/invented.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/playback/invented.ts",
+        "apps/mobile/src/playback/invented.test.ts",
+        "apps/mobile/src/playback/player.ts",
+        "apps/mobile/src/playback/player.test.ts"
+      ],
+      "spec": "spec/interfaces.md#invented-songs",
+      "dependsOn": ["music-player", "invented-tunes"],
+      "risk": "medium",
+      "riskReason": "files made and deleted in the background",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-clock",
+      "title": "Take the song's clock out of the page",
+      "goal": "The page no longer ends songs, goes to the next one, switches off or runs its Sleep Timer by itself, however long it was stopped.",
+      "acceptance": [
+        "Edits of index.html's `const passed = (now - last) / 1000;` and ipod.js: a step is at most 0.25 s, a song's time stops at its end (tickSong doesn't call finishSong), and `sleepLeft` never reaches powerOff.",
+        "After a gap of 40 minutes, playing or paused, with Repeat Off, One and All: the same song and queue, the player still on, and no page turned, slide shown or game of Brick finished.",
+        "A song starts at once: SPIN_UP_SECONDS and REFILL_SECONDS no longer make `queue.wait`, for the first song and after a skip.",
+        "The tests run the edited ipod.js for all 15 models, through player/testing/run-page.mjs."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/clock.test.ts",
+      "likelyFiles": ["apps/mobile/player/edits.mjs", "apps/mobile/player/clock.test.ts"],
+      "spec": "spec/interfaces.md#who-decides",
+      "dependsOn": ["page-host"],
+      "risk": "medium",
+      "riskReason": "changes how the page's shared state moves on",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-playing",
+      "title": "Tell the app what the listener plays",
+      "goal": "Whatever starts, changes or stops the music on the player reaches the app as one message with the next number.",
+      "acceptance": [
+        "`play` is sent when the queue's songs or order change: a song, a list, Shuffle, On-The-Go, a slideshow's or an alarm's music. `move` for another song or place, pause and Repeat. Nothing is sent when nothing changed, nor when the model changes.",
+        "They are found by comparing the queue before and after `run` in `act`, and not by a hook in each function. Playback that changes in tick (radio, camera, cable) is found too.",
+        "Fast forward and rewind (next or previous held) and scrubbing make the music silent with `loudness` 0, and end in one `move` and the old loudness.",
+        "A queue that is gone, also by a restart or another software version, sends `stop`. Switching the player off sends `move` with `playing: false`.",
+        "`loudness` is (volume / 100) squared, within the limit, when it changes. `sleep` has the time at which the timer ends, or null. EQ and Sound Check send nothing."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/playing.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/playing.js",
+        "apps/mobile/player/playing.test.ts",
+        "apps/mobile/player/host.js",
+        "apps/mobile/player/edits.mjs"
+      ],
+      "spec": "spec/interfaces.md#who-decides",
+      "dependsOn": ["page-clock"],
+      "risk": "medium",
+      "riskReason": "shared playing state across the bridge",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-following",
+      "title": "Let the player follow the app's music",
+      "goal": "The player shows the song, place and state that the app reports, also after hours in the background or a new start of the page.",
+      "acceptance": [
+        "A `status` with an older `seq` than the last one sent is ignored. Any other gives song, place and playing, and sends nothing back. One that plays switches the player on.",
+        "`ended` ends the queue as the site does at its last song. When `sleepAt` has passed and the status is paused, the player switches off.",
+        "After `active: false` nothing but `save` is sent. After `active: true` the player waits for a status or `ended` and takes it whole before its own time goes on.",
+        "With `now` in FromApp the page takes over queue, place and Sleep Timer, numbers its messages from above that `seq`, and sends nothing about playing until the listener acts.",
+        "Tests with the site's real ipod.js: a gap of 40 minutes in which 12 songs passed, for Repeat Off, One and All, playing and paused."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/following.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/following.js",
+        "apps/mobile/player/following.test.ts",
+        "apps/mobile/player/host.js",
+        "apps/mobile/player/testing/run-page.mjs"
+      ],
+      "spec": "spec/interfaces.md#who-decides",
+      "dependsOn": ["page-playing"],
+      "risk": "medium",
+      "riskReason": "shared playing state across the bridge",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "player-connected",
+      "title": "Hear the song that is chosen on the player",
+      "goal": "Choosing an invented song with the wheel plays it, and what the app plays shows on the player.",
+      "acceptance": [
+        "controller.ts gives play, move, stop, loudness and sleep of the page to the Player, and `invented` to the invented songs. It sends status and `ended` to the page as `hear(…)`, with the JSON escaped as in page-boot.",
+        "The Player lives outside the screens, so that music goes on when the screen or the page is made again.",
+        "AppState gives `active`, and with `active: true` the status at once, so that the player is right within a second. In the background nothing is sent to the page.",
+        "Before the first song plays, Android's notification permission is asked for once. If it is refused, music plays all the same.",
+        "A test with the fake playlist and a fake page: play, pause, next and the end of the queue go both ways."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/page/controller.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/page/controller.ts",
+        "apps/mobile/src/page/controller.test.ts",
+        "apps/mobile/src/screens/Player.tsx",
+        "apps/mobile/src/screens/Player.test.tsx"
+      ],
+      "spec": "spec/SPEC.md#r4-playing",
+      "dependsOn": ["player-screen", "invented-files", "page-following", "private-reports"],
+      "risk": "high",
+      "riskReason": "handles the page's messages and asks for a permission",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "lock-screen",
+      "title": "Control the music from the lock screen and headphones",
+      "goal": "The lock screen and Android's notification show the song with its cover, and their buttons, and those of headphones, work.",
+      "acceptance": [
+        "The playlist is the active one for the lock screen from the first song on, with title, artist, album, cover, play, pause, next, previous and the place in the song.",
+        "At each `trackChanged`, also in the background, the details are those of the new song. A song without a cover shows none, and never the one before.",
+        "Next and previous work at the edges of the window: more songs are there before the last one is reached, and previous at its front makes the window anew.",
+        "What is done there comes as a status with the page's last `seq`, so that the player takes it over.",
+        "When the queue is over or stopped, the controls go."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/playback/lockScreen.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/playback/lockScreen.ts",
+        "apps/mobile/src/playback/lockScreen.test.ts",
+        "apps/mobile/src/playback/player.ts",
+        "apps/mobile/src/playback/playlist.ts",
+        "apps/mobile/src/playback/fakePlaylist.ts"
+      ],
+      "spec": "spec/SPEC.md#r4-playing",
+      "dependsOn": ["player-connected"],
+      "risk": "medium",
+      "riskReason": "an integration with the system's media controls",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-noises",
+      "title": "Hear and feel the clicks of the model shown",
+      "goal": "The page says which noise is due, whether it is heard and felt, and gives the app the sounds of the model shown; the app makes them.",
+      "acceptance": [
+        "player/sound.js replaces sound.js with the same createSound(): changeCase, unlock, touch and update. It plays nothing, and update returns false. controller.ts hands `noises` and `noise` to noises.ts and feel.ts.",
+        "`noises` is sent at the start and at each change of model, with a WAV at 44,100 Hz for each noise from noisesOf and samplesOf of the site's noises.js.",
+        "`noise` is sent when a part changes (menuDown, menuUp, hold, cableIn …) and for each click of the wheel. At more than 20 clicks a second some are left out.",
+        "With Clicker Off, a click of the wheel is sent with heard false and felt true: an edit of `click(ipod)` in ipod.js counts it apart from `clicks`. One press of a button is felt once.",
+        "For all 15 models the messages pass readFromPage. The third has no sounds for its buttons, and its presses come with heard false and felt true."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/sound.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/sound.js",
+        "apps/mobile/player/sound.test.ts",
+        "apps/mobile/player/edits.mjs",
+        "apps/mobile/src/page/controller.ts"
+      ],
+      "spec": "spec/SPEC.md#r2-clicks-you-hear-and-feel",
+      "dependsOn": ["noises-and-taps", "player-connected"],
+      "risk": "medium",
+      "riskReason": "replaces a module of the page",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "sleep-timer",
+      "title": "Stop the music when the Sleep Timer ends",
+      "goal": "The app's Sleep Timer pauses the music on time, also with the phone locked, and the player then switches off.",
+      "acceptance": [
+        "`setSleep(at)` is checked at each status of the playlist, without a JavaScript timer, as those stop in the background.",
+        "When the time has come, the music pauses, a status with `playing: false` is sent, and `sleepAt` stays known until the page has taken it.",
+        "null cancels it, and a time that is already over pauses at once. `now()` has `sleepAt` for a page that starts again."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/playback/sleep.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/playback/player.ts",
+        "apps/mobile/src/playback/sleep.test.ts",
+        "apps/mobile/src/page/controller.ts"
+      ],
+      "spec": "spec/SPEC.md#r4-playing",
+      "dependsOn": ["player-connected"],
+      "risk": "medium",
+      "riskReason": "runs in the background",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "stored-formats",
+      "title": "Read what is stored, in this and older formats",
+      "goal": "packages/shared reads the texts of library.json, player.json and place.json, checks them whole, and never throws.",
+      "acceptance": [
+        "stored.ts has the types of the interfaces, \"What is stored\", and `readLibrary`, `readPlayer` and `readPlace`, which give `{ ok: true, value }` or `{ ok: false }`.",
+        "Not ok: cut-off JSON, a missing or newer version, and a wrong type in any field. Fixture files of version 1 are read in the tests, and stay there for later versions.",
+        "A song's `file` must be `music/<its id>.<mp3|m4a|flac|wav>` and `cover` `covers/<hash>.jpg`. A path with `..`, a full address or another ID is not ok.",
+        "What is read and written again is the same text. There is one place where a step from an older version is added."
+      ],
+      "verify": "pnpm exec vitest run --passWithNoTests=false packages/shared/src/stored.test.ts",
+      "likelyFiles": [
+        "packages/shared/src/stored.ts",
+        "packages/shared/src/stored.test.ts",
+        "packages/shared/src/fixtures/library.v1.json",
+        "packages/shared/src/fixtures/player.v1.json",
+        "packages/shared/src/index.ts"
+      ],
+      "spec": "spec/interfaces.md#what-is-stored",
+      "dependsOn": ["bridge-messages"],
+      "risk": "high",
+      "riskReason": "the stored format, with paths that reach the file system",
+      "areas": ["shared"]
+    },
+    {
+      "key": "safe-documents",
+      "title": "Save without ever losing the last good copy",
+      "goal": "The app's JSON documents are replaced whole, one write at a time, so that a crash at any moment leaves one that can be read.",
+      "acceptance": [
+        "A document is written to `<file>.new` and then moved over the old one. For library.json the one before is kept as library.old.json.",
+        "Writes happen one after the other in the order they were asked for. Of several that wait for one file only the newest is written.",
+        "A test ends the work after each single step of a save, reads again, and always finds the old or the new library.",
+        "A file that can't be read is renamed to `<file>.kept`, and not deleted. A full disk gives an error value and leaves the old file."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/library/documents.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/library/documents.ts",
+        "apps/mobile/src/library/documents.test.ts",
+        "apps/mobile/src/library/fakeFiles.ts"
+      ],
+      "spec": "spec/SPEC.md#r5-what-is-kept",
+      "dependsOn": ["native-packages", "stored-formats"],
+      "risk": "high",
+      "riskReason": "a mistake here loses the listener's library",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "place-kept",
+      "title": "Keep the real place in the queue",
+      "goal": "After the app was ended, also after hours with the phone locked, the place in the song is known to within 15 seconds.",
+      "acceptance": [
+        "place.json is written by the app at each new song, at each pause and every 15 seconds while playing, driven by the playlist's statuses.",
+        "Index, ID and seconds are those of the page's queue and not of the window.",
+        "The page's FromApp has it as `place`. A place whose ID isn't the queue's at that index is left out.",
+        "A write that fails doesn't disturb the music, and is reported once by its code."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/playback/place.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/playback/place.ts",
+        "apps/mobile/src/playback/place.test.ts",
+        "apps/mobile/src/playback/player.ts"
+      ],
+      "spec": "spec/SPEC.md#r5-what-is-kept",
+      "dependsOn": ["safe-documents", "player-connected"],
+      "risk": "medium",
+      "riskReason": "saved state written in the background",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "library-order",
+      "title": "Sort the songs as the site does",
+      "goal": "packages/shared makes the page's library from the stored songs, in the site's order, fast enough for 5,000 songs.",
+      "acceptance": [
+        "`pageLibrary(songs, available)` gives PageLibrary: albums by the site's rules, and in each the songs by disc, then track, then title. `recent` has the 50 newest first.",
+        "A test compares its sorting with sortKey of the site's library.js, for articles, accents, digits, Cyrillic and empty names.",
+        "`mainArtist` is the album artist, or else the artist. A second album of the same name by another main artist is `Name (Artist)`. Missing names are \"Unknown Artist\" and \"Unknown Album\".",
+        "5,000 songs take under 500 ms in Node, and their JSON is at most 3 MB.",
+        "It doesn't use Map.groupBy, as the app's JavaScript engine may lack it."
+      ],
+      "verify": "pnpm exec vitest run --passWithNoTests=false packages/shared/src/library.test.ts",
+      "likelyFiles": [
+        "packages/shared/src/library.ts",
+        "packages/shared/src/library.test.ts",
+        "packages/shared/src/index.ts"
+      ],
+      "spec": "spec/interfaces.md#songs",
+      "dependsOn": ["stored-formats"],
+      "risk": "low",
+      "riskReason": "isolated logic with its own tests",
+      "areas": ["shared"]
+    },
+    {
+      "key": "song-tags",
+      "title": "Read title, artist and cover from a music file",
+      "goal": "The tags of an MP3, M4A, FLAC or WAV file become a song's fields, and a broken file can't stop or fill the app.",
+      "acceptance": [
+        "`readTags(file)` uses music-metadata's parseFromTokenizer over the file's handle, and gives title, artist, album artist, album, genre, composer, track, disc, seconds and the cover's bytes.",
+        "It reads at most 32 MB of tags and one cover of at most 20 MB. Beyond that, and for a broken file, it gives what it has, never throws, and reports a code without the message.",
+        "Without a title it is the file's name without its ending. Missing artist and album stay empty here: library-order names them.",
+        "Tests make small files of each kind in code: with all tags, with none, cut off, with a size in the header that is a lie, and an M4A with ALAC.",
+        "jest.config.mjs lets Jest load music-metadata and its packages, which are ES modules."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/library/tags.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/library/tags.ts",
+        "apps/mobile/src/library/tags.test.ts",
+        "apps/mobile/jest.config.mjs"
+      ],
+      "spec": "spec/SPEC.md#r3-music-of-ones-own",
+      "dependsOn": ["native-packages", "private-reports"],
+      "risk": "high",
+      "riskReason": "parses files from anywhere",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "cover-files",
+      "title": "Keep one small picture for each cover",
+      "goal": "A cover becomes a JPEG of at most 600 by 600, stored once however many songs share it.",
+      "acceptance": [
+        "`storeCover(bytes)` shrinks the picture with expo-image-manipulator, writes covers/<hash>.jpg and gives its path. The same picture again gives the same file.",
+        "It never makes a picture larger, and keeps its proportions.",
+        "A picture that can't be read gives no cover, and the song is added without one.",
+        "`unusedCovers(songs)` names the files that no song has, for removing and for the start."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/library/covers.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/library/covers.ts",
+        "apps/mobile/src/library/covers.test.ts"
+      ],
+      "spec": "spec/SPEC.md#r3-music-of-ones-own",
+      "dependsOn": ["safe-documents"],
+      "risk": "medium",
+      "riskReason": "new storage of files",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "add-songs",
+      "title": "Add music files to the library",
+      "goal": "Files a listener picked are copied into the app one at a time, and each ends as added or as skipped with a reason.",
+      "acceptance": [
+        "`add` takes MP3, M4A, FLAC and WAV by their first bytes, and skips others as notMusic, one with the same size and SHA-256 (`file.digest('SHA-256')`) as alreadyThere, one that can't be read as cantRead.",
+        "Space is checked before each file and gives noSpace. A copy (`isCopy`) is moved, another file is copied. A failure leaves nothing in music/, and what the picker left is deleted.",
+        "Files are named by a new UUID only. The names in `skipped` go to the screen and nowhere else.",
+        "Cancel by the signal stops after the present file, and what was added stays. Progress comes after each file. Nothing throws for one file.",
+        "library.json is written every 20 files and at the end, with `adding: true` until then. Subscribers hear of new songs at the same moments."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/library/add.test.ts src/library/library.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/library/library.ts",
+        "apps/mobile/src/library/library.test.ts",
+        "apps/mobile/src/library/add.ts",
+        "apps/mobile/src/library/add.test.ts",
+        "apps/mobile/src/library/fakeFiles.ts"
+      ],
+      "spec": "spec/interfaces.md#library-in-the-app",
+      "dependsOn": ["safe-documents", "song-tags", "cover-files"],
+      "risk": "high",
+      "riskReason": "files from outside enter the app's storage",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "library-start",
+      "title": "Put the library right when the app starts",
+      "goal": "At each start the library is there, even after a crash while adding or with a file that can't be read.",
+      "acceptance": [
+        "library.json that can't be read: library.old.json is used, and files in music/ that it doesn't know are read and added. If that can't be read either, every file in music/ is read.",
+        "IDs come from the files' names, so that playlists and the queue still fit. A song without a title is then \"Unknown Title\", and `addedAt` is the file's date.",
+        "With `adding: true`, files that library.json doesn't know are read and added, and the library says that adding was cut short. With false they are deleted.",
+        "What the picker left, `.new` files and unused covers are deleted. Nothing else ever is: a test counts the files.",
+        "Songs whose file is gone are left out of the library."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/library/start.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/library/start.ts",
+        "apps/mobile/src/library/start.test.ts",
+        "apps/mobile/src/library/library.ts"
+      ],
+      "spec": "spec/interfaces.md#what-is-stored",
+      "dependsOn": ["add-songs"],
+      "risk": "high",
+      "riskReason": "deletes and restores the listener's files",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-library",
+      "title": "Show the listener's songs on the player",
+      "goal": "The player's menus have the listener's own songs, and new or removed ones appear without losing what was made on the player.",
+      "acceptance": [
+        "loadSongs gives the site's library shape made from FromApp's library, with the site's groupBy and sortedByTitle, artists by mainArtist, and \"Recently Added\" as the one playlist. With `own: false` the site's invented songs show.",
+        "After a `library` message queue, On-The-Go, saved playlists with their seeds, and ratings are put back by ID, less the songs that are gone. No `save` is sent in between. The menus go back to the first, as after the site's own sync.",
+        "When `own` changes, the queue, On-The-Go, saved playlists and ratings go. An edit of library.js keeps `invented()` at hand, so that they come back, and so that the `invented` message is sent also when the listener has own songs.",
+        "After a model that loads the modules again, the songs are the same objects, and the queue goes on.",
+        "Tests with the site's real modules and 5,000 songs, for a color and a gray model."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/library.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/library.js",
+        "apps/mobile/player/library.test.ts",
+        "apps/mobile/player/edits.mjs",
+        "apps/mobile/player/host.js"
+      ],
+      "spec": "spec/interfaces.md#who-decides",
+      "dependsOn": ["page-following"],
+      "risk": "high",
+      "riskReason": "a mistake loses playlists and ratings",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "library-to-page",
+      "title": "Play one's own songs from the player",
+      "goal": "Songs that were added show on the player at once, and play.",
+      "acceptance": [
+        "The Player finds the file, title, artist, album and cover of an own song by its ID. An ID that isn't in the library gives no source.",
+        "FromApp has the library at the start, and a `library` message goes to the page when songs come or go, with the free space such as `12.3 GB`.",
+        "When the first own song is added or the last one goes, music that plays is stopped before the page hears of it.",
+        "While songs are added and an own song plays, it goes on, and its queue stays.",
+        "With 5,000 stored songs, making and sending the library is one message of at most 3 MB."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/page/library.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/page/library.ts",
+        "apps/mobile/src/page/library.test.ts",
+        "apps/mobile/src/page/controller.ts",
+        "apps/mobile/src/screens/Player.tsx"
+      ],
+      "spec": "spec/SPEC.md#r3-music-of-ones-own",
+      "dependsOn": ["library-start", "library-order", "page-library", "player-connected"],
+      "risk": "medium",
+      "riskReason": "shared state across app and page",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "covers-to-page",
+      "title": "Show the songs' covers on the player",
+      "goal": "The covers of one's own songs show on Now Playing, in Cover Flow and beside the menus.",
+      "acceptance": [
+        "A song with `hasCover` has a `cover` function, as covers.js takes one. It sends `cover` with a new number and waits for the answer with the same number.",
+        "The app answers with a `data:image/jpeg;base64,` address for a song it knows, and with null otherwise. The page never sends or gets a path.",
+        "null, or no answer within 10 seconds, counts as a cover that failed, and the site shows what it shows without one.",
+        "A song without a cover sends nothing. Answers for a number that nobody waits for are dropped."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/covers.test.ts src/page/covers.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/covers.js",
+        "apps/mobile/player/covers.test.ts",
+        "apps/mobile/src/page/covers.ts",
+        "apps/mobile/src/page/covers.test.ts",
+        "apps/mobile/src/page/controller.ts"
+      ],
+      "spec": "spec/SPEC.md#r3-music-of-ones-own",
+      "dependsOn": ["library-to-page"],
+      "risk": "medium",
+      "riskReason": "files read at the page's request",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "music-screen",
+      "title": "List the listener's songs on \"Your music\"",
+      "goal": "A button below the player opens a native screen with all songs, a search, and the space they take.",
+      "acceptance": [
+        "\"Your music\" below the player opens the route `/music`, with testID `music`. The screen has a way back to the player.",
+        "Rows have title and artist, and \"Can't be played\" where that is so. Search looks in title, artist and album, without regard to case or accents. The space is that of all files.",
+        "Without own songs it says that the invented ones play until some are added. 5,000 songs scroll without all rows being made at once.",
+        "At the largest text size rows wrap and nothing is cut off. Light and dark meet 4.5:1 for text, targets are 44 pt or 48 dp, and each control has a role, name and state.",
+        ".maestro/music.yaml (smoke, `# screens: player, music`) opens it from the player and goes back."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/screens/Music.test.tsx src/screens/Player.test.tsx",
+      "likelyFiles": [
+        "apps/mobile/src/screens/Music.tsx",
+        "apps/mobile/src/screens/Music.test.tsx",
+        "apps/mobile/src/app/music.tsx",
+        "apps/mobile/src/screens/Player.tsx",
+        "apps/mobile/.maestro/music.yaml"
+      ],
+      "spec": "spec/SPEC.md#key-screens",
+      "dependsOn": ["library-start", "player-screen"],
+      "risk": "low",
+      "riskReason": "one screen and its button",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "pick-files",
+      "title": "Pick several music files at once",
+      "goal": "\"Add files\" opens the phone's file picker, and its answer becomes PickedFiles.",
+      "acceptance": [
+        "expo-document-picker is opened with several files allowed, audio types, and copyToCacheDirectory false. Leaving it gives an empty list.",
+        "`isCopy` is true on iOS, where the picker always makes a copy, and false on Android.",
+        "No flow can use the system's picker. So in a preview build (EXPO_PUBLIC_ENVIRONMENT is `preview`) it gives 25 WAV files made with renderTune instead. A test shows that any other build never does.",
+        "The made files have different contents, so that none counts as already there."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/library/pick.test.ts",
+      "likelyFiles": ["apps/mobile/src/library/pick.ts", "apps/mobile/src/library/pick.test.ts"],
+      "spec": "spec/SPEC.md#r3-music-of-ones-own",
+      "dependsOn": ["add-songs", "invented-tunes"],
+      "risk": "high",
+      "riskReason": "the way in for files from outside",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "adding-screen",
+      "title": "Show how adding music goes on",
+      "goal": "While files are added the listener sees how far it is, can cancel, and reads at the end which were skipped and why.",
+      "acceptance": [
+        "On top of \"Your music\", testID `adding`, it has the number done of all, and Cancel. At the end it names the added number and each skipped file with its reason in words.",
+        "The phone stays awake meanwhile (expo-keep-awake), and not after it. In the background adding may pause, and it goes on when the app comes back.",
+        "If adding was cut short by the app's end, a line on \"Your music\" says so until the listener closes it.",
+        "A screen reader hears the progress at each 10%. At the largest text it wraps and scrolls.",
+        ".maestro/adding.yaml (smoke, `# screens: adding`) adds the preview's files, sees `adding`, and then a song in the list."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/screens/Adding.test.tsx src/screens/Music.test.tsx",
+      "likelyFiles": [
+        "apps/mobile/src/screens/Adding.tsx",
+        "apps/mobile/src/screens/Adding.test.tsx",
+        "apps/mobile/src/screens/Music.tsx",
+        "apps/mobile/src/screens/Music.test.tsx",
+        "apps/mobile/.maestro/adding.yaml"
+      ],
+      "spec": "spec/SPEC.md#key-screens",
+      "dependsOn": ["pick-files", "music-screen", "library-to-page"],
+      "risk": "low",
+      "riskReason": "one screen over tested parts",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "remove-songs",
+      "title": "Remove songs from the phone",
+      "goal": "A song, or all of them, can be removed after a question, and the music goes on with what is left.",
+      "acceptance": [
+        "`remove(ids)` writes library.json first and then deletes the files and the covers that no other song has. A crash between the two is put right at the next start.",
+        "`Player.forget(ids)` takes them out of the queue. If the playing one goes, the next that is left plays, or the music stops.",
+        "Each row has Remove, also as an action for screen readers. \"Remove all\" names the number of songs. Both ask first, and Cancel changes nothing.",
+        "Only the app's own copies are deleted. After the last one the invented songs are back."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/library/library.test.ts src/playback/player.test.ts src/screens/Music.test.tsx",
+      "likelyFiles": [
+        "apps/mobile/src/library/library.ts",
+        "apps/mobile/src/library/library.test.ts",
+        "apps/mobile/src/playback/player.ts",
+        "apps/mobile/src/screens/Music.tsx",
+        "apps/mobile/src/screens/Music.test.tsx"
+      ],
+      "spec": "spec/SPEC.md#r3-music-of-ones-own",
+      "dependsOn": ["music-screen", "library-to-page", "queue-window"],
+      "risk": "high",
+      "riskReason": "deletes the listener's files",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "unplayable-songs",
+      "title": "Skip a song that can't be played",
+      "goal": "A file the phone can't play is passed over and marked, and the queue goes on.",
+      "acceptance": [
+        "A song that gives an error, or isn't loaded 10 seconds after its turn came, is skipped. The status of AudioPlaylist (58.0.12) has no error, only `isLoaded`, so the time is what counts. An interruption doesn't count.",
+        "`markUnplayable` keeps the mark in library.json, and \"Your music\" shows it. When the song does play, the mark goes. It is tried again each time its turn comes.",
+        "If no song of the queue can be played, the music stops after one round, also with Repeat All and Repeat One.",
+        "Sentry gets one event for each session, with format, code and count.",
+        "A duration of the phone's player that differs by more than a second corrects the song's `seconds`."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/playback/unplayable.test.ts src/library/library.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/playback/player.ts",
+        "apps/mobile/src/playback/unplayable.test.ts",
+        "apps/mobile/src/library/library.ts",
+        "apps/mobile/src/library/library.test.ts"
+      ],
+      "spec": "spec/SPEC.md#r4-playing",
+      "dependsOn": ["library-to-page"],
+      "risk": "medium",
+      "riskReason": "background state and stored marks",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-saves",
+      "title": "Save and bring back what was made on the player",
+      "goal": "The page tells the app what is to be kept when it changes, and at a start puts it back on the player.",
+      "acceptance": [
+        "`save` has the site's own entry `ipod-1g` word for word and SavedPlayer. It is sent when something in it changed, at most once a second, and when the page is hidden. Time that passes in a song sends none.",
+        "At a start all of R5.1 is put back: volume, limit, brightness, On-The-Go, saved playlists with seeds, ratings, clocks, and the chosen rows of the main and Music menus.",
+        "Settings come back only for the same model (compared as text) and version. Unknown values, rows, cities and songs that are gone are left out, and the rest stays.",
+        "Without `now` the queue comes back from `saved` and `place`, paused, with one `play` that has `playing: false`.",
+        "For all 15 models: what is saved, put into a new page and saved again is the same."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/saved.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/saved.js",
+        "apps/mobile/player/saved.test.ts",
+        "apps/mobile/player/host.js"
+      ],
+      "spec": "spec/SPEC.md#r5-what-is-kept",
+      "dependsOn": ["page-library"],
+      "risk": "high",
+      "riskReason": "a mistake loses what the listener made",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "app-saves",
+      "title": "Keep the player as it was when the app closes",
+      "goal": "The app stores what the page saves, and gives it back at the next start with the library and the place.",
+      "acceptance": [
+        "`save` is checked and written to player.json with the two switches `feel` and `buttons`, which start as true and false.",
+        "A start gives the page `library`, `site`, `saved` and `place`, and `now` if something plays or is paused. They are read before the page is made.",
+        "player.json that can't be read is kept as player.json.kept, and the player starts as new, with the library.",
+        "After a restart of the app the queue is there and paused, at its place. A model with its color and size is there again when the web view's own storage is empty."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/page/saved.test.ts src/page/controller.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/page/saved.ts",
+        "apps/mobile/src/page/saved.test.ts",
+        "apps/mobile/src/page/controller.ts",
+        "apps/mobile/src/page/controller.test.ts",
+        "apps/mobile/src/screens/Player.tsx"
+      ],
+      "spec": "spec/SPEC.md#r5-what-is-kept",
+      "dependsOn": ["page-saves", "place-kept", "library-to-page"],
+      "risk": "high",
+      "riskReason": "stored data that must not be lost",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-restart",
+      "title": "Load the player again when the system ended it",
+      "goal": "A page that ends or doesn't start is loaded once more, while the music goes on.",
+      "acceptance": [
+        "A new page is loaded when its process ends (onContentProcessDidTerminate, onRenderProcessGone), on `failed` with 'script', or when 20 seconds in front pass without `ready`. Time in the background doesn't count.",
+        "That happens once. A page that sends `ready` sets the count back. After a second failure the screen is told that the player can't start.",
+        "A page lost in the background is loaded when the app comes back.",
+        "The new page gets `now`, and the music doesn't stop, jump or change. `failed` with 'graphics' loads nothing again.",
+        "Messages of the page before are dropped."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/page/watch.test.ts src/screens/Player.test.tsx",
+      "likelyFiles": [
+        "apps/mobile/src/page/watch.ts",
+        "apps/mobile/src/page/watch.test.ts",
+        "apps/mobile/src/screens/Player.tsx",
+        "apps/mobile/src/screens/Player.test.tsx"
+      ],
+      "spec": "spec/SPEC.md#r1-the-player",
+      "dependsOn": ["app-saves"],
+      "risk": "medium",
+      "riskReason": "shared state between app and page",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "player-failed",
+      "title": "Say when the player can't start",
+      "goal": "If the player can't start even the second time, a screen says so and offers a way on.",
+      "acceptance": [
+        "testID `player-failed`: a title, which a screen reader reads first, a sentence, \"Try again\" and \"Your music\". The music goes on.",
+        "\"Try again\" loads the page and sets the count back.",
+        "At the largest text it wraps and scrolls. Contrast, targets and names are as on \"Your music\".",
+        "Only in a preview build (EXPO_PUBLIC_ENVIRONMENT is `preview`) \"Your music\" ends with a row \"Rehearse a failed start\", which makes the next two starts fail. A test shows that no other build has it.",
+        ".maestro/player-failed.yaml (smoke, `# screens: player-failed`) uses that row, sees `player-failed`, taps \"Try again\" and sees `player-ready`."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/screens/PlayerFailed.test.tsx src/screens/Music.test.tsx",
+      "likelyFiles": [
+        "apps/mobile/src/screens/PlayerFailed.tsx",
+        "apps/mobile/src/screens/PlayerFailed.test.tsx",
+        "apps/mobile/src/screens/Player.tsx",
+        "apps/mobile/src/screens/Music.tsx",
+        "apps/mobile/.maestro/player-failed.yaml"
+      ],
+      "spec": "spec/SPEC.md#key-screens",
+      "dependsOn": ["page-restart", "music-screen"],
+      "risk": "low",
+      "riskReason": "one screen",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "no-spotify",
+      "title": "Take Spotify out of the page",
+      "goal": "Nothing of Spotify is left in the app: no menu row, code, address or logo.",
+      "acceptance": [
+        "Edits take out, in index.html, connectSpotify, linkSong and what calls them, the label \"Open this song in Spotify\" and `location.assign('own-app.html')`.",
+        "In ipod.js the row `link('spotify')` and the page `spotify` go. SPOTIFY_LOGO goes from screen.js and screen5.js, with the two lines that draw it.",
+        "A test on the built page finds no address of Spotify, no client ID, no own-app.html, no SPOTIFY_LOGO and no text \"Spotify\" that could show. The name of the replaced module and comments may stay.",
+        "On all 15 models Settings, Simulator has the site's other rows, in their order."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/spotify.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/edits.mjs",
+        "apps/mobile/player/spotify.js",
+        "apps/mobile/player/spotify.test.ts"
+      ],
+      "spec": "spec/SPEC.md#r1-the-player",
+      "dependsOn": ["page-host"],
+      "risk": "low",
+      "riskReason": "isolated edits with their own test",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "page-asks",
+      "title": "Let the player open \"Your music\" and fill the screen",
+      "goal": "What the player asks of the app happens: its row \"Your Music\", Fill Screen, and Copy Values.",
+      "acceptance": [
+        "Settings, Simulator has \"Your Music\" on all 15 models. Select sends `yourMusic`, and the app opens \"Your music\", also in Fill Screen.",
+        "`size` is sent at the start and at each change. In Fill Screen the app's bar and the system's status bar are hidden, and at any other size nothing covers the model.",
+        "An edit takes out requestFullscreen and exitFullscreen, which a web view would answer in its own way.",
+        "Copy Values sends `copy`, the app puts the text on the clipboard with expo-clipboard, and the row says \"Copied\". navigator.clipboard is no longer used."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/asks.test.ts src/screens/Player.test.tsx",
+      "likelyFiles": [
+        "apps/mobile/player/asks.js",
+        "apps/mobile/player/asks.test.ts",
+        "apps/mobile/player/edits.mjs",
+        "apps/mobile/src/page/controller.ts",
+        "apps/mobile/src/screens/Player.tsx"
+      ],
+      "spec": "spec/SPEC.md#r3-music-of-ones-own",
+      "dependsOn": ["music-screen", "no-spotify", "player-connected"],
+      "risk": "medium",
+      "riskReason": "crosses the bridge in three places",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "phone-sensors",
+      "title": "Turn the player with the phone and show its battery",
+      "goal": "The model turns a little as the phone tilts, and its battery is the phone's, both from the phone's own sensors.",
+      "acceptance": [
+        "The app sends `motion` from expo-sensors' DeviceMotion, in the degrees and directions of a web deviceorientation event on both systems, only while in front, Tilt is on and the system doesn't ask for less motion.",
+        "Edits make the page listen to `motion` and not to `deviceorientation`, which Android's web view sends too, with `at` as the event's timeStamp for createTilt. The block with requestPermission goes. Simulator, Tilt is there.",
+        "expo-battery gives `battery` at the start and at each change. getBattery is no longer used. A level that isn't known (-1) sends nothing.",
+        "Nothing asks for a permission. A phone without the sensor works, without Tilt."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/phone.test.ts src/page/sensors.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/phone.js",
+        "apps/mobile/player/phone.test.ts",
+        "apps/mobile/player/edits.mjs",
+        "apps/mobile/src/page/sensors.ts",
+        "apps/mobile/src/page/sensors.test.ts"
+      ],
+      "spec": "spec/SPEC.md#r1-the-player",
+      "dependsOn": ["player-connected"],
+      "risk": "medium",
+      "riskReason": "two native packages and the bridge",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "native-buttons",
+      "title": "Offer native buttons for all the wheel does",
+      "goal": "With a screen reader, or with \"Show buttons\" on, nine buttons below the player do all the wheel and buttons do.",
+      "acceptance": [
+        "Up, Down, Select, Menu, Previous, Play or pause, Next, Volume up and Volume down, each with role and name, at least 44 pt or 48 dp. They show with a screen reader on or `buttons` true, also in Fill Screen.",
+        "`turn` turns the wheel by one row on every page (tuning.countsPerRow counts). `volume` changes only the volume, by 5 points and within the limit, on every page.",
+        "`press` goes down and up with the finger, so that holding Next fast forwards. A screen reader's double tap gives both. Leaving the app lets go.",
+        "At the largest text the buttons grow and wrap, and the model gets the rest of the room.",
+        "With the site's real ipod.js, for a wheel of each kind: the buttons lead to a song, start it and pause it."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/controls.test.ts src/screens/Buttons.test.tsx",
+      "likelyFiles": [
+        "apps/mobile/player/controls.js",
+        "apps/mobile/player/controls.test.ts",
+        "apps/mobile/src/screens/Buttons.tsx",
+        "apps/mobile/src/screens/Buttons.test.tsx",
+        "apps/mobile/src/screens/Player.tsx"
+      ],
+      "spec": "spec/SPEC.md#r7-for-everyone",
+      "dependsOn": ["app-saves", "page-asks"],
+      "risk": "medium",
+      "riskReason": "a new part on both sides of the bridge",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "screen-read-aloud",
+      "title": "Read out what the player's screen says",
+      "goal": "Someone who can't see the player hears each change of its screen.",
+      "acceptance": [
+        "An edit of `if (status.textContent !== spoken) status.textContent = spoken;` in index.html sends `said` with the same text.",
+        "A native text shows it above the buttons whenever they show, with testID `said`: a live region on Android, and an announcement on iOS.",
+        "A quick turn of the wheel reads the last row and not each one.",
+        "The text is never logged or reported, since it has song names."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/said.test.ts src/screens/Said.test.tsx",
+      "likelyFiles": [
+        "apps/mobile/player/edits.mjs",
+        "apps/mobile/player/said.test.ts",
+        "apps/mobile/src/screens/Said.tsx",
+        "apps/mobile/src/screens/Said.test.tsx",
+        "apps/mobile/src/screens/Player.tsx"
+      ],
+      "spec": "spec/SPEC.md#r7-for-everyone",
+      "dependsOn": ["native-buttons"],
+      "risk": "low",
+      "riskReason": "one text on one screen",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "music-switches",
+      "title": "Switch buttons and taps on \"Your music\"",
+      "goal": "\"Your music\" has a switch for the native buttons and one for what is felt, and both are kept.",
+      "acceptance": [
+        "\"Show buttons\" shows the nine buttons below the player at once, without a screen reader. \"Feel clicks\" turns all taps on or off, and sounds stay.",
+        "Both are saved in player.json and are the same after a restart. They start as off and on.",
+        "Each has role switch, a name and its state, and wraps at the largest text."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/screens/Music.test.tsx src/page/saved.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/screens/Music.tsx",
+        "apps/mobile/src/screens/Music.test.tsx",
+        "apps/mobile/src/page/saved.ts",
+        "apps/mobile/src/page/saved.test.ts",
+        "apps/mobile/src/playback/feel.ts"
+      ],
+      "spec": "spec/SPEC.md#r7-for-everyone",
+      "dependsOn": ["native-buttons", "noises-and-taps"],
+      "risk": "medium",
+      "riskReason": "stored settings that two screens use",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "music-privacy",
+      "title": "Say on \"Your music\" what is kept and sent",
+      "goal": "The screen explains in a few sentences what is stored and what a crash report holds, and tells iPhone testers when their build ends.",
+      "acceptance": [
+        "The text says that music and settings stay on the phone, that there is no account, what a crash report holds and that it has no names of songs or files, and that alarms ring only while the app is open.",
+        "app.config.ts puts the time of the build into `extra`. On iPhone, from day 75, a line says that this TestFlight build stops after 90 days, with the date. On Android and before day 75 there is none.",
+        "A build without that time shows no line. Tests use days 74, 75 and 90.",
+        "At the largest text nothing is cut off."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false src/screens/About.test.tsx src/config.test.ts",
+      "likelyFiles": [
+        "apps/mobile/src/screens/About.tsx",
+        "apps/mobile/src/screens/About.test.tsx",
+        "apps/mobile/src/screens/Music.tsx",
+        "apps/mobile/app.config.ts",
+        "apps/mobile/src/config.test.ts"
+      ],
+      "spec": "spec/SPEC.md#r6-privacy",
+      "dependsOn": ["music-screen"],
+      "risk": "low",
+      "riskReason": "copy on one screen",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "android-back",
+      "title": "Let Android's Back do what Menu does",
+      "goal": "Back goes one page up on the player, and on its main menu leaves the app while the music goes on.",
+      "acceptance": [
+        "On the player, Back sends a `press` of Menu down and up. On another screen it goes back as usual.",
+        "On the main menu the page sends `atHome` in place of the press, and the app goes to the background without ending the music. With Hold on, too, Back can leave the app.",
+        "Until the page is ready, and on `player-failed`, Back leaves the app as the system does.",
+        "A page that doesn't answer within a second doesn't keep the listener in the app."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/back.test.ts src/page/back.test.ts",
+      "likelyFiles": [
+        "apps/mobile/player/controls.js",
+        "apps/mobile/player/back.test.ts",
+        "apps/mobile/src/page/back.ts",
+        "apps/mobile/src/page/back.test.ts",
+        "apps/mobile/src/screens/Player.tsx"
+      ],
+      "spec": "spec/SPEC.md#r1-the-player",
+      "dependsOn": ["native-buttons"],
+      "risk": "low",
+      "riskReason": "one button, with its own tests",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "touch-in-browsers",
+      "title": "Prove touch and the fallback picture in both browsers",
+      "goal": "The wheel, buttons, Hold, turning, plugs and the picture without 3D graphics work by touch in Chromium and WebKit.",
+      "acceptance": [
+        "By touch, on model 1 (turning wheel), 3 (touch buttons) and 5 (click wheel): a turn moves the row, a press opens it, and `noise` is posted for each.",
+        "Hold stops the wheel. Dragging the body turns it, and two taps bring back the front. A tap on the port puts the cable in, and pulling takes it out.",
+        "With WebGL switched off before the page's scripts, the front's picture shows, `failed` has 'graphics', and the wheel and Select still work.",
+        "With reducedMotion `reduce`, a turn to another view and a change of size are there at once, as on the site.",
+        "A `library` of 5,000 songs is there 2 seconds after `ready` at the latest, and Songs opens."
+      ],
+      "verify": "pnpm --filter ./apps/mobile player:test --project=chromium touch.spec.ts",
+      "likelyFiles": [
+        "apps/mobile/player/browser/touch.spec.ts",
+        "apps/mobile/player/browser/open.ts"
+      ],
+      "spec": "spec/SPEC.md#r1-the-player",
+      "dependsOn": ["page-in-browsers", "page-noises", "page-library", "page-playing"],
+      "risk": "low",
+      "riskReason": "tests only",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "smoke-play",
+      "title": "Play a song in the smoke flow",
+      "goal": "On both systems the preview starts a song with the native buttons and sees it named as playing.",
+      "acceptance": [
+        ".maestro/play.yaml (smoke, `# screens: player, music`): from a cleared state to `player-ready`, \"Your music\", \"Show buttons\" on, back, and with the buttons to a song and Select.",
+        "It then sees `said` with the song's title and \"playing\". launchApp allows notifications, as no step may be optional.",
+        "A test reads every flow with readFlow of scripts/preview-report.mjs, in a child process: no flow has a problem, and player, music, adding and player-failed are each opened by one.",
+        "No flow takes longer than 10 minutes, which is where the preview ends it."
+      ],
+      "verify": "pnpm --filter ./apps/mobile exec jest --passWithNoTests=false player/flows.test.ts",
+      "likelyFiles": ["apps/mobile/.maestro/play.yaml", "apps/mobile/player/flows.test.ts"],
+      "spec": "spec/SPEC.md#testing-strategy",
+      "dependsOn": ["music-switches", "screen-read-aloud", "adding-screen", "player-failed"],
+      "risk": "low",
+      "riskReason": "tests only",
+      "areas": ["mobile"]
+    },
+    {
+      "key": "device-check",
+      "title": "List what only a phone can show",
+      "goal": "docs/device-check.md tells the owner what to try on a phone, and names the proof of every requirement.",
+      "acceptance": [
+        "The list has each check of SPEC's testing strategy and each limit of CONSTRAINTS.md, \"Checked on a phone\", with steps, what should happen and a place for the result.",
+        "It also has: silent mode, a call, unplugging headphones, car buttons, Android's Back with music, the real file picker on both systems, a full phone, ALAC, tilt, and VoiceOver and TalkBack.",
+        "It says what to do if locked playback or the noises' delay fails: the fallbacks of ADR 0003.",
+        "A table has all 45 requirements, R1.1 to R7.4, each with its test file or its line in the list. A requirement without either gets a test in this issue.",
+        "Library limits are measured once with 5,000 songs, and the numbers are written down."
+      ],
+      "verify": "node -e \"const r=f=>require('fs').readFileSync(f,'utf8'),d=r('docs/device-check.md'),m=[...new Set(r('spec/SPEC.md').match(/R\\d\\.\\d+/g))].filter(x=>!new RegExp(x+'[^0-9]').test(d));if(m.length){console.error(m);process.exit(1)}\"",
+      "likelyFiles": ["docs/device-check.md"],
+      "spec": "spec/SPEC.md#success-criteria",
+      "dependsOn": [
+        "smoke-play",
+        "compare-with-site",
+        "touch-in-browsers",
+        "covers-to-page",
+        "remove-songs",
+        "unplayable-songs",
+        "lock-screen",
+        "sleep-timer",
+        "android-back",
+        "music-privacy"
+      ],
+      "risk": "low",
+      "riskReason": "docs",
+      "areas": ["mobile"]
+    }
+  ]
+}

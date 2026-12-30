@@ -174,6 +174,7 @@ export function windowOf(list: readonly SongId[], index: number): QueueWindow {
 - **Smoke flows** (Maestro, on both systems for each push to `develop`): start to `player-ready`, turn on "Show buttons" in "Your music", start a song with them, and see it named as playing.
 - **By hand on a phone, before inviting testers:** a list in `docs/device-check.md`: locked phone for 30 minutes,
   headphone buttons, a call, noises over music, adding 100 files, and the feel of the wheel.
+- **Preview builds only** (those GitHub makes for the smoke flows, never those for testers): "Add files" takes files that the app made itself, since a flow can't use the system's picker, and "Your music" has a row that rehearses a failed start.
 - New logic is tested first. Each bug gets a failing test first.
 
 ## Boundaries
@@ -212,6 +213,8 @@ export function windowOf(list: readonly SongId[], index: number): QueueWindow {
 - A TestFlight build stops working after 90 days. From day 75 on, the iPhone app says so on "Your music", with the date.
 - "All their colors" and the versions are those the site has.
 - On iPhone, music in the app's storage counts in the phone's own backup. On Android the app's backup is off, because it would be over the limit.
+
+- After songs are added or removed, the player's menus go back to the main menu, as on the site. The music goes on.
 
 ## Open questions
 

@@ -43,7 +43,8 @@ second is shown as `Name (Artist)`.
 3. Makes the edits listed in `apps/mobile/player/edits.mjs`: `{ file, find, put, why }`. `find` must be there exactly once.
    They hand the running player to the bridge, start the script from the text in the page, let a model change load the
    modules from memory, add the "Your Music" row, take out Spotify's and the disk's wait, and give the clock to the app (see "Who decides").
-4. Adds the content security policy (`default-src 'none'`; scripts only `blob:` and the page's own inline ones, by hash; inline styles; pictures only `data:` and `blob:`), the modules as JSON, and the bridge.
+4. Adds what older web views lack and the site uses, such as `Map.groupBy`, which iOS has only from 17.4.
+5. Adds the content security policy (`default-src 'none'`; scripts only `blob:` and the page's own inline ones, by hash; inline styles; pictures only `data:` and `blob:`), the modules as JSON, and the bridge.
 
 It runs from `postinstall` in `apps/mobile/package.json` (so also in CI and at Expo), from Jest's global setup, and as `player:build`.
 The app reads the file as an asset and gives it to the web view as text, with the base address `https://player.invalid/`. That
@@ -109,6 +110,7 @@ type FromPage =
   | { type: 'size'; full: boolean } // Fill Screen hides the app's bar
   | { type: 'save'; site: string; state: SavedPlayer } // when something in it changed, at most once a second, and when hidden
   | { type: 'yourMusic' }
+  | { type: 'copy'; text: string } // Simulator's Copy Values, at most 2,000 characters
   | { type: 'atHome' }; // Menu was pressed by Back on the main menu
 type Repeat = 'off' | 'one' | 'all';
 type InventedSong = {
@@ -212,13 +214,13 @@ type PlayerStatus = {
 It uses one `AudioPlaylist` of `expo-audio`, which goes from song to song by itself and has the lock screen's controls.
 
 - The system's list holds a window: up to 10 songs before the current one and 40 after it. When fewer than 10 are left ahead, more
-  are added at its end, which doesn't disturb the song that plays. Songs are never taken out in front while one plays.
+  are added at its end, which doesn't disturb the song that plays. Songs are never taken out in front while one plays. For the invented songs it is 1 before and 3 after, since at most 6 of their files are kept.
 - With Repeat All, the songs after the last are the first ones again. Repeat One is the playlist's own `single` loop.
 - On `trackChanged` it updates the lock screen's title, artist, album and cover.
 - Audio mode: plays in silent mode, plays in the background, and takes the sound for itself (`doNotMix`), so that a call pauses it.
 - Sleep is checked at each status while playing, which also comes with the phone locked.
 - It writes `place.json` at each new song, at each pause, and every 15 seconds while playing.
-- A song that gives an error, or isn't loaded after 10 seconds of its turn without an interruption, is marked and skipped. The mark goes when it plays.
+- A song that gives an error, or isn't loaded after 10 seconds of its turn without an interruption, is marked and skipped. The 10 seconds are the only sign there is: `AudioPlaylist` tells of no error. The mark goes when it plays.
 - Noises use players of their own, made ready when `noises` arrives, and never touch the audio mode.
 
 `packages/shared/src/queue.ts` has the pure parts: `windowOf`, `topUp`, `placeInQueue` (the window's index to the queue's) and `without`.
