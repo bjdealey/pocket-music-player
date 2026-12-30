@@ -1,13 +1,13 @@
 // Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first five iPod nanos. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=b11d7318af';
-import { MODEL, NAME, SERIAL } from './brands.js?v=b11d7318af';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=b11d7318af';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=b11d7318af';
-import { hasCover } from './covers.js?v=b11d7318af';
-import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=b11d7318af';
-import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=b11d7318af';
-import { ALBUMS, PHOTOS } from './photos.js?v=b11d7318af';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=b11d7318af';
+import { createGame, movePaddle, serve, step } from './brick.js?v=591147a333';
+import { MODEL, NAME, SERIAL } from './brands.js?v=591147a333';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=591147a333';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, IS_SEVENTH, MODELS, SHOWN } from './generation.js?v=591147a333';
+import { hasCover } from './covers.js?v=591147a333';
+import { albumOrder, artists, available, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=591147a333';
+import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=591147a333';
+import { ALBUMS, PHOTOS } from './photos.js?v=591147a333';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=591147a333';
 
 const HAS_LATER_NANO = IS_NANO_3 || IS_CURVED;
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',

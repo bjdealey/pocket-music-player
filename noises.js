@@ -10,7 +10,7 @@ const CLICKERS = {
   1: FIRST, 2: FIRST,
   3: { tones: [[3300, 0], [3560, -3]], ms: 5, rise: 2 },
   4: FOURTH, photo: FOURTH, mini: FOURTH, mini2: FOURTH,
-  5: { tones: [[4594, 0], [11100, -1], [9800, -3]], ms: 7, rise: 2 },
+  5: { tones: [[5400, 0], [3240, -1.5], [4490, -3]], ms: 7, rise: 3 },
   6: CLASSIC, 7: CLASSIC,
   nano: { tones: [[3375, 0], [5530, 0], [2250, -3]], ms: 5, rise: 1 },
   nano2: { tones: [[4690, 0], [8530, 0], [2530, -4]], ms: 12, rise: 2 },
