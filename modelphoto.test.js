@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":"photo"}' }, configurable: true });
-const { COLORS, GENERATIONS, MODELS } = await import('./generation.js?v=0acebcc8b5');
-const { LAYOUT, buildParts } = await import('./model.js?v=0acebcc8b5');
-const { VERSIONS, createIpod, current, press, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=0acebcc8b5');
-const { PHOTOS } = await import('./photos.js?v=0acebcc8b5');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=0acebcc8b5');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=0acebcc8b5');
-const { BODY, LCD } = await import('./view.js?v=0acebcc8b5');
+const { COLORS, GENERATIONS, MODELS } = await import('./generation.js?v=765aa2e26e');
+const { LAYOUT, buildParts } = await import('./model.js?v=765aa2e26e');
+const { VERSIONS, createIpod, current, press, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=765aa2e26e');
+const { PHOTOS } = await import('./photos.js?v=765aa2e26e');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=765aa2e26e');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=765aa2e26e');
+const { BODY, LCD } = await import('./view.js?v=765aa2e26e');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const depth = (...names) => names.flatMap((name) => [...parts[name].filter((_, i) => i % FLOATS_PER_VERTEX === 2)]).reduce(([low, high], z) => [Math.min(low, z), Math.max(high, z)], [Infinity, -Infinity]);

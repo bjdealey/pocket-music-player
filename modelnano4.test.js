@@ -3,15 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":"nano4","colornano4":"Purple"}' }, configurable: true });
-const { NAME } = await import('./brands.js?v=0acebcc8b5');
-const { PLUGS } = await import('./cords.js?v=0acebcc8b5');
-const { COLOR, COLORS, GENERATIONS, MODELS } = await import('./generation.js?v=0acebcc8b5');
-const { LAYOUT, buildParts } = await import('./model.js?v=0acebcc8b5');
-const { VERSIONS, createIpod, current, buttonDown, buttonUp, nowPlaying, press, rowsOf, setCable, tick, titleOf, turn } = await import('./ipod.js?v=0acebcc8b5');
-const { SLOT } = await import('./ports.js?v=0acebcc8b5');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=0acebcc8b5');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=0acebcc8b5');
-const { BODY, LCD } = await import('./view.js?v=0acebcc8b5');
+const { NAME } = await import('./brands.js?v=765aa2e26e');
+const { PLUGS } = await import('./cords.js?v=765aa2e26e');
+const { COLOR, COLORS, GENERATIONS, MODELS } = await import('./generation.js?v=765aa2e26e');
+const { LAYOUT, buildParts } = await import('./model.js?v=765aa2e26e');
+const { VERSIONS, createIpod, current, buttonDown, buttonUp, nowPlaying, press, rowsOf, setCable, tick, titleOf, turn } = await import('./ipod.js?v=765aa2e26e');
+const { SLOT } = await import('./ports.js?v=765aa2e26e');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=765aa2e26e');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=765aa2e26e');
+const { BODY, LCD } = await import('./view.js?v=765aa2e26e');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const span = (axis, ...names) => names.flatMap((name) => [...parts[name].filter((_, i) => i % FLOATS_PER_VERTEX === axis)]).reduce(([low, high], at) => [Math.min(low, at), Math.max(high, at)], [Infinity, -Infinity]);

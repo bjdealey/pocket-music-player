@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":6}' }, configurable: true });
-const { LAYOUT, buildParts } = await import('./model.js?v=0acebcc8b5');
-const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js?v=0acebcc8b5');
-const { VERSIONS, buttonDown, buttonUp, createIpod, current, press, rotate, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=0acebcc8b5');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=0acebcc8b5');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=0acebcc8b5');
-const { LIGHT, eachPixel, measure } = await import('./smooth.js?v=0acebcc8b5');
-const { BODY, LCD } = await import('./view.js?v=0acebcc8b5');
+const { LAYOUT, buildParts } = await import('./model.js?v=765aa2e26e');
+const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js?v=765aa2e26e');
+const { VERSIONS, buttonDown, buttonUp, createIpod, current, press, rotate, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=765aa2e26e');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=765aa2e26e');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=765aa2e26e');
+const { LIGHT, eachPixel, measure } = await import('./smooth.js?v=765aa2e26e');
+const { BODY, LCD } = await import('./view.js?v=765aa2e26e');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const bounds = (...names) => [0, 1, 2].map((axis) => {
@@ -215,4 +215,68 @@ test('every letter of the second set has ink of its own, no wider than it says, 
     for (const char of 'éóñÉÅçş') assert.equal(measure(char, style), measure(char.normalize('NFD')[0], style), char);
   }
   assert.notEqual(measure('Shuffle Songs', PLAIN), measure('Shuffle Songs', { ...PLAIN, face: undefined }));
+});
+
+// Two halves of the screen, as columns of colors.
+const columns = (words, from, to) => Array.from({ length: to - from }, (_, i) => words.filter((_, at) => at % WIDTH === from + i));
+const push = (ipod, button) => { buttonDown(ipod, button); buttonUp(ipod, button); };
+const choose = (ipod, name) => { current(ipod).selected = labels(ipod).indexOf(name); push(ipod, 'select'); };
+const still = (ipod) => draw({ ...ipod, slide: null });
+
+test('a page as wide as the screen comes over the picture first, and then pushes the menu out', () => {
+  const ipod = Object.assign(createIpod(), { animated: true });
+  open(ipod, 'Music');
+  current(ipod).selected = labels(ipod).indexOf('Artists');
+  const menu = still(ipod);
+  push(ipod, 'select');
+  const page = still(ipod);
+  tick(ipod, 0.08);
+  assert.deepEqual(columns(draw(ipod), 0, 160), columns(menu, 0, 160));
+  assert.deepEqual(columns(draw(ipod), 240, WIDTH), columns(page, 0, 80));
+  tick(ipod, 0.16);
+  assert.deepEqual(columns(draw(ipod), 0, 80), columns(menu, 80, 160));
+  assert.deepEqual(columns(draw(ipod), 80, WIDTH), columns(page, 0, 240));
+});
+
+test('the albums are behind two doors, with their names and the bar last, and leaving them is immediate', () => {
+  const ipod = Object.assign(createIpod(), { animated: true });
+  open(ipod, 'Music');
+  choose(ipod, 'Cover Flow');
+  tick(ipod, 0.3);
+  assert.deepEqual(colorAt(draw(ipod), 160, 5), [255, 255, 255]);
+  const names = () => columns(draw(ipod), 96, 224).flatMap((line) => [...line.slice(190)]).filter((word) => word === 0xff000000).length;
+  assert.equal(names(), 0);
+  tick(ipod, 0.1);
+  assert.ok(names() > 50);
+  tick(ipod, 0.2);
+  assert.deepEqual(draw(ipod), still(ipod));
+  assert.notDeepEqual(colorAt(draw(ipod), 160, 5), [255, 255, 255]);
+  push(ipod, 'menu');
+  assert.equal(ipod.slide, null);
+});
+
+test('an album whose song is chosen ends where Now Playing shows its cover', () => {
+  const ipod = Object.assign(createIpod(), { animated: true });
+  open(ipod, 'Music', 'Cover Flow');
+  push(ipod, 'select');
+  for (let i = 0; i < 60; i++) tick(ipod, 1 / 30);
+  push(ipod, 'select');
+  assert.equal(current(ipod).id, 'nowPlaying');
+  tick(ipod, 0.73);
+  assert.ok(ipod.slide);
+  const cover = (words) => columns(words, 12, 145).map((line) => line.slice(20, 200)); // between the bar and the song's place
+  assert.deepEqual(cover(draw(ipod)), cover(still(ipod)));
+});
+
+test('what is beside a menu follows only when the wheel rests', () => {
+  const ipod = Object.assign(createIpod(), { animated: true });
+  open(ipod, 'Settings');
+  tick(ipod, 0.01);
+  const about = draw(ipod);
+  turn(ipod, 1);
+  for (let i = 0; i < 18; i++) tick(ipod, 1 / 30);
+  assert.deepEqual(columns(draw(ipod), 200, WIDTH), columns(about, 200, WIDTH));
+  for (let i = 0; i < 12; i++) tick(ipod, 1 / 30);
+  assert.notDeepEqual(columns(draw(ipod), 200, WIDTH), columns(about, 200, WIDTH));
+  assert.deepEqual(draw(ipod), draw({ ...ipod, animated: false }));
 });

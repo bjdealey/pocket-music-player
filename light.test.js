@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { curve, LIGHT, SPREAD } from './light.js?v=0acebcc8b5';
+import { curve, LIGHT, SPREAD } from './light.js?v=765aa2e26e';
 
 test('the places of each table rise from 0 to 1, and no light is negative', () => {
   for (const [model, tables] of Object.entries(LIGHT)) {

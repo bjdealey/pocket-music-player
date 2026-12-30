@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLEAR, PLUGS, SKIN_INDICES, carried, createCord, placeOn, seen, shiftOf, skinOf } from './cords.js?v=0acebcc8b5';
-import { axes, seenAt } from './view.js?v=0acebcc8b5';
+import { CLEAR, PLUGS, SKIN_INDICES, carried, createCord, placeOn, seen, shiftOf, skinOf } from './cords.js?v=765aa2e26e';
+import { axes, seenAt } from './view.js?v=765aa2e26e';
 
 const names = Object.keys(PLUGS);
 const FRAME = 1 / 60;

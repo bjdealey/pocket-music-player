@@ -1,10 +1,11 @@
 // What the sixth and seventh generations' screens show: menus on its left half, tilted covers, Cover Flow, and gray-blue screens for messages.
 // screen5.js draws the rest. Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-6g-spec.md.
-import { coverOf } from './covers.js?v=0acebcc8b5';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=0acebcc8b5';
-import { IS_NANO_5, IS_CURVED, IS_SEVENTH } from './generation.js?v=0acebcc8b5';
-import { nowPlaying, rowsOf, rowsShown, songsWithCovers } from './ipod.js?v=0acebcc8b5';
-import { LIGHT, measure } from './smooth.js?v=0acebcc8b5';
+import { coverOf } from './covers.js?v=765aa2e26e';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=765aa2e26e';
+import { IS_NANO_3, IS_NANO_5, IS_CURVED, IS_SEVENTH } from './generation.js?v=765aa2e26e';
+import { current, nowPlaying, rowsOf, rowsShown, songsWithCovers } from './ipod.js?v=765aa2e26e';
+import { DOORS } from './slide.js?v=765aa2e26e';
+import { LIGHT, measure } from './smooth.js?v=765aa2e26e';
 
 const BOLD = 2.4; // of the second set of letters
 const styled = (size, weight = BOLD) => ({ size, weight, face: 'plain' });
@@ -19,6 +20,17 @@ const DIM = [82, 82, 84];
 
 export const BAR_HIGH = 20;
 export const HALF = 160;
+// The row that what is beside the menu belongs to, which waits until the wheel rests.
+export const besideOf = (ipod, screen) => {
+  const rows = rowsOf(ipod, screen);
+  return rows[(ipod.animated && screen.side?.at) ?? screen.selected] ?? rows[screen.selected];
+};
+// Whether that is covers, and not a panel of its own.
+export const hasCovers = (ipod) => {
+  const screen = current(ipod);
+  const shown = IS_NANO_3 && screen.id === 'main' ? besideOf(ipod, screen).open?.id : screen.id;
+  return shown !== 'settings' && !(IS_NANO_3 && shown === 'extras');
+};
 export const isHalf = ({ id }) => !IS_CURVED && ['main', 'music', 'videos', 'photos', 'extras', 'settings'].includes(id);
 
 const ROW_BLUES = {
@@ -129,7 +141,7 @@ export function drawHalf(pen, ipod, screen) {
   const plainly = () => fill(HALF, 0, WIDTH - HALF, HEIGHT, (x, y) => backdrop((x - HALF) * 2, y));
   if (screen.id === 'settings') {
     plainly();
-    const row = rowsOf(ipod)[screen.selected];
+    const row = besideOf(ipod, screen);
     const value = row.value ?? ipod.settings[row.open?.setting];
     const words = [[row.open?.title ?? row.label, 112, SMALL], ...(value ? [[value, 136, ROW]] : [])];
     for (const [line, y, style] of words) {
@@ -191,12 +203,13 @@ function drawSigns({ shape, text }, { shuffle, repeat }) {
   if (repeat === 'One') text('1', 299, 35, [36, 100, 212], TIME);
 }
 
+const SONG_COVER = { sides: [10, 147], tops: [33.7, 43.6], highs: [142.6, 124.6] };
 // "scrolling" draws a line that moves when it is too long.
 export function drawNowPlaying(pen, ipod, clock, scrolling) {
   const { text, shape } = pen;
   const { queue } = ipod;
   const song = nowPlaying(ipod);
-  drawSlanted(pen, pictureOf(song, 144), 144, { sides: [10, 147], tops: [33.7, 43.6], highs: [142.6, 124.6] });
+  drawSlanted(pen, pictureOf(song, 144), 144, SONG_COVER);
   const area = { x: 159, wide: 153 };
   [[song.title, 72, ROW, BLACK], [song.artist, 90, TITLE, DIM], [song.album, 108, TITLE, DIM]].forEach(([line, y, style, color]) => line && scrolling(line, y, area, style, color));
   const stars = ipod.ratings.get(song) ?? 0;
@@ -252,13 +265,35 @@ const FLOW_ARTIST = IS_CURVED ? styled(13.5, IS_NANO_5 ? 2 : LIGHT) : FLOW_NAME;
 const PASSING = { wait: 1.2, speed: 33 }; // how long a name too long for its place stands still, and how fast it moves
 
 // Draws an upright picture with its middle at x and z, turned round by "angle", 0 facing you. "top" is up from the horizon.
-function stand(pen, pixels, wide, { x, z, angle, top, ...mirror }) {
+// "near" may still move its two ends.
+function stand(pen, pixels, wide, { x, z, angle, top, near, ...mirror }) {
   const ends = [-1, 1].map((end) => {
     const [px, pz] = [x + (end * Math.cos(angle) * FLOW.size) / 2, z + (end * Math.sin(angle) * FLOW.size) / 2];
     return { x: FLOW_X + (px * FAR) / pz, top: FLOW_Y + (top * FAR) / pz, high: (((pixels.length / wide) * FLOW.size) / wide) * (FAR / pz) };
   });
   if (ends[1].x - ends[0].x < 0.05) return;
+  near?.(ends);
   drawSlanted(pen, pixels, wide, { sides: ends.map((end) => end.x), tops: ends.map((end) => end.top), highs: ends.map(({ high }) => high), ...mirror });
+}
+
+// Where a cover stands that is "off" places from the middle.
+function placeOf(off) {
+  const [beside, side] = [Math.min(Math.abs(off), 1), Math.sign(off)];
+  return { x: side * (beside * FLOW.first + Math.max(Math.abs(off) - 1, 0) * FLOW.next), z: FAR + beside * FLOW.back, angle: (-side * beside * Math.PI) / 2, top: FLOW.top };
+}
+
+// A song was chosen on an album's back: it turns on, to its place on Now Playing, which lies in the same space, and the others make way.
+export function drawSwing(pen, ipod, part, clock) {
+  const [{ at, selected }, card] = ipod.stack.slice(-2);
+  const rows = rowsOf(ipod, { id: 'coverFlow' });
+  for (let away = FLOW.seen; away > 0; away--) for (const i of [selected - away, selected + away]) {
+    const place = placeOf(i - at);
+    if (rows[i]) stand(pen, pictureOf(rows[i].play[0], FLOW.size), FLOW.size, { ...place, x: place.x + Math.sign(place.x) * part * 2 * HALF, ...MIRROR });
+  }
+  const place = { x: -74 * part, z: FAR / 2 + 74 * part, angle: Math.PI * (1 - part) + 0.163 * part, top: -46 - 32 * part };
+  if (Math.cos(place.angle) < 0) return stand(pen, cardPixels(ipod, card, clock), CARD.wide, { ...place, angle: place.angle - Math.PI, part: 0, reach: 0 });
+  const near = (ends) => ends.forEach((end, i) => { for (const [key, places] of [['x', 'sides'], ['top', 'tops'], ['high', 'highs']]) end[key] += (SONG_COVER[places][i] - end[key]) * part; });
+  stand(pen, pictureOf(rowsOf(ipod, card)[card.selected].start.song, 144), 144, { ...place, near });
 }
 
 // Albums side by side. "at" is where the row has glided to, and "flip" is the album that is turning round: { card, turned }.
@@ -271,8 +306,7 @@ export function drawFlow(pen, ipod, screen, scrolling, clock, flip = screen.clos
   near.sort((a, b) => Math.abs(b - at) - Math.abs(a - at));
   for (const i of near) {
     const off = i - at;
-    const [beside, side] = [Math.min(Math.abs(off), 1), Math.sign(off)];
-    const place = { x: side * (beside * FLOW.first + Math.max(Math.abs(off) - 1, 0) * FLOW.next), z: FAR + beside * FLOW.back, angle: (-side * beside * Math.PI) / 2, top: FLOW.top };
+    const place = placeOf(off);
     const turned = flip && i === screen.selected ? flip.turned : 0;
     if (turned) {
       // It comes to half as far away, which shows its back twice as large.
@@ -285,7 +319,7 @@ export function drawFlow(pen, ipod, screen, scrolling, clock, flip = screen.clos
     else stand(pen, pictureOf(rows[i].play[0], FLOW.size), FLOW.size, { ...place, ...MIRROR });
   }
   const row = rows[middle];
-  if (!row || flip && flip !== screen.closing) return;
+  if (!row || flip && flip !== screen.closing || ipod.slide?.seconds < DOORS.names) return;
   if (ipod.letter) return drawLetter(pen, ipod.letter.text);
   if (screen.shown > 0.3 && Math.abs(at - middle) < 0.02) cardPixels(ipod, { ...row.open, selected: 0, top: 0 }, clock); // ready before Select asks for it
   const lines = [[row.label, FLOW.name, FLOW_NAME], [row.play[0].artist ?? '', FLOW.artist, FLOW_ARTIST]];

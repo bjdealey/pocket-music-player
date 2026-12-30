@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { loadAfresh } from './afresh.js?v=0acebcc8b5';
+import { loadAfresh } from './afresh.js?v=765aa2e26e';
 
 test('every module of the page gets one new address, and all imports point to those', async (t) => {
   const codes = [];
@@ -25,5 +25,5 @@ test('every module of the page gets one new address, and all imports point to th
 
 test('a module that does not load is an error', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 404 }));
-  await assert.rejects(loadAfresh("import { a } from './gone.js?v=0acebcc8b5';"));
+  await assert.rejects(loadAfresh("import { a } from './gone.js?v=765aa2e26e';"));
 });

@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=0acebcc8b5">
-<link rel="apple-touch-icon" href="icon.png?v=0acebcc8b5">
+<link rel="icon" href="icon.png?v=765aa2e26e">
+<link rel="apple-touch-icon" href="icon.png?v=765aa2e26e">
 <title>Music player</title>
 <script>
 const CLASSES = { 3: 'dock third', 4: 'dock fourth', photo: 'dock fourth photo', mini: 'dock fourth mini', mini2: 'dock fourth mini mini2', 5: 'dock fifth', 6: 'dock fifth sixth', 7: 'dock fifth sixth seventh', nano: 'dock fifth nano', nano2: 'dock fifth nano nano2', nano3: 'dock fifth sixth nano3', nano4: 'dock fifth sixth nano4', nano5: 'dock fifth sixth nano5' };
@@ -55,60 +55,60 @@ try {
   .changing .ipod { opacity: 0; }
 
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=0acebcc8b5) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
-  .third .front { background-image: url(front3.webp?v=0acebcc8b5); }
-  .fourth .front { background-image: url(front4.webp?v=0acebcc8b5); }
-  .photo .front { background-image: url(front-photo.webp?v=0acebcc8b5); }
-  .mini .front { background-image: url(front-mini.webp?v=0acebcc8b5); }
-  .fifth .front { background-image: url(front5.webp?v=0acebcc8b5); }
-  .sixth .front { background-image: url(front6.webp?v=0acebcc8b5); }
-  .nano .front { background-image: url(front-nano.webp?v=0acebcc8b5); }
-  .seventh .front { background-image: url(front7.webp?v=0acebcc8b5); }
+  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=765aa2e26e) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .third .front { background-image: url(front3.webp?v=765aa2e26e); }
+  .fourth .front { background-image: url(front4.webp?v=765aa2e26e); }
+  .photo .front { background-image: url(front-photo.webp?v=765aa2e26e); }
+  .mini .front { background-image: url(front-mini.webp?v=765aa2e26e); }
+  .fifth .front { background-image: url(front5.webp?v=765aa2e26e); }
+  .sixth .front { background-image: url(front6.webp?v=765aa2e26e); }
+  .nano .front { background-image: url(front-nano.webp?v=765aa2e26e); }
+  .seventh .front { background-image: url(front7.webp?v=765aa2e26e); }
   /* :where keeps these no stronger than the rule below that takes the picture away. */
-  .fourth:where([data-color="Black/Red"]) .front { background-image: url(front4-red.webp?v=0acebcc8b5); }
-  .photo:where([data-color="Black/Red"]) .front { background-image: url(front-photo-red.webp?v=0acebcc8b5); }
-  .mini:where([data-color="Gold"]) .front { background-image: url(front-mini-gold.webp?v=0acebcc8b5); }
-  .mini:where([data-color="Blue"]) .front { background-image: url(front-mini-blue.webp?v=0acebcc8b5); }
-  .mini:where([data-color="Pink"]) .front { background-image: url(front-mini-pink.webp?v=0acebcc8b5); }
-  .mini:where([data-color="Green"]) .front { background-image: url(front-mini-green.webp?v=0acebcc8b5); }
-  .mini2:where([data-color="Blue"]) .front { background-image: url(front-mini2-blue.webp?v=0acebcc8b5); }
-  .mini2:where([data-color="Pink"]) .front { background-image: url(front-mini2-pink.webp?v=0acebcc8b5); }
-  .mini2:where([data-color="Green"]) .front { background-image: url(front-mini2-green.webp?v=0acebcc8b5); }
-  .fifth:where([data-color="Black"]) .front { background-image: url(front5-black.webp?v=0acebcc8b5); }
-  .fifth:where([data-color="Black/Red"]) .front { background-image: url(front5-red.webp?v=0acebcc8b5); }
-  .nano:where([data-color="Black"]) .front { background-image: url(front-nano-black.webp?v=0acebcc8b5); }
-  .nano2 .front { background-image: url(front-nano2.webp?v=0acebcc8b5); }
-  .nano2:where([data-color="Blue"]) .front { background-image: url(front-nano2-blue.webp?v=0acebcc8b5); }
-  .nano2:where([data-color="Green"]) .front { background-image: url(front-nano2-green.webp?v=0acebcc8b5); }
-  .nano2:where([data-color="Pink"]) .front { background-image: url(front-nano2-pink.webp?v=0acebcc8b5); }
-  .nano2:where([data-color="Black"]) .front { background-image: url(front-nano2-black.webp?v=0acebcc8b5); }
-  .nano2:where([data-color="Red"]) .front { background-image: url(front-nano2-red.webp?v=0acebcc8b5); }
-  .sixth:where([data-color="Black"]:not(.seventh, .nano3, .nano4, .nano5)) .front { background-image: url(front6-black.webp?v=0acebcc8b5); }
-  .seventh:where([data-color="Silver"]) .front { background-image: url(front6.webp?v=0acebcc8b5); } /* they look the same */
-  .nano3 .front { background-image: url(front-nano3.webp?v=0acebcc8b5); }
-  .nano3:where([data-color="Blue"]) .front { background-image: url(front-nano3-blue.webp?v=0acebcc8b5); }
-  .nano3:where([data-color="Green"]) .front { background-image: url(front-nano3-green.webp?v=0acebcc8b5); }
-  .nano3:where([data-color="Pink"]) .front { background-image: url(front-nano3-pink.webp?v=0acebcc8b5); }
-  .nano3:where([data-color="Black"]) .front { background-image: url(front-nano3-black.webp?v=0acebcc8b5); }
-  .nano3:where([data-color="Red"]) .front { background-image: url(front-nano3-red.webp?v=0acebcc8b5); }
-  .nano4 .front { background-image: url(front-nano4.webp?v=0acebcc8b5); }
-  .nano4:where([data-color="Black"]) .front { background-image: url(front-nano4-black.webp?v=0acebcc8b5); }
-  .nano4:where([data-color="Purple"]) .front { background-image: url(front-nano4-purple.webp?v=0acebcc8b5); }
-  .nano4:where([data-color="Blue"]) .front { background-image: url(front-nano4-blue.webp?v=0acebcc8b5); }
-  .nano4:where([data-color="Green"]) .front { background-image: url(front-nano4-green.webp?v=0acebcc8b5); }
-  .nano4:where([data-color="Yellow"]) .front { background-image: url(front-nano4-yellow.webp?v=0acebcc8b5); }
-  .nano4:where([data-color="Orange"]) .front { background-image: url(front-nano4-orange.webp?v=0acebcc8b5); }
-  .nano4:where([data-color="Red"]) .front { background-image: url(front-nano4-red.webp?v=0acebcc8b5); }
-  .nano4:where([data-color="Pink"]) .front { background-image: url(front-nano4-pink.webp?v=0acebcc8b5); }
-  .nano5 .front { background-image: url(front-nano5.webp?v=0acebcc8b5); }
-  .nano5:where([data-color="Black"]) .front { background-image: url(front-nano5-black.webp?v=0acebcc8b5); }
-  .nano5:where([data-color="Purple"]) .front { background-image: url(front-nano5-purple.webp?v=0acebcc8b5); }
-  .nano5:where([data-color="Blue"]) .front { background-image: url(front-nano5-blue.webp?v=0acebcc8b5); }
-  .nano5:where([data-color="Green"]) .front { background-image: url(front-nano5-green.webp?v=0acebcc8b5); }
-  .nano5:where([data-color="Yellow"]) .front { background-image: url(front-nano5-yellow.webp?v=0acebcc8b5); }
-  .nano5:where([data-color="Orange"]) .front { background-image: url(front-nano5-orange.webp?v=0acebcc8b5); }
-  .nano5:where([data-color="Red"]) .front { background-image: url(front-nano5-red.webp?v=0acebcc8b5); }
-  .nano5:where([data-color="Pink"]) .front { background-image: url(front-nano5-pink.webp?v=0acebcc8b5); }
+  .fourth:where([data-color="Black/Red"]) .front { background-image: url(front4-red.webp?v=765aa2e26e); }
+  .photo:where([data-color="Black/Red"]) .front { background-image: url(front-photo-red.webp?v=765aa2e26e); }
+  .mini:where([data-color="Gold"]) .front { background-image: url(front-mini-gold.webp?v=765aa2e26e); }
+  .mini:where([data-color="Blue"]) .front { background-image: url(front-mini-blue.webp?v=765aa2e26e); }
+  .mini:where([data-color="Pink"]) .front { background-image: url(front-mini-pink.webp?v=765aa2e26e); }
+  .mini:where([data-color="Green"]) .front { background-image: url(front-mini-green.webp?v=765aa2e26e); }
+  .mini2:where([data-color="Blue"]) .front { background-image: url(front-mini2-blue.webp?v=765aa2e26e); }
+  .mini2:where([data-color="Pink"]) .front { background-image: url(front-mini2-pink.webp?v=765aa2e26e); }
+  .mini2:where([data-color="Green"]) .front { background-image: url(front-mini2-green.webp?v=765aa2e26e); }
+  .fifth:where([data-color="Black"]) .front { background-image: url(front5-black.webp?v=765aa2e26e); }
+  .fifth:where([data-color="Black/Red"]) .front { background-image: url(front5-red.webp?v=765aa2e26e); }
+  .nano:where([data-color="Black"]) .front { background-image: url(front-nano-black.webp?v=765aa2e26e); }
+  .nano2 .front { background-image: url(front-nano2.webp?v=765aa2e26e); }
+  .nano2:where([data-color="Blue"]) .front { background-image: url(front-nano2-blue.webp?v=765aa2e26e); }
+  .nano2:where([data-color="Green"]) .front { background-image: url(front-nano2-green.webp?v=765aa2e26e); }
+  .nano2:where([data-color="Pink"]) .front { background-image: url(front-nano2-pink.webp?v=765aa2e26e); }
+  .nano2:where([data-color="Black"]) .front { background-image: url(front-nano2-black.webp?v=765aa2e26e); }
+  .nano2:where([data-color="Red"]) .front { background-image: url(front-nano2-red.webp?v=765aa2e26e); }
+  .sixth:where([data-color="Black"]:not(.seventh, .nano3, .nano4, .nano5)) .front { background-image: url(front6-black.webp?v=765aa2e26e); }
+  .seventh:where([data-color="Silver"]) .front { background-image: url(front6.webp?v=765aa2e26e); } /* they look the same */
+  .nano3 .front { background-image: url(front-nano3.webp?v=765aa2e26e); }
+  .nano3:where([data-color="Blue"]) .front { background-image: url(front-nano3-blue.webp?v=765aa2e26e); }
+  .nano3:where([data-color="Green"]) .front { background-image: url(front-nano3-green.webp?v=765aa2e26e); }
+  .nano3:where([data-color="Pink"]) .front { background-image: url(front-nano3-pink.webp?v=765aa2e26e); }
+  .nano3:where([data-color="Black"]) .front { background-image: url(front-nano3-black.webp?v=765aa2e26e); }
+  .nano3:where([data-color="Red"]) .front { background-image: url(front-nano3-red.webp?v=765aa2e26e); }
+  .nano4 .front { background-image: url(front-nano4.webp?v=765aa2e26e); }
+  .nano4:where([data-color="Black"]) .front { background-image: url(front-nano4-black.webp?v=765aa2e26e); }
+  .nano4:where([data-color="Purple"]) .front { background-image: url(front-nano4-purple.webp?v=765aa2e26e); }
+  .nano4:where([data-color="Blue"]) .front { background-image: url(front-nano4-blue.webp?v=765aa2e26e); }
+  .nano4:where([data-color="Green"]) .front { background-image: url(front-nano4-green.webp?v=765aa2e26e); }
+  .nano4:where([data-color="Yellow"]) .front { background-image: url(front-nano4-yellow.webp?v=765aa2e26e); }
+  .nano4:where([data-color="Orange"]) .front { background-image: url(front-nano4-orange.webp?v=765aa2e26e); }
+  .nano4:where([data-color="Red"]) .front { background-image: url(front-nano4-red.webp?v=765aa2e26e); }
+  .nano4:where([data-color="Pink"]) .front { background-image: url(front-nano4-pink.webp?v=765aa2e26e); }
+  .nano5 .front { background-image: url(front-nano5.webp?v=765aa2e26e); }
+  .nano5:where([data-color="Black"]) .front { background-image: url(front-nano5-black.webp?v=765aa2e26e); }
+  .nano5:where([data-color="Purple"]) .front { background-image: url(front-nano5-purple.webp?v=765aa2e26e); }
+  .nano5:where([data-color="Blue"]) .front { background-image: url(front-nano5-blue.webp?v=765aa2e26e); }
+  .nano5:where([data-color="Green"]) .front { background-image: url(front-nano5-green.webp?v=765aa2e26e); }
+  .nano5:where([data-color="Yellow"]) .front { background-image: url(front-nano5-yellow.webp?v=765aa2e26e); }
+  .nano5:where([data-color="Orange"]) .front { background-image: url(front-nano5-orange.webp?v=765aa2e26e); }
+  .nano5:where([data-color="Red"]) .front { background-image: url(front-nano5-red.webp?v=765aa2e26e); }
+  .nano5:where([data-color="Pink"]) .front { background-image: url(front-nano5-pink.webp?v=765aa2e26e); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -214,7 +214,8 @@ try {
   .caption { margin: 0; max-width: 34em; text-align: center; text-wrap: balance; color: var(--print); }
   .captions { position: relative; display: grid; justify-items: center; pointer-events: none; } /* one over the other, so that the player does not move when they change */
   .captions > * { grid-area: 1 / 1; }
-  .caption.off { visibility: hidden; }
+  .caption { transition: opacity .2s, visibility .2s; }
+  .caption.off { opacity: 0; visibility: hidden; }
   .dock #unplug { align-self: start; padding: 2px 10px; border-radius: 8px; background: light-dark(#e4e5e7, #121212); } /* the dock's cable passes behind it */
   #card { width: calc(85.6 * var(--mm)); height: 20px; border-radius: 3px; background: var(--print); }
 
@@ -225,6 +226,8 @@ try {
   .full .body, .full .front { filter: none; }
   .full .stage:not(.modelled) .front { mask: linear-gradient(90deg, #0000 3%, #000 10% 90%, #0000 97%), linear-gradient(#0000 2%, #000 6% 94%, #0000 98%); mask-composite: intersect; } /* hides the picture's own edges */
   .full :is(.top, .bottom, .caption) { visibility: hidden; }
+  body { transition: background-color .35s; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>
 </head>
@@ -265,25 +268,25 @@ try {
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, changeModel, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, pathOf, releaseAll, rotate, rowsOf, sayingOf, setCable, setEarphones, setLocked, takeOver, tick, titleOf, tuned } from './ipod.js?v=0acebcc8b5';
-  import * as grayScreen from './screen.js?v=0acebcc8b5';
-  import * as colorScreen from './screen5.js?v=0acebcc8b5';
-  import { createBody, outOf, pluggedAt } from './body.js?v=0acebcc8b5';
-  import { loadAfresh } from './afresh.js?v=0acebcc8b5';
-  import { library } from './library.js?v=0acebcc8b5';
-  import { PANEL, createPanel } from './panel.js?v=0acebcc8b5';
-  import { createPress } from './press.js?v=0acebcc8b5';
-  import { createSound } from './sound.js?v=0acebcc8b5';
-  import { applyTuning, tuning } from './tuning.js?v=0acebcc8b5';
-  import { createTilt } from './tilt.js?v=0acebcc8b5';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=0acebcc8b5';
-  import { LAYOUT } from './model.js?v=0acebcc8b5';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=0acebcc8b5';
-  import { NAME } from './brands.js?v=0acebcc8b5';
-  import { COLOR, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, IS_MINI, IS_NANO_3, IS_PHOTO, MODELS, SHOWN, canTurnInto, colorKeyOf, setColor } from './generation.js?v=0acebcc8b5';
-  import { ASIDE, JACK_X } from './ports.js?v=0acebcc8b5';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=0acebcc8b5';
-  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=0acebcc8b5';
+  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, changeModel, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, pathOf, releaseAll, rotate, rowsOf, sayingOf, setCable, setEarphones, setLocked, takeOver, tick, titleOf, tuned } from './ipod.js?v=765aa2e26e';
+  import * as grayScreen from './screen.js?v=765aa2e26e';
+  import * as colorScreen from './screen5.js?v=765aa2e26e';
+  import { createBody, outOf, pluggedAt } from './body.js?v=765aa2e26e';
+  import { loadAfresh } from './afresh.js?v=765aa2e26e';
+  import { library } from './library.js?v=765aa2e26e';
+  import { PANEL, createPanel } from './panel.js?v=765aa2e26e';
+  import { createPress } from './press.js?v=765aa2e26e';
+  import { createSound } from './sound.js?v=765aa2e26e';
+  import { applyTuning, tuning } from './tuning.js?v=765aa2e26e';
+  import { createTilt } from './tilt.js?v=765aa2e26e';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=765aa2e26e';
+  import { LAYOUT } from './model.js?v=765aa2e26e';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=765aa2e26e';
+  import { NAME } from './brands.js?v=765aa2e26e';
+  import { COLOR, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, IS_MINI, IS_NANO_3, IS_PHOTO, MODELS, SHOWN, canTurnInto, colorKeyOf, setColor } from './generation.js?v=765aa2e26e';
+  import { ASIDE, JACK_X } from './ports.js?v=765aa2e26e';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=765aa2e26e';
+  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=765aa2e26e';
 
   // Browsers keep what a module has outside of all braces for as long as the page is open. These let a run that has ended go.
   {
@@ -378,10 +381,30 @@ try {
     aim();
   }
 
+  // Another size is reached by growing or shrinking to it, while a picture of how it was does the same and fades.
+  // Fill Screen ends in straight edges, so of the two it is the one that is seen for less long.
+  function changeSize() {
+    const measured = () => { const box = stage.getBoundingClientRect(); return { x: box.left + box.width / 2, y: box.top + box.height / 2, mm: millimetre() }; };
+    const from = measured();
+    const old = !isStill() && isModelled() && takePicture();
+    resize();
+    if (!old) return;
+    const to = measured();
+    const [across, down, larger] = [to.x - from.x, to.y - from.y, to.mm / from.mm];
+    const timing = { duration: 350, easing: 'cubic-bezier(.3, 0, .2, 1)' };
+    for (const [picture, middle] of [[old, from], [bodyCanvas, to]]) {
+      const box = picture.getBoundingClientRect();
+      picture.style.transformOrigin = `${middle.x - box.left}px ${middle.y - box.top}px`;
+    }
+    bodyCanvas.animate({ transform: [`translate(${-across}px, ${-down}px) scale(${1 / larger})`, 'none'], opacity: isFull() ? [0, 1, 1] : 1 }, timing);
+    old.animate({ transform: ['none', `translate(${across}px, ${down}px) scale(${larger})`], opacity: isFull() ? [1, 1, 0] : [1, 0, 0] }, timing).onfinish = () => old.remove();
+  }
+
   // Side, angle and front are the three poses of Apple's own product picture.
   const VIEWS = { Side: { yaw: 90, pitch: 0 }, Angle: { yaw: 60, pitch: 2 }, Front: { yaw: 0, pitch: 0 }, Top: { yaw: 0, pitch: -55 }, Back: { yaw: 180, pitch: 0 }, Bottom: { yaw: 0, pitch: 55 } };
   const DEGREES_PER_PIXEL = 0.45;
   const SNAP_DEGREES = 4;
+  const SLOWEST_RUN = 6; // degrees: a shorter one would only blur where you left it
   const stage = document.querySelector('.stage');
   const device = document.querySelector('.ipod');
   const bodyCanvas = document.querySelector('.body');
@@ -491,8 +514,12 @@ try {
     if (answer === 'unanswered') isTiltAsked = false;
   }, { capture: true, signal });
 
-  // Where the moving parts are, and how many milliseconds each takes from one end to the other.
+  // Where the moving parts are, and how many milliseconds each takes from one end to the other. The switch gives way and then snaps over,
+  // a hand starts and ends gently, and body.js sees to the paint itself.
   const TRAVEL_MS = { hold: 110, light: 180, awake: 250, cable: 550, earphones: 550, painted: 900 };
+  const gently = (part) => part * part * (3 - 2 * part);
+  const WAYS = { hold: (part) => part * part, light: gently, awake: gently, cable: gently, earphones: gently, painted: (part) => part };
+  const trips = {}; // each part's way to where it goes: { from, to, gone, at }
   const presses = Object.fromEntries(['menu', 'next', 'play', 'previous', 'select'].map((name) => [name, createPress()]));
   const goal = { turned: 0, ...Object.fromEntries([...Object.keys(TRAVEL_MS), ...Object.keys(presses)].map((part) => [part, 0])) };
   goal.painted = 1;
@@ -516,8 +543,12 @@ try {
       pose.turned = still || Math.abs(left) < 0.05 ? goal.turned : pose.turned + left * (1 - Math.exp(-passed / WHEEL_LAG_MS));
       for (const [name, press] of Object.entries(presses)) pose[name] = still ? goal[name] : press.step(goal[name], passed / 1000);
       for (const [part, length] of Object.entries(TRAVEL_MS)) {
-        const step = still ? 1 : passed / length;
-        pose[part] += Math.min(Math.max(goal[part] - pose[part], -step), step);
+        if (pose[part] === goal[part]) continue;
+        // It sets out anew when it is sent elsewhere, or when a finger has moved it.
+        if (trips[part]?.to !== goal[part] || trips[part].at !== pose[part]) trips[part] = { from: pose[part], to: goal[part], gone: 0 };
+        const trip = trips[part];
+        trip.gone += passed / (length * Math.abs(trip.to - trip.from));
+        pose[part] = trip.at = still || trip.gone >= 1 ? trip.to : trip.from + (trip.to - trip.from) * WAYS[part](trip.gone);
       }
       drawBody();
       moving = Object.keys(goal).some((part) => pose[part] !== goal[part]) ? requestAnimationFrame(frame) : 0;
@@ -656,15 +687,14 @@ try {
   }
 
   let turning = 0;
-  function show(name) {
+  const TURN_MS = 450;
+  const show = (name) => turnBy(shortestTurn(view.yaw, VIEWS[name].yaw), VIEWS[name].pitch - view.pitch);
+  function turnBy(across, down, length = TURN_MS) {
     cancelAnimationFrame(turning);
     const from = { ...view };
-    const across = shortestTurn(from.yaw, VIEWS[name].yaw);
-    const down = VIEWS[name].pitch - from.pitch;
-    const length = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450;
     const start = performance.now();
     const frame = (now) => {
-      const part = length ? Math.min(Math.max((now - start) / length, 0), 1) : 1;
+      const part = isStill() ? 1 : Math.min(Math.max((now - start) / length, 0), 1);
       const eased = 1 - (1 - part) ** 3;
       turnTo(from.yaw + across * eased, from.pitch + down * eased);
       if (part < 1) turning = requestAnimationFrame(frame);
@@ -685,20 +715,29 @@ try {
     if (event.button !== 0 || isFull() || !isModelled() || isTaken(grip, event) || event.target.closest('button, .wheel')) return;
     if (event.pointerType !== 'mouse' && !event.target.closest(ON_IPOD)) return;
     cancelAnimationFrame(turning);
-    grip = { id: event.pointerId, x: event.clientX, y: event.clientY, since: event.timeStamp, ...view };
+    grip = { id: event.pointerId, x: event.clientX, y: event.clientY, since: event.timeStamp, path: [], ...view };
     if (!event.target.closest('#song')) stage.setPointerCapture(event.pointerId); // it would take the link's click
   });
   stage.addEventListener('pointermove', (event) => {
     if (event.pointerId !== grip?.id) return;
+    grip.path = [...grip.path.filter(({ time }) => event.timeStamp - time < 80), { time: event.timeStamp, ...view }];
     turnTo(grip.yaw + (event.clientX - grip.x) * DEGREES_PER_PIXEL, grip.pitch - (event.clientY - grip.y) * DEGREES_PER_PIXEL);
   });
   for (const ending of ENDINGS) stage.addEventListener(ending, (event) => {
     if (event.pointerId !== grip?.id) return;
     const isTap = event.timeStamp - grip.since < 300 && Math.hypot(event.clientX - grip.x, event.clientY - grip.y) < 8;
+    const [start] = grip.path.filter(({ time }) => event.timeStamp - time < 80);
     grip = null;
     if (isTap && event.timeStamp - tapped < 400) return show('Front');
     tapped = isTap ? event.timeStamp : -Infinity;
-    if (Math.abs(view.yaw) < SNAP_DEGREES && Math.abs(view.pitch) < SNAP_DEGREES) turnTo(0, 0); // keeps the screen sharp
+    // Let go while it still turns, it runs out: as far as brings turnBy's first speed to that of the finger. Near the front it stops there, which keeps the screen sharp.
+    const run = start && !isTap && !isStill() ? TURN_MS / 3 / Math.max(event.timeStamp - start.time, 16) : 0;
+    const [across, down] = run ? [shortestTurn(start.yaw, view.yaw) * run, (view.pitch - start.pitch) * run] : [0, 0];
+    const isFast = Math.hypot(across, down) > SLOWEST_RUN;
+    const end = isFast ? { yaw: view.yaw + across, pitch: view.pitch + down } : view;
+    const isNear = Math.abs(end.yaw) < SNAP_DEGREES && Math.abs(end.pitch) < SNAP_DEGREES;
+    if (isNear && (view.yaw || view.pitch)) turnBy(-view.yaw, -view.pitch, isFast ? TURN_MS : 200);
+    else if (isFast) turnBy(across, down);
   });
 
   // Keyboard focus on a control that faces away turns the player to show it.
@@ -765,7 +804,7 @@ try {
         show('Front');
         document.documentElement.requestFullscreen?.().catch(() => {}); // iPhones do not offer it
       } else if (document.fullscreenElement) document.exitFullscreen();
-      resize();
+      changeSize();
     }
     if (simulator.density !== saved.density) {
       save({ density: simulator.density });
@@ -903,6 +942,7 @@ try {
     const now = performance.now();
     const passed = (now - last) / 1000;
     last = now;
+    ipod.animated = !isStill();
     tick(ipod, passed);
     run?.();
     render();

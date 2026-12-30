@@ -1,10 +1,10 @@
 // What only the third nano's screens show, for the sixth generation's software on it: panels beside the menus, and About on three pages.
 // Places were measured in photos of real ones; see section 3 of docs/ipod-nano-3-spec.md.
-import { START_LOGO } from './brands.js?v=0acebcc8b5';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, stroke } from './drawing.js?v=0acebcc8b5';
-import { DARK_BAR, HALF, ROW, SMALL, TITLE, backdrop, drawDarkBar, drawSeam } from './screen6.js?v=0acebcc8b5';
-import { current, dateText, rowsOf, storage } from './ipod.js?v=0acebcc8b5';
-import { measure } from './smooth.js?v=0acebcc8b5';
+import { START_LOGO } from './brands.js?v=765aa2e26e';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, stroke } from './drawing.js?v=765aa2e26e';
+import { DARK_BAR, HALF, ROW, SMALL, TITLE, backdrop, besideOf, drawDarkBar, drawSeam } from './screen6.js?v=765aa2e26e';
+import { current, dateText, rowsOf, storage } from './ipod.js?v=765aa2e26e';
+import { measure } from './smooth.js?v=765aa2e26e';
 
 const MIDDLE = 240; // of the right half
 const PALE = [214, 220, 230];
@@ -120,7 +120,7 @@ export function once({ words }, about, paint) {
 
 // The right half where it is not covers: true if this drew it.
 export function drawPanel(pen, ipod, screen) {
-  const row = rowsOf(ipod)[screen.selected];
+  const row = besideOf(ipod, screen);
   const shown = screen.id === 'main' ? row.open?.id : screen.id;
   if (!['settings', 'extras'].includes(shown)) return false;
   const key = row.cycle ?? row.open?.setting ?? row.open?.id;

@@ -1,11 +1,12 @@
 // Draws the iPod's state into a buffer of LCD shades, 160 x 128 or on the mini 138 x 110: 0 clear, 2 gray, 3 dark.
-import { START_LOGO } from './brands.js?v=0acebcc8b5';
-import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=0acebcc8b5';
-import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=0acebcc8b5';
-import { CHICAGO, CHICAGO_LATER, LIGHT as CHICAGO_LIGHT, MINI, MINI_LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=0acebcc8b5';
-import { IS_MINI } from './generation.js?v=0acebcc8b5';
-import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=0acebcc8b5';
-import { LCD } from './view.js?v=0acebcc8b5';
+import { START_LOGO } from './brands.js?v=765aa2e26e';
+import { BALL, BRICK, COLUMNS, PADDLE } from './brick.js?v=765aa2e26e';
+import { BIG_ADVANCE, BIG_DIGITS, distance } from './clock.js?v=765aa2e26e';
+import { CHICAGO, CHICAGO_LATER, LIGHT as CHICAGO_LIGHT, MINI, MINI_LIGHT, SMALL_BOLD, SMALL_LIGHT, SMALL_WIDE, eachPixel, measure as widthOf } from './font.js?v=765aa2e26e';
+import { IS_MINI } from './generation.js?v=765aa2e26e';
+import { RELEASES, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, isPlain, noteOf, nowPlaying, rowsOf, titleOf, tuned } from './ipod.js?v=765aa2e26e';
+import { slideList } from './slide.js?v=765aa2e26e';
+import { LCD } from './view.js?v=765aa2e26e';
 
 export const { across: WIDTH, down: HEIGHT } = LCD;
 const GRAY = 2;
@@ -91,6 +92,12 @@ export const BOLT = ['...####.', '...###..', '..###...', '.###....', '.#######',
 export const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
 
 export function draw(ipod) {
+  const { slide } = ipod;
+  if (!slide || cableMessage(ipod)) return drawPage(ipod);
+  return slideList(slide.picture ??= drawPage(slide.from), drawPage(ipod), slide, RULE_Y + 1);
+}
+
+function drawPage(ipod) {
   const pixels = new Uint8Array(WIDTH * HEIGHT);
   const plot = (x, y, shade = DARK) => {
     if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) pixels[y * WIDTH + x] = shade;

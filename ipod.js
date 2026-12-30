@@ -1,13 +1,14 @@
 // Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first five iPod nanos. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=0acebcc8b5';
-import { NAME, modelOf, serialOf } from './brands.js?v=0acebcc8b5';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=0acebcc8b5';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=0acebcc8b5';
-import { hasCover } from './covers.js?v=0acebcc8b5';
-import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=0acebcc8b5';
-import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=0acebcc8b5';
-import { ALBUMS, PHOTOS } from './photos.js?v=0acebcc8b5';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=0acebcc8b5';
+import { createGame, movePaddle, serve, step } from './brick.js?v=765aa2e26e';
+import { NAME, modelOf, serialOf } from './brands.js?v=765aa2e26e';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=765aa2e26e';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=765aa2e26e';
+import { hasCover } from './covers.js?v=765aa2e26e';
+import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=765aa2e26e';
+import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=765aa2e26e';
+import { ALBUMS, PHOTOS } from './photos.js?v=765aa2e26e';
+import { DOORS, SWING } from './slide.js?v=765aa2e26e';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=765aa2e26e';
 
 const HAS_LATER_NANO = IS_NANO_3 || IS_CURVED;
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
@@ -300,6 +301,8 @@ const LETTER_SECONDS = 0.7;
 const FLIP_SECONDS = { open: IS_CURVED ? 0.93 : 0.47, close: 1 }; // an album turning round to its songs, and back
 const GLIDE_SECONDS = 0.95; // to the next album
 const ROLLED_SECONDS = 0.6; // how long the bar beside the songs stays: estimated
+const TURN_SECONDS = 0.32; // one page of the menus sliding out and the next one in
+const SIDE_WAIT = 0.68; // how long the wheel rests before the picture beside a menu follows it
 const slowing = (seconds, all) => Math.max(1 - seconds / all, 0) ** 5; // the part that is left
 const GENIUS_SONGS = 25; // in a list that Genius makes, the usual number in iTunes
 const GENIUS_LEAST = 10; // other songs it needs; the real one wants them to be alike
@@ -629,6 +632,7 @@ export function createIpod(version = VERSIONS[0], random = Math.random) {
     version, settings: defaults(version), main: RELEASES[version].main, music: RELEASES[version].music, onTheGo: [], savedLists: [], ratings: new Map(), flash: 0, stack: [mainOf(version)], queue: null, booting: 0,
     on: true, locked: false, lit: false, litSeconds: 0, volume: 50, volumeBar: 0, volumeLimit: 100, brightness: 100, artSeconds: 0, letter: null, // { text, seconds }: the big one over a list that rushes by
     battery: { level: 1, charging: false },
+    animated: false, slide: null, // whether pages slide, and the one that does: { from, way, seconds, all }, "from" being the iPod before it
     clocks: [homeClock()], stopwatch: { seconds: 0, laps: [], since: null }, sessions: [], combination: null, ringing: 0,
     cable: null, // seconds since the FireWire cable went in
     held: {}, // button -> { seconds, used }: "used" means a hold already acted, so release does nothing
@@ -934,8 +938,23 @@ export function buttonUp(ipod, button) {
   delete ipod.held[button];
   if (!hold || hold.used || !ipod.on) return;
   const switchesLight = !ipod.booting && button === 'select' && rowsOf(ipod)[current(ipod).selected]?.light;
-  press(ipod, button);
+  turnPage(ipod, () => press(ipod, button));
   if (!switchesLight) touchBacklight(ipod);
+}
+
+// Does what may open or leave a page, and starts the motion between the two.
+function turnPage(ipod, run) {
+  const from = ipod.animated && ipod.on && !ipod.booting && { ...ipod, stack: [...ipod.stack], slide: null };
+  run();
+  if (!from || current(from) === current(ipod)) return;
+  const all = ipod.on && !ipod.booting ? turnSeconds(current(from), current(ipod)) : 0;
+  ipod.slide = all ? { from, way: ipod.stack.length < from.stack.length ? -1 : 1, seconds: 0, all } : null;
+}
+const IN_PLACE = ['photo', 'slides', 'commands', 'radioChoices', 'memoChoices']; // they fill the screen, or lie over the page
+function turnSeconds(before, after) {
+  if (before.card && after.id === 'nowPlaying' && !IS_CURVED) return SWING.all;
+  if (before.id === 'music' && after.id === 'coverFlow' && !IS_CURVED) return DOORS.all;
+  return [before, after].some((screen) => screen.card || screen.id === 'coverFlow' || IN_PLACE.includes(screen.id)) ? 0 : TURN_SECONDS;
 }
 
 // Lets go of every button without pressing it, for example when the window loses focus.
@@ -1426,8 +1445,21 @@ function flow(screen, seconds) {
   if (!closing.turned) screen.closing = null;
 }
 
+// What is beside a menu waits until the wheel rests. "at" is the row it belongs to and "was" the one before that.
+function restSide(screen, seconds) {
+  const { side } = screen;
+  if (!side) screen.side = { at: screen.selected, was: screen.selected, seconds: 0, next: screen.selected, rested: 0 };
+  else if (side.next !== screen.selected) Object.assign(side, { next: screen.selected, rested: 0, seconds: side.seconds + seconds });
+  else {
+    side.seconds += seconds;
+    side.rested += seconds;
+    if (side.at !== side.next && side.rested >= SIDE_WAIT) Object.assign(side, { was: side.at, at: side.next, seconds: 0 });
+  }
+}
+
 export function tick(ipod, seconds) {
-  tickHolds(ipod, seconds);
+  if (ipod.slide && (ipod.slide.seconds += seconds) >= ipod.slide.all) ipod.slide = null;
+  turnPage(ipod, () => tickHolds(ipod, seconds));
   if (!ipod.booting && !cableMessage(ipod)) ring(ipod);
   if (!ipod.on) return;
   if (ipod.booting) {
@@ -1458,6 +1490,7 @@ export function tick(ipod, seconds) {
     if (screen.seconds >= parseInt(ipod.settings.slideTime, 10)) nextSlide(ipod, screen, 1); // never when set to Manual
   }
   if (screen.id === 'coverFlow') flow(screen, seconds);
+  if (ipod.animated && HAS_METAL_FRONT) restSide(screen, seconds);
   if (screen.card) {
     screen.seconds += seconds;
     screen.turned = 1 - (1 - screen.from) * slowing(screen.seconds, FLIP_SECONDS.open);
