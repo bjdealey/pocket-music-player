@@ -68,16 +68,26 @@ export function ended({ seq }) {
 
 export function active(message) {
   const { page, host } = globalThis;
+  const { ipod } = host;
   if (!message.active) {
+    // A search for a place ends while the app still hears of it: it gets the place that was found,
+    // and the loudness back. Silent, the music would stay so for the whole time away.
+    host.act(() => {
+      releaseAll(ipod);
+      if (ipod.queue) ipod.queue.scrubbing = false;
+    });
     page.away = 'gone';
     return;
   }
   if (!page.away) return;
-  const { ipod } = host;
-  // A place that was being looked for is left: the app's holds.
+  // What was pressed since the app left is let go: the app's place holds.
   releaseAll(ipod);
   toldSoFar().seeking = false;
-  if (!ipod.queue) return page.back(); // nothing to wait for
+  if (!ipod.queue) {
+    // Nothing to wait for, and no status will count the time away for the Sleep Timer.
+    followTimer(ipod, false);
+    return page.back();
+  }
   ipod.queue.scrubbing = false;
   page.away = 'waiting';
 }
@@ -91,7 +101,9 @@ export function takeNow() {
   if (!now) return;
   const { ipod } = globalThis.host;
   const { status: at, sleepAt } = now;
-  Object.assign(toldSoFar(), { seq: at.seq, sleepAt });
+  // Music that plays after the timer's time was started again since: that timer is over.
+  const over = at.playing && sleepAt <= Date.now();
+  Object.assign(toldSoFar(), { seq: at.seq, sleepAt: over ? null : sleepAt });
 
   const songs = new Map(idsOf(library.albumOrder).map((id, n) => [id, library.albumOrder[n]]));
   const [list, source] = [now.list, now.source].map((ids) => ids.map((id) => songs.get(id)));

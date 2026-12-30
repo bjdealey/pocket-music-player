@@ -358,6 +358,34 @@ describe('the Sleep Timer', () => {
     expect(got).toMatchObject({ on: true, playing: false });
   });
 
+  test('switches off a player with no queue whose time passed while the app was away', () => {
+    const got = run<{ on: boolean; settings: unknown; news: Message[] }>(`
+      sleepTimer('15 Minutes');
+      told();
+      active(false);
+      gap(40);
+      active(true);
+      const on = ipod.on;
+      const settings = [ipod.settings.sleep, ipod.sleepLeft];
+      wait(2);
+      return { on, settings, news: told() };
+    `);
+    expect(got).toEqual({ on: false, settings: ['Off', 0], news: [] });
+  });
+
+  test('counts the time away for a player with no queue', () => {
+    const got = run<{ on: boolean; left: number }>(`
+      sleepTimer('60 Minutes');
+      active(false);
+      gap(40);
+      active(true);
+      return { on: ipod.on, left: ipod.sleepLeft };
+    `);
+    expect(got.on).toBe(true);
+    expect(got.left).toBeGreaterThan(19 * 60);
+    expect(got.left).toBeLessThanOrEqual(20 * 60);
+  });
+
   test('switches off too when the queue ended and its time has passed', () => {
     const got = run<{ on: boolean; queue: unknown }>(`
       choose(2);
@@ -397,6 +425,45 @@ describe('active', () => {
     expect(got.away).toEqual(['save']);
     expect(got.back).toMatchObject({ index: 2, seconds: 90, playing: true });
     expect(got.next).toEqual([move(2, { index: 2, playing: false })]);
+  });
+
+  test.each([
+    ['scrubbing', `press('select'); host.act(() => host.rotate(ipod, 40));`],
+    ['holding fast forward', `host.down('next'); wait(3);`],
+  ])('false while %s: the search ends, and the music is heard again', (_name, search) => {
+    type Got = {
+      place: number;
+      scrubbing: boolean;
+      news: Message[];
+      later: Message[];
+      taken: Shown;
+    };
+    const got = run<Got>(`
+      choose(2);
+      told();
+      ${search}
+      told();
+      active(false);
+      const place = ipod.queue.seconds;
+      const scrubbing = ipod.queue.scrubbing;
+      const news = told();
+      gap(1);
+      active(true);
+      status(2, 2, { seconds: 5 });
+      const taken = shows();
+      wait(1);
+      return { place, scrubbing, news, later: told(), taken };
+    `);
+    expect(got.scrubbing).toBe(false);
+    expect(got.place).toBeGreaterThan(1);
+    // The place that was found, and then the loudness, so that nothing is heard of the place left.
+    expect(got.news).toEqual([
+      move(2, { index: 2, seconds: got.place, playing: true }),
+      { v: 1, type: 'loudness', value: 0.25 },
+    ]);
+    expect(got.later).toEqual([]);
+    expect(got.taken).toMatchObject({ index: 2, playing: true });
+    expect(got.taken.seconds).toBe(5);
   });
 
   test('false: what is not about the music is sent once the app is in front again', () => {
@@ -458,22 +525,6 @@ describe('active', () => {
       return told().filter(({ type }) => type === 'play');
     `);
     expect(got).toEqual([started(1, { index: 2 })]);
-  });
-
-  test('true: the loudness of a place that was looked for comes back', () => {
-    const got = run<Message[]>(`
-      choose(2);
-      press('select');
-      host.act(() => host.rotate(ipod, 40));
-      told();
-      active(false);
-      gap(1);
-      active(true);
-      status(1, 2, { seconds: 5 });
-      wait(1);
-      return told();
-    `);
-    expect(got).toEqual([{ v: 1, type: 'loudness', value: 0.25 }]);
   });
 });
 
@@ -657,6 +708,19 @@ describe('a page that starts while the app plays', () => {
       now: appNow({ playing: false }, Date.now() - 1000),
     });
     expect(got).toEqual({ on: false, index: 2, seconds: 42, playing: false });
+  });
+
+  test('lets a Sleep Timer be that ran out before the music was started again', () => {
+    const got = run<{ on: boolean; paused: Shown }>(
+      `
+      press('play');
+      press('play');
+      status(9, 2, { playing: false });
+      return { on: ipod.on, paused: shows() };
+    `,
+      { now: appNow({}, Date.now() - 60 * 1000) },
+    );
+    expect(got.paused).toMatchObject({ on: true, playing: false });
   });
 
   test("keeps its own queue of songs that it doesn't have, and still numbers above", () => {
