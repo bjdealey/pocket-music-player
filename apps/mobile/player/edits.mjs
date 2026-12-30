@@ -87,8 +87,8 @@ export default [
   {
     file: 'index.html',
     find: '<script type="module">',
-    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';",
-    why: 'the app is heard, and told the invented songs, by modules of ours, made anew at each start',
+    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';\n  import { watch } from './playing.js';",
+    why: 'the app is heard, and told the invented songs and what plays, by modules of ours, made anew at each start',
   },
   {
     file: 'library.js',
@@ -125,6 +125,12 @@ export default [
     find: 'const passed = (now - last) / 1000;',
     put: 'const passed = Math.min((now - last) / 1000, 0.25);',
     why: 'a gap is one short step: it ends no song, switches nothing off and moves no page or game',
+  },
+  {
+    file: 'index.html',
+    find: 'tick(ipod, passed);\n    run?.();\n    render();',
+    put: 'const tell = watch(ipod);\n    tick(ipod, passed);\n    run?.();\n    render();\n    tell();',
+    why: 'the app is told of whatever changed the music: the clock, what was pressed or what the screen asked for',
   },
   {
     file: 'ipod.js',
