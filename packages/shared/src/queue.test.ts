@@ -10,7 +10,7 @@ const queue = (length: number) => Array.from({ length }, (_, i) => song(i));
 /** The songs from one place in the queue to another, both included. */
 const span = (from: number, to: number) => queue(to + 1).slice(from);
 
-const INVENTED: WindowSize = { before: 1, after: 3 };
+const INVENTED: WindowSize = { before: 1, after: 3, low: 2 };
 const BAD_INDEXES = [-1, 10, 11, 1.5, Number.NaN, Number.POSITIVE_INFINITY];
 
 describe('windowOf', () => {
@@ -118,8 +118,8 @@ describe('topUp', () => {
   it('uses the sizes that are asked for', () => {
     const list = queue(10);
     const window = windowOf(list, 0, INVENTED); // 0 to 3
-    expect(topUp(list, window, 0, 'off', INVENTED)).toEqual([]);
-    expect(topUp(list, window, 1, 'off', INVENTED)).toEqual([song(4)]);
+    expect(topUp(list, window, 1, 'off', INVENTED)).toEqual([]);
+    expect(topUp(list, window, 2, 'off', INVENTED)).toEqual(span(4, 5));
     expect(topUp(list, window, 3, 'off', INVENTED)).toEqual(span(4, 6));
   });
 

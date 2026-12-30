@@ -2,8 +2,11 @@
 import type { Repeat } from './bridge.ts';
 import type { SongId } from './songs.ts';
 
-/** How many songs the phone's player holds on each side of the current one. */
-export type WindowSize = { before: number; after: number };
+/**
+ * How many songs the phone's player holds on each side of the current one. Songs are added when
+ * fewer than `low` are left ahead.
+ */
+export type WindowSize = { before: number; after: number; low: number };
 
 /**
  * What the phone's player holds: `songs[0]` is at the place `start` of the queue, and the others
@@ -11,9 +14,7 @@ export type WindowSize = { before: number; after: number };
  */
 export type QueueWindow = { start: number; songs: SongId[] };
 
-const SIZE: WindowSize = { before: 10, after: 40 };
-/** Songs are added when fewer than this are left ahead, or fewer than `after` if that is less. */
-const LOW = 10;
+const SIZE: WindowSize = { before: 10, after: 40, low: 10 };
 
 const isIndex = (index: number, length: number) =>
   Number.isInteger(index) && index >= 0 && index < length;
@@ -55,7 +56,7 @@ export function topUp(
 ): SongId[] {
   const current = placeInQueue(list, window, index);
   const ahead = window.songs.length - 1 - index;
-  if (current === undefined || ahead >= Math.min(LOW, size.after)) return [];
+  if (current === undefined || ahead >= size.low) return [];
   const last =
     repeat === 'all' ? current + size.after : Math.min(current + size.after, list.length - 1);
   const added: SongId[] = [];
