@@ -1,13 +1,13 @@
 // Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first five iPod nanos. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=422c1ba9dc';
-import { NAME, modelOf, serialOf } from './brands.js?v=422c1ba9dc';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=422c1ba9dc';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=422c1ba9dc';
-import { hasCover } from './covers.js?v=422c1ba9dc';
-import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=422c1ba9dc';
-import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=422c1ba9dc';
-import { ALBUMS, PHOTOS } from './photos.js?v=422c1ba9dc';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=422c1ba9dc';
+import { createGame, movePaddle, serve, step } from './brick.js?v=0acebcc8b5';
+import { NAME, modelOf, serialOf } from './brands.js?v=0acebcc8b5';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=0acebcc8b5';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=0acebcc8b5';
+import { hasCover } from './covers.js?v=0acebcc8b5';
+import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=0acebcc8b5';
+import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=0acebcc8b5';
+import { ALBUMS, PHOTOS } from './photos.js?v=0acebcc8b5';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=0acebcc8b5';
 
 const HAS_LATER_NANO = IS_NANO_3 || IS_CURVED;
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
@@ -812,7 +812,7 @@ export const switchVersion = (ipod, version) => restart(ipod, version, settingsF
 
 // Turns this iPod into another model with the same body, and its software with it. The song goes on, and the menu stays on the same row.
 export function changeModel(ipod, model, color, wanted) {
-  const labels = ipod.stack.map((screen) => rowsOf(ipod, screen)[screen.selected]?.label);
+  const labels = pathOf(ipod);
   setModel(model, color);
   VERSIONS = VERSIONS_OF[model];
   const version = VERSIONS.includes(wanted) ? wanted : VERSIONS[0];
@@ -821,11 +821,35 @@ export function changeModel(ipod, model, color, wanted) {
   ipod.stack.forEach((screen, i) => select(screen, Math.max(rowsOf(ipod, screen).findIndex(({ label }) => label === labels[i]), 0)));
 }
 
+// The label of the chosen row on each page that is open.
+export const pathOf = (ipod) => ipod.stack.map((screen) => rowsOf(ipod, screen)[screen.selected]?.label);
+
+// A new iPod that goes on where one of another model was, after the modules have loaded again. The old one came from the modules before,
+// so of its pages only the path is of use, and it leads as far as this model has them.
+export function takeOver(old, path, songs, version = VERSIONS[0]) {
+  const ipod = createIpod(version);
+  changeLibrary(ipod, songs);
+  Object.assign(ipod, keptOf(old), { queue: old.queue, buffer: old.buffer, settings: settingsFor(old, version) });
+  if (ipod.queue) showTime(ipod.queue);
+  path.every((label, i) => {
+    const rows = rowsOf(ipod);
+    const at = rows.findIndex((row) => row.label === label);
+    if (at < 0) return false;
+    select(current(ipod), at);
+    if (i === path.length - 1 || !rows[at].open) return false;
+    open(ipod, rows[at].open);
+    return true;
+  });
+  return ipod;
+}
+
+const KEPT = ['volume', 'volumeLimit', 'brightness', 'locked', 'lit', 'litSeconds', 'held', 'clicks', 'random', 'now', 'battery', 'cable', 'simulator', 'onTheGo', 'savedLists', 'ratings', 'clocks', 'stopwatch', 'sessions', 'combination'];
+const keptOf = (ipod) => Object.fromEntries(KEPT.map((name) => [name, ipod[name]]));
+
 function restart(ipod, version, settings) {
-  const { volume, volumeLimit, brightness, locked, lit, litSeconds, held, clicks, random, now, battery, cable, simulator, onTheGo, savedLists, ratings, clocks, stopwatch, sessions, combination } = ipod;
   const { main, music } = version === ipod.version ? ipod : RELEASES[version];
   const own = IS_NANO_5 ? keepOwn(ipod) : {};
-  Object.assign(ipod, createIpod(version, random), { settings, booting: BOOT_SECONDS, volume, volumeLimit, brightness, locked, lit, litSeconds, held, clicks, now, battery, cable, simulator, onTheGo, savedLists, ratings, clocks, stopwatch, sessions, combination, main, music, ...own, stack: [mainOf(version), ...(isScreenLocked(ipod) ? [entry(lockedScreen())] : [])] });
+  Object.assign(ipod, createIpod(version), keptOf(ipod), { settings, booting: BOOT_SECONDS, main, music, ...own, stack: [mainOf(version), ...(isScreenLocked(ipod) ? [entry(lockedScreen())] : [])] });
   settings.sleep = 'Off';
   setStartupVolume(ipod);
 }

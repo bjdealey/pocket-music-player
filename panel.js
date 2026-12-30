@@ -1,6 +1,6 @@
 // How fast each iPod's screen shows a new picture: how many pictures its software draws in a second, how often the panel is scanned, and
 // how long its liquid crystal takes to turn. No drawing here. The figures and where they come from are in docs/ipod-displays.md.
-import { HAS_COLOR, HAS_METAL_FRONT, SHOWN } from './generation.js?v=422c1ba9dc';
+import { HAS_COLOR, HAS_METAL_FRONT, SHOWN } from './generation.js?v=0acebcc8b5';
 
 // "redraws" and "scans" are for each second. "response" is in seconds, from 10 to 90 percent of a change.
 const [GRAY, COLOR] = [0.165, 0.028];

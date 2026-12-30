@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Player">
-<link rel="icon" href="icon.png?v=422c1ba9dc">
-<link rel="apple-touch-icon" href="icon.png?v=422c1ba9dc">
+<link rel="icon" href="icon.png?v=0acebcc8b5">
+<link rel="apple-touch-icon" href="icon.png?v=0acebcc8b5">
 <title>Music player</title>
 <script>
 const CLASSES = { 3: 'dock third', 4: 'dock fourth', photo: 'dock fourth photo', mini: 'dock fourth mini', mini2: 'dock fourth mini mini2', 5: 'dock fifth', 6: 'dock fifth sixth', 7: 'dock fifth sixth seventh', nano: 'dock fifth nano', nano2: 'dock fifth nano nano2', nano3: 'dock fifth sixth nano3', nano4: 'dock fifth sixth nano4', nano5: 'dock fifth sixth nano5' };
@@ -50,61 +50,65 @@ try {
   .front, .top, .bottom { pointer-events: auto; position: absolute; left: 0; width: 100%; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
   .front { transform: translateZ(calc(var(--half) * var(--mm))); }
 
+  /* Another model takes this one's place: a picture of the old one fades once the new one is drawn. */
+  .before { position: absolute; pointer-events: none; transition: opacity .4s; }
+  .changing .ipod { opacity: 0; }
+
   /* A picture of the model stands in until the model itself is drawn. checks/pictures.mjs makes it. */
-  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=422c1ba9dc) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
-  .third .front { background-image: url(front3.webp?v=422c1ba9dc); }
-  .fourth .front { background-image: url(front4.webp?v=422c1ba9dc); }
-  .photo .front { background-image: url(front-photo.webp?v=422c1ba9dc); }
-  .mini .front { background-image: url(front-mini.webp?v=422c1ba9dc); }
-  .fifth .front { background-image: url(front5.webp?v=422c1ba9dc); }
-  .sixth .front { background-image: url(front6.webp?v=422c1ba9dc); }
-  .nano .front { background-image: url(front-nano.webp?v=422c1ba9dc); }
-  .seventh .front { background-image: url(front7.webp?v=422c1ba9dc); }
+  .front { height: calc(var(--high) * var(--mm)); background: url(front.webp?v=0acebcc8b5) center / 100% 100%; filter: drop-shadow(0 calc(1.2 * var(--mm)) calc(2 * var(--mm)) #0005); }
+  .third .front { background-image: url(front3.webp?v=0acebcc8b5); }
+  .fourth .front { background-image: url(front4.webp?v=0acebcc8b5); }
+  .photo .front { background-image: url(front-photo.webp?v=0acebcc8b5); }
+  .mini .front { background-image: url(front-mini.webp?v=0acebcc8b5); }
+  .fifth .front { background-image: url(front5.webp?v=0acebcc8b5); }
+  .sixth .front { background-image: url(front6.webp?v=0acebcc8b5); }
+  .nano .front { background-image: url(front-nano.webp?v=0acebcc8b5); }
+  .seventh .front { background-image: url(front7.webp?v=0acebcc8b5); }
   /* :where keeps these no stronger than the rule below that takes the picture away. */
-  .fourth:where([data-color="Black/Red"]) .front { background-image: url(front4-red.webp?v=422c1ba9dc); }
-  .photo:where([data-color="Black/Red"]) .front { background-image: url(front-photo-red.webp?v=422c1ba9dc); }
-  .mini:where([data-color="Gold"]) .front { background-image: url(front-mini-gold.webp?v=422c1ba9dc); }
-  .mini:where([data-color="Blue"]) .front { background-image: url(front-mini-blue.webp?v=422c1ba9dc); }
-  .mini:where([data-color="Pink"]) .front { background-image: url(front-mini-pink.webp?v=422c1ba9dc); }
-  .mini:where([data-color="Green"]) .front { background-image: url(front-mini-green.webp?v=422c1ba9dc); }
-  .mini2:where([data-color="Blue"]) .front { background-image: url(front-mini2-blue.webp?v=422c1ba9dc); }
-  .mini2:where([data-color="Pink"]) .front { background-image: url(front-mini2-pink.webp?v=422c1ba9dc); }
-  .mini2:where([data-color="Green"]) .front { background-image: url(front-mini2-green.webp?v=422c1ba9dc); }
-  .fifth:where([data-color="Black"]) .front { background-image: url(front5-black.webp?v=422c1ba9dc); }
-  .fifth:where([data-color="Black/Red"]) .front { background-image: url(front5-red.webp?v=422c1ba9dc); }
-  .nano:where([data-color="Black"]) .front { background-image: url(front-nano-black.webp?v=422c1ba9dc); }
-  .nano2 .front { background-image: url(front-nano2.webp?v=422c1ba9dc); }
-  .nano2:where([data-color="Blue"]) .front { background-image: url(front-nano2-blue.webp?v=422c1ba9dc); }
-  .nano2:where([data-color="Green"]) .front { background-image: url(front-nano2-green.webp?v=422c1ba9dc); }
-  .nano2:where([data-color="Pink"]) .front { background-image: url(front-nano2-pink.webp?v=422c1ba9dc); }
-  .nano2:where([data-color="Black"]) .front { background-image: url(front-nano2-black.webp?v=422c1ba9dc); }
-  .nano2:where([data-color="Red"]) .front { background-image: url(front-nano2-red.webp?v=422c1ba9dc); }
-  .sixth:where([data-color="Black"]:not(.seventh, .nano3, .nano4, .nano5)) .front { background-image: url(front6-black.webp?v=422c1ba9dc); }
-  .seventh:where([data-color="Silver"]) .front { background-image: url(front6.webp?v=422c1ba9dc); } /* they look the same */
-  .nano3 .front { background-image: url(front-nano3.webp?v=422c1ba9dc); }
-  .nano3:where([data-color="Blue"]) .front { background-image: url(front-nano3-blue.webp?v=422c1ba9dc); }
-  .nano3:where([data-color="Green"]) .front { background-image: url(front-nano3-green.webp?v=422c1ba9dc); }
-  .nano3:where([data-color="Pink"]) .front { background-image: url(front-nano3-pink.webp?v=422c1ba9dc); }
-  .nano3:where([data-color="Black"]) .front { background-image: url(front-nano3-black.webp?v=422c1ba9dc); }
-  .nano3:where([data-color="Red"]) .front { background-image: url(front-nano3-red.webp?v=422c1ba9dc); }
-  .nano4 .front { background-image: url(front-nano4.webp?v=422c1ba9dc); }
-  .nano4:where([data-color="Black"]) .front { background-image: url(front-nano4-black.webp?v=422c1ba9dc); }
-  .nano4:where([data-color="Purple"]) .front { background-image: url(front-nano4-purple.webp?v=422c1ba9dc); }
-  .nano4:where([data-color="Blue"]) .front { background-image: url(front-nano4-blue.webp?v=422c1ba9dc); }
-  .nano4:where([data-color="Green"]) .front { background-image: url(front-nano4-green.webp?v=422c1ba9dc); }
-  .nano4:where([data-color="Yellow"]) .front { background-image: url(front-nano4-yellow.webp?v=422c1ba9dc); }
-  .nano4:where([data-color="Orange"]) .front { background-image: url(front-nano4-orange.webp?v=422c1ba9dc); }
-  .nano4:where([data-color="Red"]) .front { background-image: url(front-nano4-red.webp?v=422c1ba9dc); }
-  .nano4:where([data-color="Pink"]) .front { background-image: url(front-nano4-pink.webp?v=422c1ba9dc); }
-  .nano5 .front { background-image: url(front-nano5.webp?v=422c1ba9dc); }
-  .nano5:where([data-color="Black"]) .front { background-image: url(front-nano5-black.webp?v=422c1ba9dc); }
-  .nano5:where([data-color="Purple"]) .front { background-image: url(front-nano5-purple.webp?v=422c1ba9dc); }
-  .nano5:where([data-color="Blue"]) .front { background-image: url(front-nano5-blue.webp?v=422c1ba9dc); }
-  .nano5:where([data-color="Green"]) .front { background-image: url(front-nano5-green.webp?v=422c1ba9dc); }
-  .nano5:where([data-color="Yellow"]) .front { background-image: url(front-nano5-yellow.webp?v=422c1ba9dc); }
-  .nano5:where([data-color="Orange"]) .front { background-image: url(front-nano5-orange.webp?v=422c1ba9dc); }
-  .nano5:where([data-color="Red"]) .front { background-image: url(front-nano5-red.webp?v=422c1ba9dc); }
-  .nano5:where([data-color="Pink"]) .front { background-image: url(front-nano5-pink.webp?v=422c1ba9dc); }
+  .fourth:where([data-color="Black/Red"]) .front { background-image: url(front4-red.webp?v=0acebcc8b5); }
+  .photo:where([data-color="Black/Red"]) .front { background-image: url(front-photo-red.webp?v=0acebcc8b5); }
+  .mini:where([data-color="Gold"]) .front { background-image: url(front-mini-gold.webp?v=0acebcc8b5); }
+  .mini:where([data-color="Blue"]) .front { background-image: url(front-mini-blue.webp?v=0acebcc8b5); }
+  .mini:where([data-color="Pink"]) .front { background-image: url(front-mini-pink.webp?v=0acebcc8b5); }
+  .mini:where([data-color="Green"]) .front { background-image: url(front-mini-green.webp?v=0acebcc8b5); }
+  .mini2:where([data-color="Blue"]) .front { background-image: url(front-mini2-blue.webp?v=0acebcc8b5); }
+  .mini2:where([data-color="Pink"]) .front { background-image: url(front-mini2-pink.webp?v=0acebcc8b5); }
+  .mini2:where([data-color="Green"]) .front { background-image: url(front-mini2-green.webp?v=0acebcc8b5); }
+  .fifth:where([data-color="Black"]) .front { background-image: url(front5-black.webp?v=0acebcc8b5); }
+  .fifth:where([data-color="Black/Red"]) .front { background-image: url(front5-red.webp?v=0acebcc8b5); }
+  .nano:where([data-color="Black"]) .front { background-image: url(front-nano-black.webp?v=0acebcc8b5); }
+  .nano2 .front { background-image: url(front-nano2.webp?v=0acebcc8b5); }
+  .nano2:where([data-color="Blue"]) .front { background-image: url(front-nano2-blue.webp?v=0acebcc8b5); }
+  .nano2:where([data-color="Green"]) .front { background-image: url(front-nano2-green.webp?v=0acebcc8b5); }
+  .nano2:where([data-color="Pink"]) .front { background-image: url(front-nano2-pink.webp?v=0acebcc8b5); }
+  .nano2:where([data-color="Black"]) .front { background-image: url(front-nano2-black.webp?v=0acebcc8b5); }
+  .nano2:where([data-color="Red"]) .front { background-image: url(front-nano2-red.webp?v=0acebcc8b5); }
+  .sixth:where([data-color="Black"]:not(.seventh, .nano3, .nano4, .nano5)) .front { background-image: url(front6-black.webp?v=0acebcc8b5); }
+  .seventh:where([data-color="Silver"]) .front { background-image: url(front6.webp?v=0acebcc8b5); } /* they look the same */
+  .nano3 .front { background-image: url(front-nano3.webp?v=0acebcc8b5); }
+  .nano3:where([data-color="Blue"]) .front { background-image: url(front-nano3-blue.webp?v=0acebcc8b5); }
+  .nano3:where([data-color="Green"]) .front { background-image: url(front-nano3-green.webp?v=0acebcc8b5); }
+  .nano3:where([data-color="Pink"]) .front { background-image: url(front-nano3-pink.webp?v=0acebcc8b5); }
+  .nano3:where([data-color="Black"]) .front { background-image: url(front-nano3-black.webp?v=0acebcc8b5); }
+  .nano3:where([data-color="Red"]) .front { background-image: url(front-nano3-red.webp?v=0acebcc8b5); }
+  .nano4 .front { background-image: url(front-nano4.webp?v=0acebcc8b5); }
+  .nano4:where([data-color="Black"]) .front { background-image: url(front-nano4-black.webp?v=0acebcc8b5); }
+  .nano4:where([data-color="Purple"]) .front { background-image: url(front-nano4-purple.webp?v=0acebcc8b5); }
+  .nano4:where([data-color="Blue"]) .front { background-image: url(front-nano4-blue.webp?v=0acebcc8b5); }
+  .nano4:where([data-color="Green"]) .front { background-image: url(front-nano4-green.webp?v=0acebcc8b5); }
+  .nano4:where([data-color="Yellow"]) .front { background-image: url(front-nano4-yellow.webp?v=0acebcc8b5); }
+  .nano4:where([data-color="Orange"]) .front { background-image: url(front-nano4-orange.webp?v=0acebcc8b5); }
+  .nano4:where([data-color="Red"]) .front { background-image: url(front-nano4-red.webp?v=0acebcc8b5); }
+  .nano4:where([data-color="Pink"]) .front { background-image: url(front-nano4-pink.webp?v=0acebcc8b5); }
+  .nano5 .front { background-image: url(front-nano5.webp?v=0acebcc8b5); }
+  .nano5:where([data-color="Black"]) .front { background-image: url(front-nano5-black.webp?v=0acebcc8b5); }
+  .nano5:where([data-color="Purple"]) .front { background-image: url(front-nano5-purple.webp?v=0acebcc8b5); }
+  .nano5:where([data-color="Blue"]) .front { background-image: url(front-nano5-blue.webp?v=0acebcc8b5); }
+  .nano5:where([data-color="Green"]) .front { background-image: url(front-nano5-green.webp?v=0acebcc8b5); }
+  .nano5:where([data-color="Yellow"]) .front { background-image: url(front-nano5-yellow.webp?v=0acebcc8b5); }
+  .nano5:where([data-color="Orange"]) .front { background-image: url(front-nano5-orange.webp?v=0acebcc8b5); }
+  .nano5:where([data-color="Red"]) .front { background-image: url(front-nano5-red.webp?v=0acebcc8b5); }
+  .nano5:where([data-color="Pink"]) .front { background-image: url(front-nano5-pink.webp?v=0acebcc8b5); }
   .modelled .front { background: none; filter: none; }
   .stage:not(.modelled) .body { visibility: hidden; }
 
@@ -261,23 +265,45 @@ try {
 <div class="spoken" role="status"></div>
 </main>
 <script type="module">
-  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, changeModel, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, releaseAll, rotate, rowsOf, sayingOf, setCable, setEarphones, setLocked, tick, titleOf, tuned } from './ipod.js?v=422c1ba9dc';
-  import * as grayScreen from './screen.js?v=422c1ba9dc';
-  import * as colorScreen from './screen5.js?v=422c1ba9dc';
-  import { createBody, outOf, pluggedAt } from './body.js?v=422c1ba9dc';
-  import { PANEL, createPanel } from './panel.js?v=422c1ba9dc';
-  import { createPress } from './press.js?v=422c1ba9dc';
-  import { createSound } from './sound.js?v=422c1ba9dc';
-  import { applyTuning, tuning } from './tuning.js?v=422c1ba9dc';
-  import { createTilt } from './tilt.js?v=422c1ba9dc';
-  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=422c1ba9dc';
-  import { LAYOUT } from './model.js?v=422c1ba9dc';
-  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=422c1ba9dc';
-  import { NAME } from './brands.js?v=422c1ba9dc';
-  import { COLOR, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, IS_MINI, IS_NANO_3, IS_PHOTO, MODELS, SHOWN, canTurnInto, colorKeyOf, setColor } from './generation.js?v=422c1ba9dc';
-  import { ASIDE, JACK_X } from './ports.js?v=422c1ba9dc';
-  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=422c1ba9dc';
-  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=422c1ba9dc';
+  import { SEARCH_KEYS, VERSIONS, buttonDown, buttonUp, cableMessage, changeLibrary, changeModel, createIpod, current, isAudible, SIZES, isPlain, noteOf, nowPlaying, pathOf, releaseAll, rotate, rowsOf, sayingOf, setCable, setEarphones, setLocked, takeOver, tick, titleOf, tuned } from './ipod.js?v=0acebcc8b5';
+  import * as grayScreen from './screen.js?v=0acebcc8b5';
+  import * as colorScreen from './screen5.js?v=0acebcc8b5';
+  import { createBody, outOf, pluggedAt } from './body.js?v=0acebcc8b5';
+  import { loadAfresh } from './afresh.js?v=0acebcc8b5';
+  import { library } from './library.js?v=0acebcc8b5';
+  import { PANEL, createPanel } from './panel.js?v=0acebcc8b5';
+  import { createPress } from './press.js?v=0acebcc8b5';
+  import { createSound } from './sound.js?v=0acebcc8b5';
+  import { applyTuning, tuning } from './tuning.js?v=0acebcc8b5';
+  import { createTilt } from './tilt.js?v=0acebcc8b5';
+  import { DEGREES_PER_COUNT, createWheel } from './wheel.js?v=0acebcc8b5';
+  import { LAYOUT } from './model.js?v=0acebcc8b5';
+  import { CLEAR, PLUGS, carried, createCord, placeOn, seen as seenNode, skinOf } from './cords.js?v=0acebcc8b5';
+  import { NAME } from './brands.js?v=0acebcc8b5';
+  import { COLOR, GENERATION, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, IS_MINI, IS_NANO_3, IS_PHOTO, MODELS, SHOWN, canTurnInto, colorKeyOf, setColor } from './generation.js?v=0acebcc8b5';
+  import { ASIDE, JACK_X } from './ports.js?v=0acebcc8b5';
+  import { CLIENT_ID, createPlayer, loadLibrary, ownApp, resume, signIn, signOut } from './spotify.js?v=0acebcc8b5';
+  import { BODY, LCD, axes, pointOnFront, seenAt, shortestTurn } from './view.js?v=0acebcc8b5';
+
+  // Browsers keep what a module has outside of all braces for as long as the page is open. These let a run that has ended go.
+  {
+  // Storage can be blocked or hold something broken; the page then works with defaults.
+  const saved = (() => { try { return JSON.parse(localStorage.getItem('ipod-1g')) ?? {}; } catch { return {}; } })();
+  const save = (change) => {
+    Object.assign(saved, change);
+    try { localStorage.setItem('ipod-1g', JSON.stringify(saved)); } catch { /* not saved */ }
+  };
+
+  // For another model this script and its modules run again, on the same page. The run before hands over what goes on, such as the music, and ends.
+  const before = globalThis.leave?.();
+  const kept = before?.kept ?? { title: document.title, main: document.querySelector('main').cloneNode(true), sound: createSound(), spotify: null, spotifyPressed: null };
+  const over = new AbortController(); // ends this run
+  const { signal } = over;
+  if (before) {
+    document.documentElement.className = CLASSES[SHOWN] ?? '';
+    document.documentElement.dataset.color = saved[colorKeyOf(SHOWN)] ?? ''; // as when the page loads
+    document.querySelector('main').replaceWith(kept.main.cloneNode(true));
+  }
 
   const { WIDTH, HEIGHT, draw } = HAS_COLOR ? colorScreen : grayScreen;
   const PIXELS_PER_SCROLL_COUNT = 12;
@@ -285,15 +311,9 @@ try {
   // How opaque each LCD shade is. The glass and its glow show through from the page behind.
   const LEVELS = { Normal: [0, 0.27, 0.54, 1], Darker: [0.12, 0.36, 0.7, 1], Lighter: [0, 0.15, 0.32, 0.6] };
 
-  // Storage can be blocked or hold something broken; the page then works with defaults.
-  const saved = (() => { try { return JSON.parse(localStorage.getItem('ipod-1g')) ?? {}; } catch { return {}; } })();
-  const save = (change) => {
-    Object.assign(saved, change);
-    try { localStorage.setItem('ipod-1g', JSON.stringify(saved)); } catch { /* not saved */ }
-  };
   applyTuning(saved.tuning);
   const versionKeyOf = (model) => (model === 1 ? 'version' : `version${model}`); // each model keeps its own
-  const title = document.title;
+  const { title, sound } = kept;
   const nameTitle = () => { document.title = IS_PHOTO || IS_MINI || HAS_JACK_BELOW ? title.replace('first generation', GENERATIONS[MODELS.indexOf(SHOWN)].toLowerCase()) : title.replace('first', ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'][GENERATION - 1]); };
   nameTitle();
   if (HAS_DOCK) { // its cable goes in at the bottom
@@ -310,10 +330,11 @@ try {
   document.body.style.setProperty('--aside', ASIDE);
   document.body.style.setProperty('--jack', JACK_X);
 
-  const ipod = createIpod(VERSIONS.includes(saved[versionKeyOf(SHOWN)]) ? saved[versionKeyOf(SHOWN)] : undefined);
-  const sound = createSound();
+  const version = VERSIONS.includes(saved[versionKeyOf(SHOWN)]) ? saved[versionKeyOf(SHOWN)] : undefined;
+  const ipod = before ? takeOver(before.ipod, before.path, before.library, version) : createIpod(version);
+  if (before) sound.changeCase(SHOWN);
   // Like Apple's web version, start with the light on when the computer is in dark mode.
-  if (matchMedia('(prefers-color-scheme: dark)').matches) Object.assign(ipod, { lit: true, litSeconds: Infinity }).settings.backlight = 'Always On';
+  if (!before && matchMedia('(prefers-color-scheme: dark)').matches) Object.assign(ipod, { lit: true, litSeconds: Infinity }).settings.backlight = 'Always On';
   const canvas = document.querySelector('#lcd');
   Object.assign(canvas, { width: WIDTH, height: HEIGHT });
   const status = document.querySelector('.spoken');
@@ -376,6 +397,7 @@ try {
   const drawBody = () => { waiting ||= requestAnimationFrame(paintBody); };
   function paintBody() {
     waiting = 0;
+    if (signal.aborted) return;
     // These are heard as they arrive and as they leave, not as they set out. In between, nothing changes.
     for (const part of ['hold', 'cable', 'earphones']) if (pose[part] > 0.9 || pose[part] < 0.75) sound.touch(part, pose[part] > 0.9);
     const box = stage.getBoundingClientRect();
@@ -402,9 +424,31 @@ try {
     paintBody(); // before it shows, so that nothing flashes
     const showModel = (isShown) => { stage.classList.toggle('modelled', isShown); aim(); };
     showModel(true);
+    showChange();
     bodyCanvas.addEventListener('webglcontextlost', () => showModel(false));
     bodyCanvas.addEventListener('webglcontextrestored', () => showModel(true));
-  }).catch((error) => console.warn('3D model not shown:', error.message));
+  }).catch((error) => {
+    showChange();
+    console.warn('3D model not shown:', error.message);
+  });
+
+  // The model before stays in sight as a picture until this one can be drawn, and then fades.
+  if (before?.picture) stage.classList.add('changing');
+  function showChange() {
+    stage.classList.remove('changing');
+    if (!before?.picture) return;
+    before.picture.style.opacity = 0;
+    setTimeout(() => before.picture.remove(), isStill() ? 0 : 400);
+  }
+  function takePicture() {
+    const box = bodyCanvas.getBoundingClientRect();
+    const picture = Object.assign(document.createElement('canvas'), { className: 'before', width: Math.round(box.width * devicePixelRatio), height: Math.round(box.height * devicePixelRatio) });
+    Object.assign(picture.style, { left: `${box.left + scrollX}px`, top: `${box.top + scrollY}px`, width: `${box.width}px`, height: `${box.height}px`, filter: getComputedStyle(bodyCanvas).filter });
+    paintBody(); // the browser lets go of the last drawing once it is on the screen
+    picture.getContext('2d').drawImage(bodyCanvas, 0, 0, picture.width, picture.height);
+    document.body.append(picture);
+    return picture;
+  }
 
   const same = (a, b) => Math.abs(a.pitch - b.pitch) < 0.01 && Math.abs(shortestTurn(a.yaw, b.yaw)) < 0.01;
   function turnTo(yaw, pitch) {
@@ -434,7 +478,7 @@ try {
       if (next.yaw === tilt.yaw && next.pitch === tilt.pitch) return;
       tilt = next;
       aim();
-    });
+    }, { signal });
   }
   // iPhones and iPads ask first, and only right after a touch.
   let isTiltAsked = false;
@@ -445,13 +489,14 @@ try {
     const answer = await DeviceOrientationEvent.requestPermission().catch(() => 'unanswered');
     if (answer === 'denied') act(() => { simulator.tilt = false; });
     if (answer === 'unanswered') isTiltAsked = false;
-  }, { capture: true });
+  }, { capture: true, signal });
 
   // Where the moving parts are, and how many milliseconds each takes from one end to the other.
   const TRAVEL_MS = { hold: 110, light: 180, awake: 250, cable: 550, earphones: 550, painted: 900 };
   const presses = Object.fromEntries(['menu', 'next', 'play', 'previous', 'select'].map((name) => [name, createPress()]));
   const goal = { turned: 0, ...Object.fromEntries([...Object.keys(TRAVEL_MS), ...Object.keys(presses)].map((part) => [part, 0])) };
   goal.painted = 1;
+  Object.assign(goal, before?.goal); // the same things are plugged in and switched on
   const pose = { ...goal, lean: [0, 0], loose: {} };
   const WHEEL_LAG_MS = 25; // the wheel has weight: it follows the finger a moment late
   let moving = 0;
@@ -539,7 +584,8 @@ try {
     if (cordsMoved) drawBody();
     return skins;
   }
-  let earphones = false;
+  let earphones = before?.earphones ?? false;
+  if (earphones) setEarphones(ipod, true);
   const isIn = (name) => (name === 'cable' ? ipod.cable !== null : earphones);
   const plugIn = (name, isPlugged) => act(() => { if (name === 'cable') setCable(ipod, isPlugged); else setEarphones(ipod, earphones = isPlugged); });
   const PULLED_MM = 6; // let go nearer than this, and it goes back in
@@ -701,16 +747,16 @@ try {
         changeModel(ipod, model, saved[colorKeyOf(model)], saved[versionKeyOf(model)]);
         nameTitle();
         document.documentElement.className = CLASSES[model];
-        sound.changeCase();
+        sound.changeCase(SHOWN);
         repaint();
-      } else location.reload();
+      } else becomeAnother();
     }
     if (request?.color && request.color !== COLOR) {
       save({ [colorKeyOf(SHOWN)]: request.color });
       setColor(request.color);
       repaint();
     }
-    if (request?.spotify) spotifyPressed();
+    if (request?.spotify) kept.spotifyPressed();
     if (request?.ownApp) location.assign('own-app.html');
     if (request?.copy) copyValues(current(ipod));
     if (request?.size) {
@@ -725,11 +771,29 @@ try {
       save({ density: simulator.density });
       if (simulator.size === 'Actual Size') resize();
     }
-    const kept = { [versionKeyOf(SHOWN)]: ipod.version, size: simulator.size, tilt: simulator.tilt, tuning: { ...tuning } };
-    if (Object.keys(kept).some((name) => JSON.stringify(kept[name]) !== JSON.stringify(saved[name]))) save(kept);
+    const chosen = { [versionKeyOf(SHOWN)]: ipod.version, size: simulator.size, tilt: simulator.tilt, tuning: { ...tuning } };
+    if (Object.keys(chosen).some((name) => JSON.stringify(chosen[name]) !== JSON.stringify(saved[name]))) save(chosen);
     card.hidden = current(ipod).control?.key !== 'density';
     for (const caption of document.querySelectorAll('.caption')) caption.classList.toggle('off', (caption.id === 'unplug') !== Boolean(cableMessage(ipod)));
   }
+  let changes = 0;
+  async function becomeAnother() {
+    const change = ++changes;
+    try {
+      const address = await loadAfresh(document.querySelector('script[type=module]').textContent);
+      if (change === changes) await import(address);
+    } catch (error) {
+      console.warn('Loading the page again:', error.message);
+      location.reload();
+    }
+  }
+  globalThis.leave = () => {
+    letGo();
+    const picture = isModelled() ? takePicture() : null;
+    over.abort();
+    bodyCanvas.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext(); // browsers allow only a few
+    return { kept, ipod, path: pathOf(ipod), library, view, goal, earphones, last, picture };
+  };
   async function copyValues(screen) {
     try {
       await navigator.clipboard.writeText(JSON.stringify(tuning, null, 2));
@@ -757,8 +821,8 @@ try {
     if (status.textContent !== spoken) status.textContent = spoken;
     const song = ipod.queue && nowPlaying(ipod);
     const playing = { song, seconds: ipod.queue?.seconds, audible: isAudible(ipod), volume: ipod.volume, clicks: ipod.clicks };
-    const loading = [sound.update(playing), spotify?.update(playing)].some(Boolean) && ipod.queue;
-    if (spotify) linkSong(song);
+    const loading = [sound.update(playing), kept.spotify?.update(playing)].some(Boolean) && ipod.queue;
+    if (kept.spotify) linkSong(song);
     if (loading) ipod.queue.wait = Math.max(ipod.queue.wait, 0.1);
   }
 
@@ -779,9 +843,8 @@ try {
     move({});
   }
 
-  for (const event of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(event, () => { sound.unlock(); spotify?.unlock(); }, { capture: true });
+  for (const event of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(event, () => { sound.unlock(); kept.spotify?.unlock(); }, { capture: true, signal });
 
-  let spotify = null;
   // The song on the screen is a link to Spotify, underlined under a mouse. Nothing else says so.
   const songLink = document.querySelector('#song');
   const canHover = matchMedia('(hover: hover)');
@@ -798,27 +861,29 @@ try {
   songLink.addEventListener('click', (event) => {
     if (event.detail && Math.hypot(event.clientX - pressedAt[0], event.clientY - pressedAt[1]) > 8) event.preventDefault(); // it turned the player
   });
-  let spotifyPressed;
+  // Once connected, the player goes on for every model. These two reach the one that is shown.
+  kept.fill = (songs) => act(() => changeLibrary(ipod, songs));
+  kept.hearPlaying = (playing) => { if (ipod.queue) ipod.queue.playing = playing; };
   async function connectSpotify() {
     const state = simulator.spotify = { connected: false, ownApp: Boolean(ownApp()), note: 'Play your own songs here. Needs Spotify Premium.' };
     const tell = (text) => { state.note = text; };
-    spotifyPressed = () => {
+    kept.spotifyPressed = () => {
       if (!state.connected) return signIn().catch(() => tell('This browser cannot connect.'));
       signOut();
       location.reload();
     };
     if (location.hostname === 'localhost') { // Spotify accepts only the number
-      spotifyPressed = () => {};
+      kept.spotifyPressed = () => {};
       return tell('Open this page at 127.0.0.1 to use Spotify.');
     }
     try {
       if (!(state.connected = await resume())) return;
       tell('Getting your songs...');
-      const onChange = (playing) => { if (ipod.queue) ipod.queue.playing = playing; };
-      const [library, player] = await Promise.all([loadLibrary(tell), createPlayer({ name: NAME, onChange, onProblem: tell })]);
-      act(() => changeLibrary(ipod, library));
-      spotify = player;
-      tell(`Liked songs: ${library.songs.length}. Playlists: ${library.playlists.length}.`);
+      const onChange = (playing) => kept.hearPlaying(playing);
+      const [songs, player] = await Promise.all([loadLibrary(tell), createPlayer({ name: NAME, onChange, onProblem: tell })]);
+      kept.fill(songs);
+      kept.spotify = player;
+      tell(`Liked songs: ${songs.songs.length}. Playlists: ${songs.playlists.length}.`);
     } catch (error) {
       tell(error.message);
     }
@@ -832,7 +897,16 @@ try {
     move({ turned });
   }
 
-  const act = (run) => { run(); render(); };
+  // Whatever happens, the clock is brought up to date first. If it were late, the song would jump back to it.
+  let last = before?.last ?? performance.now();
+  function act(run) {
+    const now = performance.now();
+    const passed = (now - last) / 1000;
+    last = now;
+    tick(ipod, passed);
+    run?.();
+    render();
+  }
   const buttons = Object.fromEntries([...document.querySelectorAll('[data-button]')].map((element) => [element.dataset.button, element]));
 
   // Select goes down a little more on the side under the finger.
@@ -953,53 +1027,54 @@ try {
     keysDown.set(event.key, button);
     if (button === 'select') leanTo([0, 0]);
     down(button);
-  });
+  }, { signal });
   addEventListener('keyup', (event) => {
     const button = keysDown.get(event.key);
     if (!button) return;
     event.preventDefault();
     keysDown.delete(event.key);
     up(button);
-  });
+  }, { signal });
 
   const hold = document.querySelector('#hold');
+  hold.setAttribute('aria-checked', ipod.locked);
   onPress(hold, () => act(() => {
     setLocked(ipod, !ipod.locked);
     hold.setAttribute('aria-checked', ipod.locked);
     move({ hold: Number(ipod.locked) });
   }));
   stage.addEventListener('contextmenu', (event) => event.preventDefault());
-  addEventListener('blur', letGo);
+  addEventListener('blur', letGo, { signal });
 
   // Safari and Firefox do not offer this.
   navigator.getBattery?.().then((battery) => {
     const update = () => act(() => {
       ipod.battery = { level: battery.level, charging: battery.charging };
     });
-    battery.addEventListener('levelchange', update);
-    battery.addEventListener('chargingchange', update);
-    update();
+    battery.addEventListener('levelchange', update, { signal });
+    battery.addEventListener('chargingchange', update, { signal });
+    if (!signal.aborted) update();
   }).catch(() => {});
 
   // As many pictures a second as the software draws, or fewer while nothing moves, which spares a phone's battery.
   const [MOVING_MS, RESTING_MS, MOVES_MS] = [1000 / Math.min(PANEL.redraws, 60), 30, 250];
-  let last = performance.now();
   (function run() {
+    if (signal.aborted) return;
     const now = performance.now();
     try {
-      act(() => tick(ipod, (now - last) / 1000));
+      act();
     } finally { // an error must not stop the clock
-      last = now;
       setTimeout(run, now - changed < MOVES_MS ? Math.max(MOVING_MS - (performance.now() - now), 4) : RESTING_MS);
     }
   })();
 
-  if (CLIENT_ID) connectSpotify();
-  addEventListener('resize', resize);
+  if (CLIENT_ID && !before) connectSpotify();
+  addEventListener('resize', resize, { signal });
   resize();
-  turnTo(0, 0);
+  turnTo(before?.view.yaw ?? 0, before?.view.pitch ?? 0);
   render();
   paintScreen();
+  }
 </script>
 </body>
 </html>

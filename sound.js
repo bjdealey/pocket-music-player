@@ -1,10 +1,10 @@
 // Plays streamed previews where a song has one, a small made-up tune where it does not, and the noises of the case.
-import { SHOWN } from './generation.js?v=422c1ba9dc';
-import { noisesOf, samplesOf } from './noises.js?v=422c1ba9dc';
+import { SHOWN } from './generation.js?v=0acebcc8b5';
+import { noisesOf, samplesOf } from './noises.js?v=0acebcc8b5';
 
 const SCALE = [0, 2, 4, 7, 9];
 const CHORDS = [0, 9, 5, 7];
-const AHEAD_SECONDS = 1.5; // hidden tabs only wake once a second
+const AHEAD_SECONDS = 5; // hidden tabs only wake once a second, and a phone may need a few to load another model
 const DRIFT_SECONDS = 0.25;
 const PREVIEW_DRIFT_SECONDS = 0.5;
 
@@ -48,6 +48,7 @@ export function createSound() {
   let buffers = {};
   const isDown = {}; // the parts that are pressed, switched on or plugged in
   let previewSong = null;
+  let hasDrifted = false;
   const preview = typeof Audio === 'undefined' ? null : new Audio();
   preview?.addEventListener('durationchange', () => {
     if (Number.isFinite(preview.duration)) previewSong.seconds = preview.duration;
@@ -70,7 +71,13 @@ export function createSound() {
       preview.pause();
       return false;
     }
-    if (Math.abs(preview.currentTime - seconds) > PREVIEW_DRIFT_SECONDS) preview.currentTime = seconds;
+    // While a script runs, browsers do not move currentTime on, so after a long one a song that plays seems late. It jumps only if a new look says the same.
+    const drifts = Math.abs(preview.currentTime - seconds) > PREVIEW_DRIFT_SECONDS;
+    if (drifts && !preview.paused && !hasDrifted) setTimeout(() => { hasDrifted = true; });
+    else {
+      if (drifts) preview.currentTime = seconds;
+      hasDrifted = false;
+    }
     if (preview.readyState < HTMLMediaElement.HAVE_FUTURE_DATA && !preview.ended) return true;
     if (preview.paused && !preview.ended) preview.play().catch(() => {}); // refused until the first click or key press
     return false;
@@ -124,9 +131,9 @@ export function createSound() {
   }
 
   return {
-    // The model shown is another one now.
-    changeCase() {
-      [noises, buffers] = [noisesOf(SHOWN), {}];
+    // The model shown is another one now. This may be told by modules that have loaded again since, so it is named.
+    changeCase(model) {
+      [noises, buffers] = [noisesOf(model), {}];
     },
     // Browsers allow sound only after a click or key press, so call this from one.
     unlock() {

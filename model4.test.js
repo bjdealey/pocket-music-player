@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":4}' }, configurable: true });
-const { LAYOUT, buildParts } = await import('./model.js?v=422c1ba9dc');
-const { HOLD_TRAVEL_MM, SLOT } = await import('./ports.js?v=422c1ba9dc');
-const { VERSIONS, buttonDown, buttonUp, createIpod, current, press, rowsOf, switchVersion, tick } = await import('./ipod.js?v=422c1ba9dc');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=422c1ba9dc');
-const { BODY } = await import('./view.js?v=422c1ba9dc');
+const { LAYOUT, buildParts } = await import('./model.js?v=0acebcc8b5');
+const { HOLD_TRAVEL_MM, SLOT } = await import('./ports.js?v=0acebcc8b5');
+const { VERSIONS, buttonDown, buttonUp, createIpod, current, press, rowsOf, switchVersion, tick } = await import('./ipod.js?v=0acebcc8b5');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=0acebcc8b5');
+const { BODY } = await import('./view.js?v=0acebcc8b5');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const bounds = (...names) => [0, 1, 2].map((axis) => {

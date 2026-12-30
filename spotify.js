@@ -1,7 +1,7 @@
 // Plays the listener's own Spotify songs. Needs Spotify Premium, and a listener whom the app's owner has added on Spotify's
 // site. Anyone else can use a Spotify app of their own: own-app.html.
 // Spotify's audio may not be mixed with other sound, so sound.js stays silent while it plays.
-import { groupBy, sortedByTitle } from './library.js?v=422c1ba9dc';
+import { groupBy, sortedByTitle } from './library.js?v=0acebcc8b5';
 
 // From developer.spotify.com/dashboard. Not a secret: every visitor's browser sends it. Empty hides everything about Spotify.
 export const CLIENT_ID = 'b3cba2a6e8994eec849cd17ead0592b0';
@@ -10,7 +10,7 @@ const ACCOUNTS = 'https://accounts.spotify.com';
 const API = 'https://api.spotify.com/v1';
 const STORED = 'ipod-1g-spotify';
 const STORED_APP = 'ipod-1g-spotify-app';
-const STORED_LIBRARY = 'ipod-1g-spotify-library'; // { at, liked, playlists }, because every change of model or color loads the page again
+const STORED_LIBRARY = 'ipod-1g-spotify-library'; // { at, liked, playlists }, so that loading the page again does not ask for them again
 const STORED_WAIT = 'ipod-1g-spotify-wait'; // when Spotify may be asked again
 const LIBRARY_FRESH_MS = 3600000;
 const MOST_SONGS = 1000; // shortcut: newest liked songs, and first songs of a playlist; raise it if someone needs more

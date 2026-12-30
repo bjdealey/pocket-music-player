@@ -1,10 +1,10 @@
 // What the sixth and seventh generations' screens show: menus on its left half, tilted covers, Cover Flow, and gray-blue screens for messages.
 // screen5.js draws the rest. Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-6g-spec.md.
-import { coverOf } from './covers.js?v=422c1ba9dc';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=422c1ba9dc';
-import { IS_NANO_5, IS_CURVED, IS_SEVENTH } from './generation.js?v=422c1ba9dc';
-import { nowPlaying, rowsOf, rowsShown, songsWithCovers } from './ipod.js?v=422c1ba9dc';
-import { LIGHT, measure } from './smooth.js?v=422c1ba9dc';
+import { coverOf } from './covers.js?v=0acebcc8b5';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=0acebcc8b5';
+import { IS_NANO_5, IS_CURVED, IS_SEVENTH } from './generation.js?v=0acebcc8b5';
+import { nowPlaying, rowsOf, rowsShown, songsWithCovers } from './ipod.js?v=0acebcc8b5';
+import { LIGHT, measure } from './smooth.js?v=0acebcc8b5';
 
 const BOLD = 2.4; // of the second set of letters
 const styled = (size, weight = BOLD) => ({ size, weight, face: 'plain' });
