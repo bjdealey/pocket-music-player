@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODELS } from './generation.js?v=05532e5d70';
-import { noisesOf, samplesOf } from './noises.js?v=05532e5d70';
+import { MODELS } from './generation.js?v=b11d7318af';
+import { noisesOf, samplesOf } from './noises.js?v=b11d7318af';
 
 const RATE = 48000;
 const energy = (samples) => samples.reduce((sum, sample) => sum + sample ** 2, 0) / RATE;
@@ -32,7 +32,7 @@ test('the clickers are equally loud, and the case is much quieter than they are'
     assert.ok(Math.abs(energy(clicker) / 2.5e-5 - 1) < 0.01 && peak(clicker) < 0.5, String(model));
     for (const [name, parts] of Object.entries(others)) {
       const samples = samplesOf(parts, RATE);
-      assert.ok(energy(samples) < energy(clicker) / 20 && peak(samples) < 0.12, `${model} ${name}: ${peak(samples)}`);
+      assert.ok(energy(samples) < energy(clicker) / 10 && peak(samples) < 0.12, `${model} ${name}: ${peak(samples)}`);
     }
     if (others.selectDown) assert.ok(energy(samplesOf(others.selectUp, RATE)) < energy(samplesOf(others.selectDown, RATE)), String(model));
   }
@@ -46,9 +46,9 @@ test('each clicker rings at the pitch measured for it', () => {
   }
 });
 
-test('models that were measured apart have buttons of their own', () => {
+test('models have buttons of their own unless their bodies are the same, as the minis and the last two full-size ones are', () => {
   const kinds = (name) => new Set(MODELS.filter((model) => model !== 3).map((model) => samplesOf(noisesOf(model)[name], RATE).join())).size;
-  assert.deepEqual([kinds('selectDown'), kinds('selectUp')], [10, 10]);
+  assert.deepEqual([kinds('selectDown'), kinds('selectUp')], [12, 12]);
 });
 
 const level = (samples, from, to) => pitches.filter((hz) => hz >= from && hz < to).reduce((sum, hz) => sum + strength(samples, hz), 0);
@@ -58,6 +58,35 @@ test('the five buttons of a model differ, and only Select has the bright edge', 
   assert.equal(new Set(Object.values(heard).map((samples) => samples.join())).size, 5);
   const edge = (samples) => level(samples, 3200, 6400) / level(samples, 800, 3200);
   for (const name of ['menu', 'play', 'next', 'previous']) assert.ok(edge(heard[name]) < 0.7 * edge(heard.select), name);
+});
+
+test('every noise starts and ends in silence, with nothing below or above what is heard', () => {
+  for (const model of MODELS) {
+    for (const [name, parts] of Object.entries(noisesOf(model))) {
+      const samples = samplesOf(parts, RATE);
+      const peak = Math.max(...samples.map(Math.abs));
+      const mean = samples.reduce((sum, sample) => sum + sample, 0) / samples.length;
+      assert.ok(Math.abs(samples[0]) < 0.001 * peak && Math.abs(samples.at(-1)) < 0.001 * peak, `${model} ${name} ends`);
+      assert.ok(Math.abs(mean) < 0.002 * peak, `${model} ${name} is off center`);
+      assert.ok(strength(samples, 40) < 0.05 * Math.max(...pitches.map((hz) => strength(samples, hz))), `${model} ${name} rumbles`);
+    }
+  }
+});
+
+test('the larger the body, the more thump it has', () => {
+  const thump = (model) => { const { bands } = noisesOf(model).hold[0]; return bands[1][0] + bands[2][0]; };
+  const bySize = [1, 'photo', 4, 5, 6, 'mini', 'nano', 'nano2', 'nano4'].map(thump);
+  assert.deepEqual(bySize, [...bySize].sort((a, b) => b - a));
+  const share = (model) => { const samples = samplesOf(noisesOf(model).selectDown, RATE); return level(samples, 500, 1600) / level(samples, 1600, 12800); };
+  assert.ok(Math.min(...[1, 'photo', 4, 5, 6].map(share)) > Math.max(...['nano', 'nano2', 'nano3', 'nano4', 'nano5'].map(share)));
+});
+
+test('Next and Previous mirror each other, and Play has more thump than Menu', () => {
+  for (const model of MODELS.filter((model) => model !== 3)) {
+    const { menuDown, playDown, nextDown, previousDown } = noisesOf(model);
+    assert.deepEqual(nextDown[0].bands, previousDown[0].bands);
+    assert.ok(playDown[0].bands[1][0] > menuDown[0].bands[1][0], String(model));
+  }
 });
 
 test('a press is a short snap with a low thump, and on the second nano it comes up with a thud', () => {

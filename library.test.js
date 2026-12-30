@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { groupBy, sortKey } from './library.js?v=05532e5d70';
+import { groupBy, sortKey } from './library.js?v=b11d7318af';
 
 test('names sort without articles or accents, with numbers last', () => {
   const names = ['99', 'Zebra', 'The Apple', 'Évora', 'Fig'];

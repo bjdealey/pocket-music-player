@@ -1,15 +1,15 @@
 // What only the upright screens of the fourth and the fifth nano show, for the sixth generation's software on it: the pictures under the main menu, songs and
 // albums on two lines, Now Playing on a cover as wide as the screen, the choices over it, About, and messages. screen5.js draws the rest.
 // Places and colors were measured in the screens of Apple's guide, and About's in a photo; see section 3 of docs/ipod-nano-4-spec.md.
-import { START_LOGO } from './brands.js?v=05532e5d70';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=05532e5d70';
-import { IS_NANO_5 } from './generation.js?v=05532e5d70';
-import { VISIBLE_SONGS, current, dateText, nowPlaying, rowsOf, songsWithCovers, storage, timeText } from './ipod.js?v=05532e5d70';
-import { stepsOf } from './nano5.js?v=05532e5d70';
-import { PHOTOS, photoAt } from './photos.js?v=05532e5d70';
-import { BAR_HIGH, LINE, ROW, TITLE, backdrop, pictureOf } from './screen6.js?v=05532e5d70';
-import { once } from './screennano3.js?v=05532e5d70';
-import { measure } from './smooth.js?v=05532e5d70';
+import { START_LOGO } from './brands.js?v=b11d7318af';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=b11d7318af';
+import { IS_NANO_5 } from './generation.js?v=b11d7318af';
+import { VISIBLE_SONGS, current, dateText, nowPlaying, rowsOf, songsWithCovers, storage, timeText } from './ipod.js?v=b11d7318af';
+import { stepsOf } from './nano5.js?v=b11d7318af';
+import { PHOTOS, photoAt } from './photos.js?v=b11d7318af';
+import { BAR_HIGH, LINE, ROW, TITLE, backdrop, pictureOf } from './screen6.js?v=b11d7318af';
+import { once } from './screennano3.js?v=b11d7318af';
+import { measure } from './smooth.js?v=b11d7318af';
 
 const PALE = [214, 215, 217];
 const GRAY = [120, 122, 126];
