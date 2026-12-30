@@ -48,6 +48,17 @@ const id3 = (frames: Buffer[], declared?: number) => {
   const body = join(...frames);
   return join(latin('ID3'), [3, 0, 0], syncsafe(declared ?? body.length), body);
 };
+// ID3v2.4 gives a frame's size as it gives the tag's, and parts the values of a text with NUL.
+const frame24 = (id: string, ...values: string[]) => {
+  const data = join([0], latin(values.join('\0')));
+  return join(latin(id), syncsafe(data.length), [0, 0], data);
+};
+const id3v24 = (frames: Buffer[]) => {
+  const body = join(...frames);
+  return join(latin('ID3'), [4, 0, 0], syncsafe(body.length), body);
+};
+/** So many names, each of its own. */
+const names = (count: number, from = 0) => Array.from({ length: count }, (_, i) => `n${from + i}`);
 const allFrames = (cover = COVER) => [
   textFrame('TIT2', TAGS.title),
   textFrame('TPE1', TAGS.artist),
@@ -574,6 +585,87 @@ describe('limits', () => {
       grown.writeUInt32BE(grown.readUInt32BE(start) + long.length - bytes.readUInt32BE(at), start);
     }
     await expect(read('Ages.m4a', grown)).resolves.toMatchObject({ ...TAGS, seconds: 0 });
+  });
+
+  // Each value is held against all before it: a small file of very many stops the app for seconds.
+  describe('very many tags', () => {
+    const title = `TITLE=${TAGS.title}`;
+    /** As many comment blocks, each with as many of one key. */
+    const blocks = (count: number, size: number, comment: (at: number) => string) =>
+      Array.from({ length: count }, (_, block) =>
+        comments(...Array.from({ length: size }, (_entry, at) => comment(block * size + at))),
+      );
+
+    test.each([
+      ['genres', 'TCON'],
+      ['composers', 'TCOM'],
+      ['artists', 'TPE1'],
+    ])('distinct %s, each in an ID3 frame of its own', async (_what, id) => {
+      const frames = names(20_000).map((name) => textFrame(id, name));
+      const tag = id3([textFrame('TIT2', TAGS.title), ...frames]);
+      await expect(read('Many.mp3', mp3(tag))).resolves.toMatchObject({ title: 'Many' });
+      expect(reported()).toEqual([{ code: 'tags-unreadable', format: 'mp3' }]);
+    });
+
+    test('a few in each of many ID3 frames, and what came before is kept', async () => {
+      const frames = names(900).map((name) =>
+        frame24('TCOM', ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((letter) => letter + name)),
+      );
+      const tag = id3v24([frame24('TIT2', TAGS.title), ...frames]);
+      await expect(read('Many.mp3', mp3(tag))).resolves.toMatchObject({ title: TAGS.title });
+      expect(reported()).toEqual([{ code: 'tags-unreadable', format: 'mp3' }]);
+    });
+
+    test.each(['TCON', 'TCOM'])('all in one ID3v2.4 frame: %s', async (id) => {
+      const tags = await read('Many.mp3', mp3(id3v24([frame24(id, ...names(20_000))])));
+      expect(tags.title).toBe('Many');
+      expect(reported()).toEqual([{ code: 'tags-unreadable', format: 'mp3' }]);
+    });
+
+    // The parser joins the names of each role as it reads the frame, before it tells of any.
+    test('a list of more people than a song has', async () => {
+      const frame = frame24('TIPL', 'engineer', names(1100).join(','));
+      await expect(read('Many.mp3', mp3(id3v24([frame])))).resolves.toMatchObject({
+        title: 'Many',
+      });
+      expect(reported()).toEqual([{ code: 'tags-unreadable', format: 'mp3' }]);
+    });
+
+    test.each(['GENRE', 'COMPOSER', 'ARTISTS'])(
+      'FLAC comments over several blocks, and what came before is kept: %s',
+      async (key) => {
+        const bytes = flac(allComments(), ...blocks(6, 1000, (at) => `${key}=n${at}`));
+        await expect(read('Many.flac', bytes)).resolves.toMatchObject({ title: TAGS.title });
+        expect(reported()).toEqual([{ code: 'tags-unreadable', format: 'flac' }]);
+      },
+    );
+
+    // A repeat adds nothing to the list, but is held against all of it too.
+    test('the same value over and over counts each time', async () => {
+      const repeats = blocks(6, 1000, () => 'GENRE=Folk');
+      const bytes = flac(...repeats, comments(title));
+      await expect(read('Many.flac', bytes)).resolves.toMatchObject({ title: 'Many' });
+      expect(reported()).toEqual([{ code: 'tags-unreadable', format: 'flac' }]);
+    });
+
+    // So the length of the texts counts as their number does.
+    test.each(['GENRE', 'ARTISTS'])(
+      'long ones are given up before there are so many: %s',
+      async (key) => {
+        const long = blocks(3, 900, (at) => `${key}=n${at}${'x'.repeat(500)}`);
+        const bytes = flac(comments(title), ...long);
+        await expect(read('Long.flac', bytes)).resolves.toMatchObject({ title: TAGS.title });
+        expect(reported()).toEqual([{ code: 'tags-unreadable', format: 'flac' }]);
+      },
+    );
+
+    test('as many as a file that is tagged in full could have are all read', async () => {
+      const many = comments(...names(1000).map((name) => `COMPOSER=${name}`));
+      const tags = await read('Full.flac', flac(many, comments(title)));
+      expect(tags).toMatchObject({ title: TAGS.title });
+      expect(tags.composer).toMatch(/^n0, n1, n2/);
+      expect(reported()).toEqual([]);
+    });
   });
 
   test('a long text is cut, so that it cannot fill the library', async () => {

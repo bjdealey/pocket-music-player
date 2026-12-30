@@ -2,7 +2,7 @@
 // is read of it is bounded (CONSTRAINTS.md, "Security and privacy"), and nothing here throws.
 import type { StoredSong } from '@pocket-music-player/shared';
 import { type File, type FileHandle, FileMode } from 'expo-file-system';
-import { getCover, type IAudioMetadata, parseFromTokenizer } from 'music-metadata';
+import { getCover, type IAudioMetadata, type IOptions, parseFromTokenizer } from 'music-metadata';
 import { AbstractRandomAccessTokenizer, EndOfStreamError } from 'strtok3';
 import { type Problem, reportProblem } from '../report';
 
@@ -15,6 +15,15 @@ export const MAX_COVER_BYTES = 20 * MB;
  * millions, even within MAX_TAG_BYTES: seconds to minutes of that, with the app standing still.
  */
 const MAX_CALLS = 50_000;
+/**
+ * How many entries one list of tags may have, how many all tags of a file together, and how long
+ * their texts may be together. A song tagged in full stays far below. The parser holds each new
+ * value against all before it, and joins the artists and each role of the people who took part anew
+ * with each one: over a small file of very many it takes seconds, with the app standing still.
+ */
+const MAX_LIST = 1000;
+const MAX_TAGS = 5000;
+const MAX_TAG_TEXT = 1_000_000;
 /** A title or a name is far shorter. The library and the page hold every song's. */
 const MAX_TEXT = 500;
 /** A week. A header that says more lies, and the stored library takes no number without end. */
@@ -142,6 +151,22 @@ async function flacCutShort(tokenizer: HandleTokenizer): Promise<boolean> {
 type Found = Pick<IAudioMetadata, 'common' | 'format' | 'quality'>;
 type Failure = Extract<Problem['code'], 'read-failed' | 'tags-unreadable'>;
 
+/**
+ * The parser's observer: hands what was found so far to `keep`, holds the file's tags to MAX_TAGS,
+ * and throws once their texts are too long together.
+ */
+function bounded(keep: (found: Found) => void): NonNullable<IOptions['observer']> {
+  let length = 0;
+  return ({ metadata, tag }) => {
+    keep(metadata);
+    // `maxMetadataEntries` bounds each list only. All of a file's tags together, repeats too, the
+    // collector bounds by a field of its own, which no option lowers. A test watches the field.
+    (metadata as unknown as { maxTotalEntries: number }).maxTotalEntries = MAX_TAGS;
+    if (tag.type === 'common' && typeof tag.value === 'string') length += tag.value.length;
+    if (length > MAX_TAG_TEXT) throw new Error('Too much text');
+  };
+}
+
 /** Reads the file as far as it goes: what was found, and what went wrong on the way. */
 async function parse(file: File, name: string): Promise<{ found?: Found; failure?: Failure }> {
   let handle: FileHandle | undefined;
@@ -160,10 +185,11 @@ async function parse(file: File, name: string): Promise<{ found?: Found; failure
       duration: size <= MAX_TAG_BYTES || name.toLowerCase().endsWith('.mp3'),
       estimateDuration: true,
       maxMemoryAllocation: MAX_TAG_BYTES,
+      maxMetadataEntries: MAX_LIST,
       // Keeps what has been found, should a later part of the file be broken.
-      observer: ({ metadata }) => {
+      observer: bounded((metadata) => {
         found = metadata;
-      },
+      }),
     });
     // A file that was given up on is not walked through again.
     if (!tokenizer.overLimit && (await flacCutShort(tokenizer))) failure = 'tags-unreadable';
