@@ -25,7 +25,7 @@ function side(paint) {
 
 // The band at each end gives the steel its dark lines along the edges.
 const fadedWall = ({ fade }) => {
-  fade([...Array(4).fill(FADED[0]), ...FADED, ...Array(4).fill('#7f838b')], 0, 0, SIZE, SIZE);
+  fade([...Array(4).fill(FADED[0]), ...FADED, '#c0c1c4', '#c0c1c4', '#bcbdc0', '#b2b3b6'], 0, 0, SIZE, SIZE);
   fade(['#33363d', '#33363d00'], 0, 0, 110, SIZE, true);
   fade(['#33363d00', '#33363d'], SIZE - 110, 0, 110, SIZE, true);
 };
@@ -40,8 +40,8 @@ export const paintRoom = () => [
     rect('#fff', 300, 440, 424, 210); // a light panel
   }),
   side(({ rect, fade }) => {
-    fade(['#77706a', '#8a837c', '#67615c'], 0, 0, SIZE, SIZE);
-    for (let x = 0; x < SIZE; x += 128) rect('#4a4541', x, 0, 4, SIZE);
+    fade(['#b3b0ac', '#bab7b2', '#a5a29d'], 0, 0, SIZE, SIZE); // light, as in the pictures of iPods that lie down
+    for (let x = 0; x < SIZE; x += 128) rect('#8d8984', x, 0, 4, SIZE);
     rect('#f1efea', 610, 300, 230, 300); // a sheet of paper
   }),
   side(fadedWall),

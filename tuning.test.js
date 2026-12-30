@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createIpod, current, press, rotate, rowsPerStep } from './ipod.js?v=fd957ea528';
-import { applyTuning, tuning } from './tuning.js?v=fd957ea528';
+import { createIpod, current, press, rotate, rowsPerStep } from './ipod.js?v=1e3d93bbcd';
+import { applyTuning, tuning } from './tuning.js?v=1e3d93bbcd';
 
 test('saved values apply; missing, broken and out-of-range ones use the default', (t) => {
   t.after(() => applyTuning());

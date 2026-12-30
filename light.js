@@ -1,5 +1,5 @@
 // How the light spreads over an aluminium front, measured in Apple's pictures from straight ahead (docs/ipod-look.md).
-import { HAS_METAL_FRONT, IS_BLACK, IS_CURVED, IS_MINI, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_SEVENTH } from './generation.js?v=fd957ea528';
+import { HAS_METAL_FRONT, IS_BLACK, IS_CURVED, IS_MINI, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_SEVENTH } from './generation.js?v=1e3d93bbcd';
 
 // Pairs of a place, from 0 at the left or top edge to 1 at the other, and what the light there is multiplied by.
 export const LIGHT = {
@@ -32,6 +32,15 @@ ${points.slice(1).map(([x, y], i) => `  y = mix(y, ${float(y)}, clamp((x - ${flo
   return y;
 }`;
 
-// From the front to the back, on a tube seen from the side.
-const BESIDE = [[0.02, 0.5], [0.06, 0.65], [0.12, 0.95], [0.2, 1.35], [0.3, 1.35], [0.42, 0.95], [0.5, 0.7], [0.6, 0.85], [0.72, 1.2], [0.85, 1.3], [0.92, 1.2], [0.98, 0.85]];
-export const SPREAD = model ? `${curve('beside', BESIDE)}\n${curve('across', LIGHT[model].across)}\n${curve('down', LIGHT[model].down)}\n` : '';
+// What a tube's rounded sides are multiplied by when it is turned: 0 is metal that faces left, 0.5 the viewer, 1 right.
+// Three turned views of the second nano, in Apple's strip, agree on it.
+const AROUND = [[0.089, 0.54], [0.156, 0.74], [0.222, 1.09], [0.278, 1.27], [0.333, 1.32], [0.389, 1.22], [0.439, 1.00], [0.478, 0.81], [0.511, 0.74], [0.533, 0.83], [0.578, 1.01], [0.622, 1.12], [0.667, 1.16], [0.722, 1.19], [0.778, 1.17], [0.844, 1.10], [0.911, 1.01]];
+// The curved nanos turned about 40 degrees, from the near side to the far one, and seen from the side, from the back to the front.
+const TURNED = { nano4: [[0.06, 0.51], [0.11, 0.73], [0.15, 0.71], [0.2, 0.75], [0.26, 0.82], [0.32, 0.84], [0.38, 0.91], [0.44, 0.95], [0.5, 0.99], [0.56, 1.01], [0.62, 1.02], [0.68, 1.05], [0.74, 1.08], [0.8, 1.18], [0.85, 1.28], [0.89, 1.33], [0.93, 1.33]],
+  nano5: [[0.03, 1.07], [0.07, 0.56], [0.11, 0.80], [0.15, 0.83], [0.2, 0.90], [0.26, 1.13], [0.32, 1.27], [0.38, 1.41], [0.44, 1.53], [0.5, 1.55], [0.56, 1.89], [0.62, 1.83], [0.68, 1.73], [0.74, 1.96], [0.8, 2.35], [0.85, 2.02], [0.89, 0.95], [0.93, 0.83], [0.97, 0.66]] };
+const BESIDE = { nano4: [[0.03, 0.66], [0.07, 0.33], [0.11, 0.64], [0.15, 0.91], [0.2, 1.14], [0.26, 1.07], [0.32, 0.84], [0.38, 0.56], [0.44, 0.58], [0.5, 0.71], [0.56, 1.18], [0.62, 1.48], [0.68, 1.81], [0.74, 1.56], [0.8, 0.89], [0.85, 0.61], [0.89, 0.49], [0.93, 0.33]],
+  nano5: [[0.03, 0.46], [0.07, 0.51], [0.11, 0.87], [0.15, 1.36], [0.2, 1.02], [0.26, 0.77], [0.32, 0.69], [0.38, 0.56], [0.44, 0.42], [0.5, 0.42], [0.56, 0.49], [0.62, 1.24], [0.68, 1.66], [0.74, 1.68], [0.8, 1.50], [0.85, 0.40], [0.89, 0.52], [0.93, 0.40]] };
+const curved = IS_CURVED && (IS_NANO_5 ? 'nano5' : 'nano4');
+export const SPREAD = model ? [['across', LIGHT[model].across], ['down', LIGHT[model].down],
+  ...(curved ? [['turnedLight', TURNED[curved]], ['sideLight', BESIDE[curved]]] : IS_MINI || IS_NANO_2 ? [['around', AROUND]] : [])]
+  .map(([name, points]) => `${curve(name, points)}\n`).join('') : '';
