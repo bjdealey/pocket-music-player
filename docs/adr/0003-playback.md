@@ -1,0 +1,29 @@
+# 0003: The app plays the music, with expo-audio's playlist
+
+Status: accepted. Date: 2026-12-30.
+
+## Context
+
+Music must go on from song to song with the phone locked, and answer the lock screen and headphones. The site plays in the page and counts time itself.
+
+## Decision
+
+The app owns the queue and plays it with `AudioPlaylist` from `expo-audio`, which goes on by itself, natively, on both systems. The page sends what the listener does and
+follows the app's clock. The system gets a window of the queue, not all of it, since iOS makes an item for each song at once.
+
+The invented songs are rendered to WAV files, so that there is one path for all music. The player's noises are short WAV files too, made in the page
+from the site's figures and played by a few ready `expo-audio` players, with a haptic tap.
+
+## Alternatives
+
+- **Playing in the page:** stops when the phone is locked.
+- **`react-native-track-player`:** made for this, but a third party's, and its last release (4.1.2, March 2026) is older than this React Native.
+- **One `AudioPlayer` and the next song from JavaScript:** a gap between songs, and risky in the background.
+- **Noises with Web Audio in the page:** it isn't certain how iOS mixes a web view's sound with the app's own.
+- **`react-native-audio-api` for the noises:** probably quicker, but a second audio engine to agree with the first. It's what to try if the noises are late.
+
+## Consequences
+
+- On iOS, going back a song makes the system's list again, with a short gap. The lock screen's "previous" goes to the song before, where the player's own button starts the song again first.
+- With one set of details for the lock screen, the app has to update them at each song. On a phone that is slow to wake the app, the old title can show for a moment.
+- Songs follow each other nearly without a gap, but nothing promises it.
