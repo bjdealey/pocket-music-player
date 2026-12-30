@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto';
 
 export type Operation = 'read' | 'empty' | 'write' | 'remove' | 'rename';
+type WriteOptions = { encoding?: string; append?: boolean };
 
 const files = new Map<string, string>();
 /** The folders that were made. The document and the cache folder are there from the start. */
@@ -107,16 +108,24 @@ export class File {
     return hash.update(this.content(), 'latin1').digest('hex');
   }
 
-  async write(written: string | Uint8Array, { encoding = 'utf8' } = {}): Promise<void> {
+  async write(written: string | Uint8Array, options?: WriteOptions): Promise<void> {
+    this.writeSync(written, options);
+  }
+
+  writeSync(written: string | Uint8Array, { encoding = 'utf8', append = false } = {}): void {
     const text = typeof written === 'string' ? written : Buffer.from(written).toString('latin1');
     const content = encoding === 'base64' ? atob(text) : text;
     needsFolder(this.uri);
-    step('empty', this.key);
-    files.set(this.key, '');
-    const room = disk.room - used();
-    for (const end of [Math.floor(content.length / 2), content.length]) {
+    const kept = append ? (files.get(this.key) ?? '') : '';
+    if (!append) {
+      step('empty', this.key);
+      files.set(this.key, '');
+    }
+    const all = kept + content;
+    const room = disk.room - used() + kept.length;
+    for (const end of [kept.length + Math.floor(content.length / 2), all.length]) {
       step('write', this.key);
-      files.set(this.key, content.slice(0, Math.max(0, Math.min(end, room))));
+      files.set(this.key, all.slice(0, Math.max(0, Math.min(end, room))));
       if (end > room) throw new Error('No space left');
     }
   }

@@ -8,6 +8,7 @@ import {
   type Status,
   topUp,
   windowOf,
+  type WindowSize,
 } from '@pocket-music-player/shared';
 import type { Playlist, Source } from './playlist';
 
@@ -29,11 +30,23 @@ export type Player = {
 /** What the phone gets for a song without a source, so that the songs after it keep their places. */
 const MISSING: Source = { uri: 'file:///missing' };
 
+/** Invented songs' files are made when needed, and few are kept, so the phone is given few. */
+const INVENTED: WindowSize = { before: 1, after: 3, low: 2 };
+/** The steps from the current song to those of that window, the most needed first. */
+const NEAR = [0, 1, -1, 2, 3];
+/** None for songs of one's own, whose window is the usual one. A queue holds only one kind. */
+const sizeOf = (list: readonly SongId[]) => (list[0]?.startsWith('demo:') ? INVENTED : undefined);
+
 type Held = { source: SongId[]; list: SongId[]; window: QueueWindow };
 
+/**
+ * `lookup` gives a song's source. An invented song's file is made by it, and `hold` is told which
+ * songs' files must stay, before it is asked for others.
+ */
 export function createPlayer(
   lookup: (id: SongId) => Source | undefined,
   playlist: Playlist,
+  hold: (ids: readonly SongId[]) => void = () => {},
 ): Player {
   const listeners = new Set<(status: PlayerStatus) => void>();
   let held: Held | null = null;
@@ -78,36 +91,56 @@ export function createPlayer(
     if (index !== current) begin(index);
   }
 
+  /**
+   * Sees that the invented songs around the current one have their files: those the phone can go to,
+   * also back, where a file may have made room for others.
+   */
+  function ready({ list, window }: Held): void {
+    if (!sizeOf(list)) return;
+    const near = NEAR.flatMap((step) => window.songs[current + step] ?? []);
+    hold(near);
+    for (const id of near) lookup(id);
+  }
+
   /** Makes what the window holds after the current song follow the queue and Repeat. */
-  function fit({ list, window }: Held): void {
+  function fit(queue: Held): void {
+    const { list, window } = queue;
+    const size = sizeOf(list);
+    // After the phone has gone back, more invented songs are ahead than are sure to have files.
+    let length = size ? current + size.after + 1 : Infinity;
     if (repeat !== 'all') {
       const place = placeInQueue(list, window, current) as number;
-      const length = current + list.length - place;
-      while (window.songs.length > length) {
-        window.songs.pop();
-        playlist.remove(window.songs.length);
-      }
+      length = Math.min(length, current + list.length - place);
     }
-    for (const id of topUp(list, window, current, repeat)) {
-      window.songs.push(id);
-      playlist.add(sourceOf(id));
+    while (window.songs.length > length) {
+      window.songs.pop();
+      playlist.remove(window.songs.length);
     }
+    const added = topUp(list, window, current, repeat, size);
+    window.songs.push(...added);
+    ready(queue);
+    for (const id of added) playlist.add(sourceOf(id));
   }
 
   function makeAnew(queue: Held, index: number): void {
-    queue.window = windowOf(queue.list, index);
+    const size = sizeOf(queue.list);
+    // Invented songs only up to the current one: `fit` adds those after it, once it plays.
+    queue.window = windowOf(queue.list, index, size && { ...size, after: 0 });
     playlist.clear();
-    for (const id of queue.window.songs) playlist.add(sourceOf(id));
     // The list is new, so what was known is of another song, even at the same index.
     begin(index - queue.window.start);
-    fit(queue);
+    ready(queue);
+    for (const id of queue.window.songs) playlist.add(sourceOf(id));
     playlist.skipTo(current);
   }
 
   /** The window's index nearest to the current one that has this place of the queue. */
   function inWindow({ list, window }: Held, index: number): number | undefined {
+    const size = sizeOf(list);
     let nearest: number | undefined;
     window.songs.forEach((_, i) => {
+      // An invented song further off may have no file, so the window is made anew for it.
+      if (size && (i < current - size.before || i > current + size.after)) return;
       if (placeInQueue(list, window, i) !== index) return;
       if (nearest === undefined || Math.abs(i - current) <= Math.abs(nearest - current)) {
         nearest = i;
@@ -142,10 +175,11 @@ export function createPlayer(
       // played to its end needs the skip to start again.
       if (target !== playlist.state().index || hadEnded) playlist.skipTo(target);
       select(target);
-      fit(queue);
     }
     seek(at.seconds);
     if (at.playing) playlist.play();
+    // After `play`: writing the files of invented songs takes a while, and the song sounds meanwhile.
+    fit(queue);
     tell(queue);
   }
 
