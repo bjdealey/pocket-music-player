@@ -58,7 +58,15 @@ function step(operation: Operation, name: string): void {
 
 const used = () => [...files.values()].reduce((sum, content) => sum + content.length, 0);
 
-export const Paths = { document: 'file:///documents', cache: 'file:///cache' };
+export const Paths = {
+  document: 'file:///documents',
+  cache: 'file:///cache',
+  get availableDiskSpace(): number {
+    return disk.room - used();
+  },
+};
+
+export const FileMode = { ReadOnly: 'r' } as const;
 
 const keyOf = (uri: string) =>
   uri.startsWith(`${Paths.document}/`) ? uri.slice(Paths.document.length + 1) : uri;
@@ -94,6 +102,29 @@ export class File {
     const content = files.get(this.key);
     if (content === undefined) throw new Error(`No file ${this.key}`);
     return content;
+  }
+
+  /** As in expo-file-system: 0 for a file that isn't there. */
+  get size(): number {
+    return files.get(this.key)?.length ?? 0;
+  }
+
+  /** For reading: the part of a FileHandle that the app uses. */
+  open(_mode: (typeof FileMode)['ReadOnly']) {
+    step('read', this.key);
+    this.content();
+    const handle = {
+      offset: 0,
+      size: this.size,
+      readBytes: async (length: number): Promise<Uint8Array> => {
+        step('read', this.key);
+        const part = this.content().slice(handle.offset, handle.offset + length);
+        handle.offset += part.length;
+        return new Uint8Array(Buffer.from(part, 'latin1'));
+      },
+      close: () => {},
+    };
+    return handle;
   }
 
   async text(): Promise<string> {
@@ -139,6 +170,12 @@ export class File {
 
   rename(newName: string): void {
     this.relocate(`${parentOf(this.uri)}/${newName}`);
+  }
+
+  async copy(to: File): Promise<void> {
+    const content = this.content();
+    if (files.has(to.key)) throw new Error(`${to.key} exists`);
+    await to.write(Buffer.from(content, 'latin1'));
   }
 
   async move(to: File, { overwrite = false } = {}): Promise<void> {
