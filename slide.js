@@ -1,6 +1,6 @@
 // How one page of the menus makes way for the next, as measured in films of real ones; see docs/ipod-motion.md.
 // It puts two finished pictures together, whatever one pixel is in them: a shade of gray or a color. No drawing of its own here.
-import { LCD } from './view.js?v=165d79e515';
+import { LCD } from './view.js?v=773474a659';
 
 const { across: WIDTH, down: HEIGHT } = LCD;
 export const PANEL_SECONDS = 0.2; // a picture beside a menu slides on or off
@@ -39,22 +39,27 @@ export function pushMenu(old, next, { seconds, all }, half, isLeaving) {
 }
 
 // The menu leaves to the left and the picture beside it to the right, as two doors in front of the albums.
-// The bar along the top comes down last.
-export const DOORS = { open: 0.28, names: 0.38, bar: 0.46, all: 0.53 };
-export function openDoors(old, next, { seconds }, half, bar) {
-  const words = next.slice();
-  const down = Math.round(bar * Math.max(portion(seconds - DOORS.bar, DOORS.all - DOORS.bar), 0));
+// The bar along the top comes down last. Back to the menu, the names go first, then the bar, and after a while the doors close.
+export const DOORS = { open: 0.28, names: 0.38, bar: 0.46, all: 0.53, wait: 0.19, closed: 0.47 };
+export const openDoors = (menu, albums, { seconds }, half, bar) => doors(menu, albums, portion(seconds, DOORS.open), Math.max(portion(seconds - DOORS.bar, DOORS.all - DOORS.bar), 0), half, bar);
+export const closeDoors = (albums, menu, { seconds }, half, bar) => doors(menu, albums, 1 - Math.max(portion(seconds - DOORS.wait, DOORS.open), 0), 1 - portion(seconds, DOORS.all - DOORS.bar), half, bar);
+function doors(menu, albums, open, barDown, half, bar) {
+  const words = albums.slice();
+  const down = Math.round(bar * barDown);
   words.fill(0xffffffff, down * WIDTH, bar * WIDTH);
-  words.set(next.subarray((bar - down) * WIDTH, bar * WIDTH));
-  const moved = Math.round(half * portion(seconds, DOORS.open));
-  copy(words, old, moved, 0, half - moved);
-  copy(words, old, half, half + moved, WIDTH - half - moved);
+  words.set(albums.subarray((bar - down) * WIDTH, bar * WIDTH));
+  const moved = Math.round(half * open);
+  copy(words, menu, moved, 0, half - moved);
+  copy(words, menu, half, half + moved, WIDTH - half - moved);
   return words;
 }
 
 // A song chosen on the back of an album: the album turns on to its front while it goes to its place beside the song's name. The words come last.
 export const SWING = { turn: 0.77, all: 0.74 };
 export const swung = ({ seconds }) => 1 - Math.max(1 - seconds / SWING.turn, 0) ** 5;
+// Back from that song, its cover goes to its place among the albums. This is how much of the way is left.
+export const RETURN_SECONDS = 1;
+export const returning = ({ seconds }) => Math.max(1 - seconds / RETURN_SECONDS, 0) ** 5;
 
 // What is beside a menu. A cover comes in from the right, and goes back there. "were" and "are" name the pictures there, "songs" or "photos",
 // and are empty for a panel.

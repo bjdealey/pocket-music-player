@@ -1,10 +1,10 @@
 // What only the third nano's screens show, for the sixth generation's software on it: About on three pages.
 // Places were measured in photos of real ones; see section 3 of docs/ipod-nano-3-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH } from './drawing.js?v=165d79e515';
-import { current, rowsOf, storage } from './ipod.js?v=165d79e515';
-import { drawBar, drawLogo, once } from './panels.js?v=165d79e515';
-import { DARK_BAR, TITLE, backdrop, drawDarkBar } from './screen6.js?v=165d79e515';
-import { measure } from './smooth.js?v=165d79e515';
+import { BLACK, HEIGHT, WHITE, WIDTH } from './drawing.js?v=773474a659';
+import { current, rowsOf, storage } from './ipod.js?v=773474a659';
+import { drawBar, drawLogo, once } from './panels.js?v=773474a659';
+import { DARK_BAR, TITLE, backdrop, drawDarkBar } from './screen6.js?v=773474a659';
+import { measure } from './smooth.js?v=773474a659';
 
 const PALE = [214, 220, 230];
 

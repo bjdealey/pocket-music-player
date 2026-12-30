@@ -1,5 +1,5 @@
 // How the light spreads over an aluminium front, measured in Apple's pictures from straight ahead (docs/ipod-look.md).
-import { HAS_METAL_FRONT, IS_CURVED, IS_MINI, IS_NANO_2, IS_NANO_3, IS_NANO_5 } from './generation.js?v=165d79e515';
+import { HAS_METAL_FRONT, IS_CURVED, IS_MINI, IS_NANO_2, IS_NANO_3, IS_NANO_5 } from './generation.js?v=773474a659';
 
 // Pairs of a place, from 0 at the left or top edge to 1 at the other, and what the light there is multiplied by.
 export const LIGHT = {

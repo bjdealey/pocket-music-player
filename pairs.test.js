@@ -3,11 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":7}' }, configurable: true });
-const { COLOR, COLORS, IS_SEVENTH, canTurnInto } = await import('./generation.js?v=165d79e515');
-const generation = await import('./generation.js?v=165d79e515');
-const { library } = await import('./library.js?v=165d79e515');
-const { VERSIONS, changeModel, createIpod, current, pathOf, press, rowsOf, takeOver } = await import('./ipod.js?v=165d79e515');
-const software = await import('./ipod.js?v=165d79e515');
+const { COLOR, COLORS, IS_SEVENTH, canTurnInto } = await import('./generation.js?v=773474a659');
+const generation = await import('./generation.js?v=773474a659');
+const { library } = await import('./library.js?v=773474a659');
+const { VERSIONS, changeModel, createIpod, current, pathOf, press, rowsOf, takeOver } = await import('./ipod.js?v=773474a659');
+const software = await import('./ipod.js?v=773474a659');
 
 const choose = (ipod, name) => {
   current(ipod).selected = rowsOf(ipod).findIndex(({ label }) => label === name);

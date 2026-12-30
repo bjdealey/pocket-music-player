@@ -1,11 +1,11 @@
 // The pictures beside the menus of the sixth and seventh generations and the third nano, and the signs that the fourth and the fifth nano have
 // under theirs. All are drawn here, at places and in colors read off films of real ones; see "Beside the menus" in docs/ipod-6g-spec.md.
-import { START_LOGO } from './brands.js?v=165d79e515';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, stroke } from './drawing.js?v=165d79e515';
-import { dateText, sideOf, storage, timeText, titleOf } from './ipod.js?v=165d79e515';
-import { songs } from './library.js?v=165d79e515';
-import { HALF, ROW, SMALL, TITLE, backdrop, drawDrift, drawSeam } from './screen6.js?v=165d79e515';
-import { measure } from './smooth.js?v=165d79e515';
+import { START_LOGO } from './brands.js?v=773474a659';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, stroke } from './drawing.js?v=773474a659';
+import { dateText, sideOf, storage, timeText, titleOf } from './ipod.js?v=773474a659';
+import { songs } from './library.js?v=773474a659';
+import { HALF, ROW, SMALL, TITLE, backdrop, drawDrift, drawSeam } from './screen6.js?v=773474a659';
+import { measure } from './smooth.js?v=773474a659';
 
 const MIDDLE = 240; // of the right half
 const PALE = [196, 207, 224]; // what stands above a picture

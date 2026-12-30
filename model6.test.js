@@ -3,13 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":6}' }, configurable: true });
-const { LAYOUT, buildParts } = await import('./model.js?v=165d79e515');
-const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js?v=165d79e515');
-const { VERSIONS, buttonDown, buttonUp, createIpod, current, hasSide, sideOf, press, rotate, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=165d79e515');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=165d79e515');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=165d79e515');
-const { LIGHT, eachPixel, measure } = await import('./smooth.js?v=165d79e515');
-const { BODY, LCD } = await import('./view.js?v=165d79e515');
+const { LAYOUT, buildParts } = await import('./model.js?v=773474a659');
+const { HOLD_TRAVEL_MM, JACK_X, SLOT } = await import('./ports.js?v=773474a659');
+const { VERSIONS, buttonDown, buttonUp, createIpod, current, hasSide, sideOf, press, rotate, rowsOf, switchVersion, tick, turn } = await import('./ipod.js?v=773474a659');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=773474a659');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=773474a659');
+const { LIGHT, eachPixel, measure } = await import('./smooth.js?v=773474a659');
+const { BODY, LCD } = await import('./view.js?v=773474a659');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const bounds = (...names) => [0, 1, 2].map((axis) => {
@@ -238,7 +238,7 @@ test('a page as wide as the screen comes over the picture first, and then pushes
   assert.deepEqual(columns(draw(ipod), 80, WIDTH), columns(page, 0, 240));
 });
 
-test('the albums are behind two doors, with their names and the bar last, and leaving them is immediate', () => {
+test('the albums are behind two doors, with their names and the bar last, and these close again on the way back', () => {
   const ipod = Object.assign(createIpod(), { animated: true });
   open(ipod, 'Music');
   choose(ipod, 'Cover Flow');
@@ -252,7 +252,36 @@ test('the albums are behind two doors, with their names and the bar last, and le
   assert.deepEqual(draw(ipod), still(ipod));
   assert.notDeepEqual(colorAt(draw(ipod), 160, 5), [255, 255, 255]);
   push(ipod, 'menu');
+  assert.equal(names(), 0);
+  tick(ipod, 0.19 + 0.14); // half closed
+  const menu = still(ipod);
+  assert.deepEqual(columns(draw(ipod), 0, 80), columns(menu, 80, 160));
+  assert.deepEqual(columns(draw(ipod), 240, WIDTH), columns(menu, 160, 240));
+  tick(ipod, 0.2);
   assert.equal(ipod.slide, null);
+});
+
+test('Menu on a song from Cover Flow goes past its album\'s songs, and the cover glides back among the others', () => {
+  const ipod = Object.assign(createIpod(), { animated: true });
+  open(ipod, 'Music', 'Cover Flow');
+  push(ipod, 'select');
+  for (let i = 0; i < 60; i++) tick(ipod, 1 / 30);
+  push(ipod, 'select');
+  tick(ipod, 1);
+  const cover = (words) => columns(words, 12, 145).map((line) => line.slice(30, 170));
+  const song = cover(draw(ipod));
+  push(ipod, 'menu');
+  assert.equal(current(ipod).id, 'coverFlow');
+  const apart = () => { const now = cover(draw(ipod)).flat(); return now.reduce((sum, words, i) => sum + words.reduce((all, word, y) => all + Math.abs((word & 255) - (song[i][y] & 255)), 0), 0) / now.length / 140; };
+  assert.ok(apart() < 6, `${apart()}`); // the same place, from a smaller picture
+  const first = apart();
+  tick(ipod, 0.3);
+  assert.ok(apart() > 2 * first);
+  assert.notDeepEqual(draw(ipod), still(ipod));
+  tick(ipod, 0.8);
+  assert.equal(ipod.slide, null);
+  push(ipod, 'menu');
+  assert.equal(current(ipod).id, 'music');
 });
 
 test('an album whose song is chosen ends where Now Playing shows its cover', () => {

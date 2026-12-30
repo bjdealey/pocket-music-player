@@ -1,10 +1,10 @@
 // What only the seventh generation's screen shows: Genius Mixes and Search. The rest is in screen5.js and screen6.js.
 // The mixes' places and colors were measured in a screen of Apple's guide. It does not show Search. See section 3 of docs/ipod-7g-spec.md.
-import { BLACK, HEIGHT, WHITE, WIDTH, polygon, rounded, shaded, stroke } from './drawing.js?v=165d79e515';
-import { IS_CURVED, IS_NANO_5 } from './generation.js?v=165d79e515';
-import { SEARCH_KEYS, rowsOf } from './ipod.js?v=165d79e515';
-import { ROW, SMALL, TITLE, pictureOf, rowBlue } from './screen6.js?v=165d79e515';
-import { measure } from './smooth.js?v=165d79e515';
+import { BLACK, HEIGHT, WHITE, WIDTH, polygon, rounded, shaded, stroke } from './drawing.js?v=773474a659';
+import { IS_CURVED, IS_NANO_5 } from './generation.js?v=773474a659';
+import { SEARCH_KEYS, rowsOf } from './ipod.js?v=773474a659';
+import { ROW, SMALL, TITLE, pictureOf, rowBlue } from './screen6.js?v=773474a659';
+import { measure } from './smooth.js?v=773474a659';
 
 const PALE = [186, 187, 190];
 const COVERS = { x: 92, y: 59, size: 67, apart: 70 };

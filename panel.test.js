@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createPanel } from './panel.js?v=165d79e515';
+import { createPanel } from './panel.js?v=773474a659';
 
 const [BLACK, WHITE] = [0xff000000, 0xffffffff];
 const RATES = { redraws: 30, scans: 60, response: 0.1 };

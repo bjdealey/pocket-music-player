@@ -3,15 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":"nano4","colornano4":"Purple"}' }, configurable: true });
-const { NAME } = await import('./brands.js?v=165d79e515');
-const { PLUGS } = await import('./cords.js?v=165d79e515');
-const { COLOR, COLORS, GENERATIONS, MODELS } = await import('./generation.js?v=165d79e515');
-const { LAYOUT, buildParts } = await import('./model.js?v=165d79e515');
-const { VERSIONS, createIpod, current, buttonDown, buttonUp, nowPlaying, press, rowsOf, setCable, tick, titleOf, turn } = await import('./ipod.js?v=165d79e515');
-const { SLOT } = await import('./ports.js?v=165d79e515');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=165d79e515');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=165d79e515');
-const { BODY, LCD } = await import('./view.js?v=165d79e515');
+const { NAME } = await import('./brands.js?v=773474a659');
+const { PLUGS } = await import('./cords.js?v=773474a659');
+const { COLOR, COLORS, GENERATIONS, MODELS } = await import('./generation.js?v=773474a659');
+const { LAYOUT, buildParts } = await import('./model.js?v=773474a659');
+const { VERSIONS, createIpod, current, buttonDown, buttonUp, nowPlaying, press, rowsOf, setCable, tick, titleOf, turn } = await import('./ipod.js?v=773474a659');
+const { SLOT } = await import('./ports.js?v=773474a659');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=773474a659');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=773474a659');
+const { BODY, LCD } = await import('./view.js?v=773474a659');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const span = (axis, ...names) => names.flatMap((name) => [...parts[name].filter((_, i) => i % FLOATS_PER_VERTEX === axis)]).reduce(([low, high], at) => [Math.min(low, at), Math.max(high, at)], [Infinity, -Infinity]);
@@ -196,4 +196,14 @@ test('the covers under the main menu pass by to the left, and other rows have a 
   assert.deepEqual(banner(5), banner(0));
   choose(ipod, 'Extras');
   assert.notDeepEqual(banner(5), banner(0));
+});
+
+test('Menu on a song from Cover Flow goes to the menu it was opened from, because the screen stands upright again', () => {
+  const ipod = createIpod(VERSIONS.at(-1));
+  open(ipod, 'Music', 'Cover Flow');
+  press(ipod, 'select');
+  press(ipod, 'select');
+  assert.equal(current(ipod).id, 'nowPlaying');
+  press(ipod, 'menu');
+  assert.equal(current(ipod).id, 'music');
 });

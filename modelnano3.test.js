@@ -3,16 +3,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => '{"model":"nano3","colornano3":"Green"}' }, configurable: true });
-const { NAME, serialOf } = await import('./brands.js?v=165d79e515');
-const { PLUGS } = await import('./cords.js?v=165d79e515');
-const { COLOR, COLORS, GENERATION, GENERATIONS, MODELS } = await import('./generation.js?v=165d79e515');
-const { LAYOUT, buildParts } = await import('./model.js?v=165d79e515');
-const { VERSIONS, createIpod, current, press, rowsOf, storage, titleOf, turn } = await import('./ipod.js?v=165d79e515');
-const { SLOT } = await import('./ports.js?v=165d79e515');
-const { STRIP } = await import('./ports3.js?v=165d79e515');
-const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=165d79e515');
-const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=165d79e515');
-const { BODY, LCD } = await import('./view.js?v=165d79e515');
+const { NAME, serialOf } = await import('./brands.js?v=773474a659');
+const { PLUGS } = await import('./cords.js?v=773474a659');
+const { COLOR, COLORS, GENERATION, GENERATIONS, MODELS } = await import('./generation.js?v=773474a659');
+const { LAYOUT, buildParts } = await import('./model.js?v=773474a659');
+const { VERSIONS, createIpod, current, press, rowsOf, storage, titleOf, turn } = await import('./ipod.js?v=773474a659');
+const { SLOT } = await import('./ports.js?v=773474a659');
+const { STRIP } = await import('./ports3.js?v=773474a659');
+const { HEIGHT, WIDTH, draw } = await import('./screen5.js?v=773474a659');
+const { FLOATS_PER_VERTEX } = await import('./shapes.js?v=773474a659');
+const { BODY, LCD } = await import('./view.js?v=773474a659');
 
 const parts = Object.fromEntries(buildParts().map(({ name, vertices }) => [name, vertices]));
 const span = (axis, ...names) => names.flatMap((name) => [...parts[name].filter((_, i) => i % FLOATS_PER_VERTEX === axis)]).reduce(([low, high], at) => [Math.min(low, at), Math.max(high, at)], [Infinity, -Infinity]);

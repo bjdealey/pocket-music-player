@@ -1,16 +1,16 @@
 // What only the upright screens of the fourth and the fifth nano show, for the sixth generation's software on it: the pictures under the main menu, songs and
 // albums on two lines, Now Playing on a cover as wide as the screen, the choices over it, About, and messages. screen5.js draws the rest.
 // Places and colors were measured in the screens of Apple's guide, and About's in a photo; see section 3 of docs/ipod-nano-4-spec.md.
-import { NAME, START_LOGO } from './brands.js?v=165d79e515';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=165d79e515';
-import { IS_NANO_5 } from './generation.js?v=165d79e515';
-import { VISIBLE_SONGS, current, dateText, nowPlaying, rowsOf, songsWithCovers, storage, timeText } from './ipod.js?v=165d79e515';
-import { songs } from './library.js?v=165d79e515';
-import { stepsOf } from './nano5.js?v=165d79e515';
-import { PHOTOS, photoAt } from './photos.js?v=165d79e515';
-import { BAR_HIGH, LINE, ROW, TITLE, backdrop, curvedBlue as rowBlue, pictureOf } from './screen6.js?v=165d79e515';
-import { drawBar, drawSign, hasSign, once } from './panels.js?v=165d79e515';
-import { measure } from './smooth.js?v=165d79e515';
+import { NAME, START_LOGO } from './brands.js?v=773474a659';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, polygon, rounded, shaded, star, stroke } from './drawing.js?v=773474a659';
+import { IS_NANO_5 } from './generation.js?v=773474a659';
+import { VISIBLE_SONGS, current, dateText, nowPlaying, rowsOf, songsWithCovers, storage, timeText } from './ipod.js?v=773474a659';
+import { songs } from './library.js?v=773474a659';
+import { stepsOf } from './nano5.js?v=773474a659';
+import { PHOTOS, photoAt } from './photos.js?v=773474a659';
+import { BAR_HIGH, LINE, ROW, TITLE, backdrop, curvedBlue as rowBlue, pictureOf } from './screen6.js?v=773474a659';
+import { drawBar, drawSign, hasSign, once } from './panels.js?v=773474a659';
+import { measure } from './smooth.js?v=773474a659';
 
 const PALE = [214, 215, 217];
 const GRAY = [120, 122, 126];

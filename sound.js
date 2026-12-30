@@ -1,6 +1,6 @@
 // Plays streamed previews where a song has one, a small made-up tune where it does not, and the noises of the case.
-import { SHOWN } from './generation.js?v=165d79e515';
-import { noisesOf, samplesOf } from './noises.js?v=165d79e515';
+import { SHOWN } from './generation.js?v=773474a659';
+import { noisesOf, samplesOf } from './noises.js?v=773474a659';
 
 const SCALE = [0, 2, 4, 7, 9];
 const CHORDS = [0, 9, 5, 7];

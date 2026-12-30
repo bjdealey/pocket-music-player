@@ -1,12 +1,12 @@
 // What the sixth and seventh generations' screens show: covers that drift beside the menus, tilted covers, Cover Flow, and gray-blue screens for messages.
 // screen5.js draws the rest. Places and colors were measured in the screens of Apple's guide; see section 3 of docs/ipod-6g-spec.md.
-import { coverOf } from './covers.js?v=165d79e515';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=165d79e515';
-import { IS_NANO_5, IS_CURVED, IS_SEVENTH } from './generation.js?v=165d79e515';
-import { nowPlaying, rowsOf, rowsShown, songsWithCovers } from './ipod.js?v=165d79e515';
-import { PHOTOS, photoAt } from './photos.js?v=165d79e515';
-import { DOORS } from './slide.js?v=165d79e515';
-import { LIGHT, measure } from './smooth.js?v=165d79e515';
+import { coverOf } from './covers.js?v=773474a659';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=773474a659';
+import { IS_NANO_5, IS_CURVED, IS_SEVENTH } from './generation.js?v=773474a659';
+import { nowPlaying, rowsOf, rowsShown, songsWithCovers } from './ipod.js?v=773474a659';
+import { PHOTOS, photoAt } from './photos.js?v=773474a659';
+import { DOORS, returning } from './slide.js?v=773474a659';
+import { LIGHT, measure } from './smooth.js?v=773474a659';
 
 const BOLD = 2.4; // of the second set of letters
 const styled = (size, weight = BOLD) => ({ size, weight, face: 'plain' });
@@ -262,7 +262,11 @@ function placeOf(off) {
   return { x: side * (beside * FLOW.first + Math.max(Math.abs(off) - 1, 0) * FLOW.next), z: FAR + beside * FLOW.back, angle: (-side * beside * Math.PI) / 2, top: FLOW.top };
 }
 
-// A song was chosen on an album's back: it turns on, to its place on Now Playing, which lies in the same space, and the others make way.
+// The place of the cover on Now Playing, which lies in the same space, nearly; "nearSong" brings its ends to where they are to be.
+const SONG_PLACE = { x: -74, z: 154, angle: 0.163, top: -78 };
+const nearSong = (part) => (ends) => ends.forEach((end, i) => { for (const [key, places] of [['x', 'sides'], ['top', 'tops'], ['high', 'highs']]) end[key] += (SONG_COVER[places][i] - end[key]) * part; });
+
+// A song was chosen on an album's back: it turns on, to its place on Now Playing, and the others make way.
 export function drawSwing(pen, ipod, part, clock) {
   const [{ at, selected }, card] = ipod.stack.slice(-2);
   const rows = rowsOf(ipod, { id: 'coverFlow' });
@@ -270,10 +274,9 @@ export function drawSwing(pen, ipod, part, clock) {
     const place = placeOf(i - at);
     if (rows[i]) stand(pen, pictureOf(rows[i].play[0], FLOW.size), FLOW.size, { ...place, x: place.x + Math.sign(place.x) * part * 2 * HALF, ...MIRROR });
   }
-  const place = { x: -74 * part, z: FAR / 2 + 74 * part, angle: Math.PI * (1 - part) + 0.163 * part, top: -46 - 32 * part };
+  const place = { x: SONG_PLACE.x * part, z: FAR / 2 + (SONG_PLACE.z - FAR / 2) * part, angle: Math.PI * (1 - part) + SONG_PLACE.angle * part, top: -46 + (SONG_PLACE.top + 46) * part };
   if (Math.cos(place.angle) < 0) return stand(pen, cardPixels(ipod, card, clock), CARD.wide, { ...place, angle: place.angle - Math.PI, part: 0, reach: 0 });
-  const near = (ends) => ends.forEach((end, i) => { for (const [key, places] of [['x', 'sides'], ['top', 'tops'], ['high', 'highs']]) end[key] += (SONG_COVER[places][i] - end[key]) * part; });
-  stand(pen, pictureOf(rowsOf(ipod, card)[card.selected].start.song, 144), 144, { ...place, near });
+  stand(pen, pictureOf(rowsOf(ipod, card)[card.selected].start.song, 144), 144, { ...place, near: nearSong(part) });
 }
 
 // Albums side by side. "at" is where the row has glided to, and "flip" is the album that is turning round: { card, turned }.
@@ -281,6 +284,8 @@ export function drawFlow(pen, ipod, screen, scrolling, clock, flip = screen.clos
   const rows = rowsOf(ipod, { id: 'coverFlow' });
   const { at } = screen;
   const middle = Math.round(at);
+  const isBack = ipod.slide?.from?.stack.at(-1).id === 'nowPlaying';
+  const left = isBack ? returning(ipod.slide) : 0;
   const near = [];
   for (let i = Math.max(middle - FLOW.seen, 0); i <= Math.min(middle + FLOW.seen, rows.length - 1); i++) near.push(i);
   near.sort((a, b) => Math.abs(b - at) - Math.abs(a - at));
@@ -288,6 +293,10 @@ export function drawFlow(pen, ipod, screen, scrolling, clock, flip = screen.clos
     const off = i - at;
     const place = placeOf(off);
     const turned = flip && i === screen.selected ? flip.turned : 0;
+    if (left && i === screen.selected) {
+      for (const key in SONG_PLACE) place[key] += (SONG_PLACE[key] - place[key]) * left;
+      place.near = nearSong(left);
+    } else place.x += Math.sign(off) * left * 2 * HALF;
     if (turned) {
       // It comes to half as far away, which shows its back twice as large.
       place.z -= turned * (FAR / 2);
@@ -299,7 +308,7 @@ export function drawFlow(pen, ipod, screen, scrolling, clock, flip = screen.clos
     else stand(pen, pictureOf(rows[i].play[0], FLOW.size), FLOW.size, { ...place, ...MIRROR });
   }
   const row = rows[middle];
-  if (!row || flip && flip !== screen.closing || ipod.slide?.seconds < DOORS.names) return;
+  if (!row || flip && flip !== screen.closing || !isBack && ipod.slide?.seconds < DOORS.names) return;
   if (ipod.letter) return drawLetter(pen, ipod.letter.text);
   if (screen.shown > 0.3 && Math.abs(at - middle) < 0.02) cardPixels(ipod, { ...row.open, selected: 0, top: 0 }, clock); // ready before Select asks for it
   const lines = [[row.label, FLOW.name, FLOW_NAME], [row.play[0].artist ?? '', FLOW.artist, FLOW_ARTIST]];

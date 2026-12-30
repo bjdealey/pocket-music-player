@@ -1,14 +1,14 @@
 // Menu model for the first seven generations of the iPod, the iPod photo, both iPod minis and the first five iPod nanos. No drawing and no browser code here.
-import { createGame, movePaddle, serve, step } from './brick.js?v=165d79e515';
-import { NAME, modelOf, serialOf } from './brands.js?v=165d79e515';
-import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=165d79e515';
-import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=165d79e515';
-import { hasCover } from './covers.js?v=165d79e515';
-import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=165d79e515';
-import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=165d79e515';
-import { ALBUMS, PHOTOS } from './photos.js?v=165d79e515';
-import { DOORS, SWING } from './slide.js?v=165d79e515';
-import { CONTROLS, applyTuning, tuning } from './tuning.js?v=165d79e515';
+import { createGame, movePaddle, serve, step } from './brick.js?v=773474a659';
+import { NAME, modelOf, serialOf } from './brands.js?v=773474a659';
+import { CITIES, clockFor, homeClock, timeOn } from './cities.js?v=773474a659';
+import { COLOR, COLORS, GENERATIONS, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, HAS_PHOTOS, IS_BLACK, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO, IS_RED, MODELS, SHOWN, setModel } from './generation.js?v=773474a659';
+import { hasCover } from './covers.js?v=773474a659';
+import { albumOrder, artists, freeSpace, groupBy, playlists, setLibrary, songs, sortKey } from './library.js?v=773474a659';
+import { REGION_NAMES, WALK_CONTROLS, WEIGHT, createOwn, heldOwn, isBusy, keepOwn, openOwn, ownScreens, pauseRadio, pressOwn, setOwnEarphones, stopRadio, tickOwn, tuneRadio, turnOwn } from './nano5.js?v=773474a659';
+import { ALBUMS, PHOTOS } from './photos.js?v=773474a659';
+import { DOORS, RETURN_SECONDS, SWING } from './slide.js?v=773474a659';
+import { CONTROLS, applyTuning, tuning } from './tuning.js?v=773474a659';
 
 const HAS_LATER_NANO = IS_NANO_3 || IS_CURVED;
 const EQUALIZERS = ['Off', 'Acoustic', 'Bass Booster', 'Bass Reducer', 'Classical', 'Dance', 'Deep', 'Electronic', 'Flat',
@@ -959,7 +959,9 @@ function turnPage(ipod, run) {
 const IN_PLACE = ['photo', 'slides', 'commands', 'radioChoices', 'memoChoices']; // they fill the screen, or lie over the page
 function turnSeconds(before, after) {
   if (before.card && after.id === 'nowPlaying' && !IS_CURVED) return SWING.all;
+  if (before.id === 'nowPlaying' && after.id === 'coverFlow') return RETURN_SECONDS;
   if (before.id === 'music' && after.id === 'coverFlow' && !IS_CURVED) return DOORS.all;
+  if (before.id === 'coverFlow' && after.id === 'music' && !IS_CURVED) return DOORS.closed;
   return [before, after].some((screen) => screen.card || screen.id === 'coverFlow' || IN_PLACE.includes(screen.id)) ? 0 : TURN_SECONDS;
 }
 
@@ -1112,6 +1114,11 @@ export function press(ipod, button) {
     }
     if (ipod.queue) showTime(ipod.queue);
     if (ipod.stack.length > 1) ipod.stack.pop();
+    if (screen.id === 'nowPlaying' && current(ipod).card) {
+      // Past the album's songs to the albums, and on an upright screen past these too, which are only for one on its side.
+      ipod.stack.splice(IS_CURVED ? -2 : -1);
+      if (current(ipod).id === 'coverFlow') current(ipod).shown = 0;
+    }
     if (screen.card) Object.assign(current(ipod), { closing: { card: screen, turned: screen.turned, from: screen.turned, seconds: 0 }, shown: 0 });
     if (screen.id === 'photo') select(current(ipod), screen.selected);
     return;

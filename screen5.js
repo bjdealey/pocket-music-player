@@ -3,23 +3,23 @@
 // The iPod photo and the nano have the same look on smaller screens, with places of their own; see section 3 of docs/ipod-photo-spec.md and
 // of docs/ipod-nano-spec.md. What only the nanos show is in screennano.js,
 // and what only the later ones show in screennano3.js, screennano4.js and screennano5.js. What stands beside the menus is in panels.js.
-import { START_LOGO } from './brands.js?v=165d79e515';
-import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=165d79e515';
-import { coverOf } from './covers.js?v=165d79e515';
-import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=165d79e515';
-import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO } from './generation.js?v=165d79e515';
-import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, hasSide, isPlain, isTall, noteOf, nowPlaying, rowsOf, rowsShown, sayingOf, sideOf, timeText, titleOf, tuned } from './ipod.js?v=165d79e515';
-import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=165d79e515';
-import { drawBeside } from './panels.js?v=165d79e515';
-import * as plain from './screen6.js?v=165d79e515';
-import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=165d79e515';
-import * as nano from './screennano.js?v=165d79e515';
-import * as short from './screennano3.js?v=165d79e515';
-import * as tall from './screennano4.js?v=165d79e515';
-import * as own from './screennano5.js?v=165d79e515';
-import * as last from './screen7.js?v=165d79e515';
-import { BANNER_SECONDS, PANEL_SECONDS, changeBanner, changeSide, openDoors, pushMenu, slideList, swung } from './slide.js?v=165d79e515';
-import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=165d79e515';
+import { START_LOGO } from './brands.js?v=773474a659';
+import { BALL, BRICK, COLUMNS, FIELD, PADDLE } from './brick.js?v=773474a659';
+import { coverOf } from './covers.js?v=773474a659';
+import { BLACK, HEIGHT, WHITE, WIDTH, mix, penFor, polygon, rounded, shaded, star, stroke } from './drawing.js?v=773474a659';
+import { HAS_METAL_FRONT, HAS_PHOTOS, IS_NANO, IS_NANO_2, IS_NANO_3, IS_NANO_5, IS_CURVED, IS_PHOTO } from './generation.js?v=773474a659';
+import { PHOTOS_ACROSS, PHOTOS_DOWN, VISIBLE_CLOCKS, VISIBLE_LINES, VISIBLE_ROWS, cableMessage, current, dateText, hasSide, isPlain, isTall, noteOf, nowPlaying, rowsOf, rowsShown, sayingOf, sideOf, timeText, titleOf, tuned } from './ipod.js?v=773474a659';
+import { BOLT, LOCK, SPOTIFY_LOGO, clock } from './screen.js?v=773474a659';
+import { drawBeside } from './panels.js?v=773474a659';
+import * as plain from './screen6.js?v=773474a659';
+import { drawPause, drawPhoto, drawThumbs } from './screenphoto.js?v=773474a659';
+import * as nano from './screennano.js?v=773474a659';
+import * as short from './screennano3.js?v=773474a659';
+import * as tall from './screennano4.js?v=773474a659';
+import * as own from './screennano5.js?v=773474a659';
+import * as last from './screen7.js?v=773474a659';
+import { BANNER_SECONDS, PANEL_SECONDS, changeBanner, changeSide, closeDoors, openDoors, pushMenu, slideList, swung } from './slide.js?v=773474a659';
+import { BOLD, REGULAR, eachPixel, measure } from './smooth.js?v=773474a659';
 export { HEIGHT, WIDTH };
 
 const THUMBS = PHOTOS_DOWN * PHOTOS_ACROSS; // small photos on one screen
@@ -106,9 +106,12 @@ export function draw(ipod) {
     plain.drawSwing(pen, from, swung(slide), clock);
     return pen.words;
   }
-  const old = slide.picture ??= drawPage(from);
+  if (screen.id === 'coverFlow' && current(from).id === 'nowPlaying') return drawPage(ipod);
+  const isClosing = current(from).id === 'coverFlow';
+  const old = slide.picture ??= drawPage(isClosing ? { ...from, slide: { seconds: 0 } } : from); // the albums without their names
   const next = drawPage(ipod);
   if (screen.id === 'coverFlow') return openDoors(old, next, slide, plain.HALF, plain.BAR_HIGH);
+  if (isClosing) return closeDoors(old, next, slide, plain.HALF, plain.BAR_HIGH);
   const [was, is] = [isHalf(from), isHalf(ipod)];
   if (was !== is) return pushMenu(old, next, slide, plain.HALF, was);
   const words = slideList(old, next, slide, HAS_METAL_FRONT ? plain.BAR_HIGH : BAR_HIGH + 1, is ? plain.HALF : WIDTH);
