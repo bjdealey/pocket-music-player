@@ -23,17 +23,17 @@ The decisions are in `docs/adr/`. These add to them:
 
 ### Phase 1: The two risks first: the page and the sound
 
-- [ ] `native-packages`: Add the native packages with no permission but the notification one (high)
-- [ ] `bridge-messages`: Check every message between the page and the app (high)
-- [ ] `queue-window`: Work out which songs of the queue the phone gets (low)
-- [ ] `music-player`: Play a queue from song to song with the phone's own player (medium)
-- [ ] `noises-and-taps`: Make each click heard and felt on the phone (medium)
-- [ ] `page-build`: Build one page from the site's files, with checked edits (high)
-- [ ] `page-loader`: Start the page from memory under a strict content policy (high)
-- [ ] `page-host`: Connect the running player to the bridge (high)
-- [ ] `page-in-browsers`: Run the page of all 15 models in Chromium and WebKit (medium)
-- [ ] `player-page-workflow`: Add the workflow that tests the page in both browsers (high)
-- [ ] `compare-with-site`: Compare every model and color with the site (low)
+- [ ] #2: Add the native packages with no permission but the notification one (high)
+- [ ] #3: Check every message between the page and the app (high)
+- [ ] #4: Work out which songs of the queue the phone gets (low)
+- [ ] #5: Play a queue from song to song with the phone's own player (medium)
+- [ ] #6: Make each click heard and felt on the phone (medium)
+- [ ] #7: Build one page from the site's files, with checked edits (high)
+- [ ] #8: Start the page from memory under a strict content policy (high)
+- [ ] #9: Connect the running player to the bridge (high)
+- [ ] #10: Run the page of all 15 models in Chromium and WebKit (medium)
+- [ ] #11: Add the workflow that tests the page in both browsers (high)
+- [ ] #12: Compare every model and color with the site (low)
 
 ### Checkpoint 1
 
@@ -42,18 +42,18 @@ The decisions are in `docs/adr/`. These add to them:
 
 ### Phase 2: A player that is heard
 
-- [ ] `page-boot`: Give the page its data as text that can't become code (high)
-- [ ] `player-screen`: Show the player on the app's first screen (high)
-- [ ] `private-reports`: Keep names and paths out of crash reports (high)
-- [ ] `invented-tunes`: Turn the invented songs' notes into sound (medium)
-- [ ] `invented-files`: Play the invented songs as files (medium)
-- [ ] `page-clock`: Take the song's clock out of the page (medium)
-- [ ] `page-playing`: Tell the app what the listener plays (medium)
-- [ ] `page-following`: Let the player follow the app's music (medium)
-- [ ] `player-connected`: Hear the song that is chosen on the player (high)
-- [ ] `lock-screen`: Control the music from the lock screen and headphones (medium)
-- [ ] `page-noises`: Hear and feel the clicks of the model shown (medium)
-- [ ] `sleep-timer`: Stop the music when the Sleep Timer ends (medium)
+- [ ] #13: Give the page its data as text that can't become code (high)
+- [ ] #14: Show the player on the app's first screen (high)
+- [ ] #15: Keep names and paths out of crash reports (high)
+- [ ] #16: Turn the invented songs' notes into sound (medium)
+- [ ] #17: Play the invented songs as files (medium)
+- [ ] #18: Take the song's clock out of the page (medium)
+- [ ] #19: Tell the app what the listener plays (medium)
+- [ ] #20: Let the player follow the app's music (medium)
+- [ ] #21: Hear the song that is chosen on the player (high)
+- [ ] #22: Control the music from the lock screen and headphones (medium)
+- [ ] #23: Hear and feel the clicks of the model shown (medium)
+- [ ] #24: Stop the music when the Sleep Timer ends (medium)
 
 ### Checkpoint 2
 
@@ -62,22 +62,22 @@ The decisions are in `docs/adr/`. These add to them:
 
 ### Phase 3: One's own music
 
-- [ ] `stored-formats`: Read what is stored, in this and older formats (high)
-- [ ] `safe-documents`: Save without ever losing the last good copy (high)
-- [ ] `place-kept`: Keep the real place in the queue (medium)
-- [ ] `library-order`: Sort the songs as the site does (low)
-- [ ] `song-tags`: Read title, artist and cover from a music file (high)
-- [ ] `cover-files`: Keep one small picture for each cover (medium)
-- [ ] `add-songs`: Add music files to the library (high)
-- [ ] `library-start`: Put the library right when the app starts (high)
-- [ ] `page-library`: Show the listener's songs on the player (high)
-- [ ] `library-to-page`: Play one's own songs from the player (medium)
-- [ ] `covers-to-page`: Show the songs' covers on the player (medium)
-- [ ] `music-screen`: List the listener's songs on "Your music" (low)
-- [ ] `pick-files`: Pick several music files at once (high)
-- [ ] `adding-screen`: Show how adding music goes on (low)
-- [ ] `remove-songs`: Remove songs from the phone (high)
-- [ ] `unplayable-songs`: Skip a song that can't be played (medium)
+- [ ] #25: Read what is stored, in this and older formats (high)
+- [ ] #26: Save without ever losing the last good copy (high)
+- [ ] #27: Keep the real place in the queue (medium)
+- [ ] #28: Sort the songs as the site does (low)
+- [ ] #29: Read title, artist and cover from a music file (high)
+- [ ] #30: Keep one small picture for each cover (medium)
+- [ ] #31: Add music files to the library (high)
+- [ ] #32: Put the library right when the app starts (high)
+- [ ] #33: Show the listener's songs on the player (high)
+- [ ] #34: Play one's own songs from the player (medium)
+- [ ] #35: Show the songs' covers on the player (medium)
+- [ ] #36: List the listener's songs on "Your music" (low)
+- [ ] #37: Pick several music files at once (high)
+- [ ] #38: Show how adding music goes on (low)
+- [ ] #39: Remove songs from the phone (high)
+- [ ] #40: Skip a song that can't be played (medium)
 
 ### Checkpoint 3
 
@@ -86,10 +86,10 @@ The decisions are in `docs/adr/`. These add to them:
 
 ### Phase 4: What is kept, and starting again
 
-- [ ] `page-saves`: Save and bring back what was made on the player (high)
-- [ ] `app-saves`: Keep the player as it was when the app closes (high)
-- [ ] `page-restart`: Load the player again when the system ended it (medium)
-- [ ] `player-failed`: Say when the player can't start (low)
+- [ ] #41: Save and bring back what was made on the player (high)
+- [ ] #42: Keep the player as it was when the app closes (high)
+- [ ] #43: Load the player again when the system ended it (medium)
+- [ ] #44: Say when the player can't start (low)
 
 ### Checkpoint 4
 
@@ -98,14 +98,14 @@ The decisions are in `docs/adr/`. These add to them:
 
 ### Phase 5: The phone, and everyone
 
-- [ ] `no-spotify`: Take Spotify out of the page (low)
-- [ ] `page-asks`: Let the player open "Your music" and fill the screen (medium)
-- [ ] `phone-sensors`: Turn the player with the phone and show its battery (medium)
-- [ ] `native-buttons`: Offer native buttons for all the wheel does (medium)
-- [ ] `screen-read-aloud`: Read out what the player's screen says (low)
-- [ ] `music-switches`: Switch buttons and taps on "Your music" (medium)
-- [ ] `music-privacy`: Say on "Your music" what is kept and sent (low)
-- [ ] `android-back`: Let Android's Back do what Menu does (low)
+- [ ] #45: Take Spotify out of the page (low)
+- [ ] #46: Let the player open "Your music" and fill the screen (medium)
+- [ ] #47: Turn the player with the phone and show its battery (medium)
+- [ ] #48: Offer native buttons for all the wheel does (medium)
+- [ ] #49: Read out what the player's screen says (low)
+- [ ] #50: Switch buttons and taps on "Your music" (medium)
+- [ ] #51: Say on "Your music" what is kept and sent (low)
+- [ ] #52: Let Android's Back do what Menu does (low)
 
 ### Checkpoint 5
 
@@ -114,9 +114,9 @@ The decisions are in `docs/adr/`. These add to them:
 
 ### Phase 6: Proof
 
-- [ ] `touch-in-browsers`: Prove touch and the fallback picture in both browsers (low)
-- [ ] `smoke-play`: Play a song in the smoke flow (low)
-- [ ] `device-check`: List what only a phone can show (low)
+- [ ] #53: Prove touch and the fallback picture in both browsers (low)
+- [ ] #54: Play a song in the smoke flow (low)
+- [ ] #55: List what only a phone can show (low)
 
 ### Checkpoint 6
 
@@ -145,62 +145,62 @@ Found while planning, in the code as it is now:
 
 ## Where each requirement is built
 
-| Requirement | Issues                                                              |
-| ----------- | ------------------------------------------------------------------- |
-| R1.1        | `compare-with-site`, `page-in-browsers`                             |
-| R1.2        | `page-build`                                                        |
-| R1.3        | `touch-in-browsers`                                                 |
-| R1.4        | `phone-sensors`, `native-packages`                                  |
-| R1.5        | `phone-sensors`                                                     |
-| R1.6        | `native-packages`, `player-screen`, `page-asks`                     |
-| R1.7        | `no-spotify`                                                        |
-| R1.8        | `android-back`                                                      |
-| R1.9        | `page-restart`, `player-failed`                                     |
-| R1.10       | `page-host`, `touch-in-browsers`                                    |
-| R1.11       | `page-clock`                                                        |
-| R2.1        | `page-noises`, `noises-and-taps`                                    |
-| R2.2        | `noises-and-taps`, `page-noises`                                    |
-| R2.3        | `page-noises`, `music-switches`                                     |
-| R2.4        | `noises-and-taps`, `music-player`                                   |
-| R3.1        | `music-screen`, `page-asks`                                         |
-| R3.2        | `pick-files`, `add-songs`                                           |
-| R3.3        | `add-songs`, `adding-screen`, `library-start`                       |
-| R3.4        | `song-tags`, `library-order`                                        |
-| R3.5        | `add-songs`                                                         |
-| R3.6        | `add-songs`, `library-start`                                        |
-| R3.7        | `library-order`, `page-library`                                     |
-| R3.8        | `cover-files`, `covers-to-page`, `lock-screen`                      |
-| R3.9        | `invented-tunes`, `page-library`, `library-to-page`, `remove-songs` |
-| R3.10       | `music-screen`, `remove-songs`                                      |
-| R3.11       | `page-library`, `library-to-page`                                   |
-| R4.1        | `music-player`, `invented-files`                                    |
-| R4.2        | `lock-screen`                                                       |
-| R4.3        | `page-following`, `player-connected`                                |
-| R4.4        | `music-player`                                                      |
-| R4.5        | `page-playing`, `sleep-timer`                                       |
-| R4.6        | `invented-tunes`, `invented-files`                                  |
-| R4.7        | `unplayable-songs`                                                  |
-| R4.8        | `page-playing`                                                      |
-| R5.1        | `page-saves`, `app-saves`, `place-kept`                             |
-| R5.2        | `app-saves`                                                         |
-| R5.3        | `stored-formats`, `safe-documents`, `library-start`                 |
-| R5.4        | `safe-documents`                                                    |
-| R6.1        | `page-loader`, `private-reports`, `player-screen`                   |
-| R6.2        | `private-reports`, `unplayable-songs`                               |
-| R6.3        | `music-privacy`                                                     |
-| R7.1        | `native-buttons`, `screen-read-aloud`, `music-switches`             |
-| R7.2        | `player-screen`, and each screen's issue                            |
-| R7.3        | `music-screen`, `player-failed`, `native-buttons`                   |
-| R7.4        | `touch-in-browsers`, `phone-sensors`                                |
+| Requirement | Issues                       |
+| ----------- | ---------------------------- |
+| R1.1        | #12, #10                     |
+| R1.2        | #7                           |
+| R1.3        | #53                          |
+| R1.4        | #47, #2                      |
+| R1.5        | #47                          |
+| R1.6        | #2, #14, #46                 |
+| R1.7        | #45                          |
+| R1.8        | #52                          |
+| R1.9        | #43, #44                     |
+| R1.10       | #9, #53                      |
+| R1.11       | #18                          |
+| R2.1        | #23, #6                      |
+| R2.2        | #6, #23                      |
+| R2.3        | #23, #50                     |
+| R2.4        | #6, #5                       |
+| R3.1        | #36, #46                     |
+| R3.2        | #37, #31                     |
+| R3.3        | #31, #38, #32                |
+| R3.4        | #29, #28                     |
+| R3.5        | #31                          |
+| R3.6        | #31, #32                     |
+| R3.7        | #28, #33                     |
+| R3.8        | #30, #35, #22                |
+| R3.9        | #16, #33, #34, #39           |
+| R3.10       | #36, #39                     |
+| R3.11       | #33, #34                     |
+| R4.1        | #5, #17                      |
+| R4.2        | #22                          |
+| R4.3        | #20, #21                     |
+| R4.4        | #5                           |
+| R4.5        | #19, #24                     |
+| R4.6        | #16, #17                     |
+| R4.7        | #40                          |
+| R4.8        | #19                          |
+| R5.1        | #41, #42, #27                |
+| R5.2        | #42                          |
+| R5.3        | #25, #26, #32                |
+| R5.4        | #26                          |
+| R6.1        | #8, #15, #14                 |
+| R6.2        | #15, #40                     |
+| R6.3        | #51                          |
+| R7.1        | #48, #49, #50                |
+| R7.2        | #14, and each screen's issue |
+| R7.3        | #36, #44, #48                |
+| R7.4        | #53, #47                     |
 
-`device-check` closes the list: each requirement has a test, or a line for a check on a phone.
+#55 closes the list: each requirement has a test, or a line for a check on a phone.
 
 ## Risks and Mitigations
 
 | Risk                                                                                     | Impact | Mitigation                                                                                                                                                 |
 | ---------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Locked playback or the noises' delay fails on a real phone, which no check here can show | High   | ADR 0003 accepts it. Both are built first, each behind a small interface with a named fallback. `docs/device-check.md` tests them before anyone is invited |
-| The page doesn't start in WebKit                                                         | High   | `page-in-browsers` and `player-page-workflow` come before anything that needs the page                                                                     |
+| The page doesn't start in WebKit                                                         | High   | #10 and #11 come before anything that needs the page                                                                                                       |
 | Software graphics on the preview's devices are too slow for 20 seconds to `ready`        | Medium | `ready` is sent when the software runs, before the model is drawn                                                                                          |
 | The site changes under an edit                                                           | Medium | The build stops and names the edit                                                                                                                         |
 | Two issues change `edits.mjs` or `controller.ts` at once                                 | Medium | Dependencies put most of them in a row. Edits are a list, so conflicts are small                                                                           |
