@@ -20,4 +20,10 @@ export default [
     put: 'export async function loadSongs() {\n  return undefined; // none yet\n}',
     why: 'the library will come from the app here',
   },
+  {
+    file: 'index.html',
+    find: "document.querySelector('script[type=module]')",
+    put: "document.querySelector('script[data-host]')",
+    why: "a model change starts the site's script from the text in the page",
+  },
 ];

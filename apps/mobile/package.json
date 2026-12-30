@@ -4,6 +4,8 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
+    "postinstall": "node scripts/make-player.mjs",
+    "player:build": "node scripts/make-player.mjs",
     "test": "jest",
     "build": "expo export"
   },

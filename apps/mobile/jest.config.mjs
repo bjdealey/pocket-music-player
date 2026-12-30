@@ -1,6 +1,8 @@
 // @ts-check
 /** @type {import('jest').Config} */
 export default {
+  // The player page is not committed, so it is made before the tests: build-player.mjs's default export.
+  globalSetup: '<rootDir>/scripts/build-player.mjs',
   projects: [
     {
       displayName: 'app',
