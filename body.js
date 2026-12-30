@@ -1,14 +1,14 @@
 // Draws the iPod with WebGL. The page's own controls lie over it, invisible, and take the touches.
-import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=52e0ce77b6';
-import { BODY, EYE, LCD, axes } from './view.js?v=52e0ce77b6';
-import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=52e0ce77b6';
-import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_RED, IS_SEVENTH, IS_TUBE } from './generation.js?v=52e0ce77b6';
-import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=52e0ce77b6';
-import { SPREAD } from './light.js?v=52e0ce77b6';
-import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=52e0ce77b6';
-import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP } from './ports3.js?v=52e0ce77b6';
-import { paintRoom } from './room.js?v=52e0ce77b6';
-import { FLOATS_PER_VERTEX } from './shapes.js?v=52e0ce77b6';
+import { PLUGS as CORDS, SKIN_INDICES, shiftOf } from './cords.js?v=fd957ea528';
+import { BODY, EYE, LCD, axes } from './view.js?v=fd957ea528';
+import { AREAS, MARKS_SCALE, MARKS_SIZE, paintMarks } from './marks.js?v=fd957ea528';
+import { COLOR, GENERATION, HAS_ALUMINIUM, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_JACK_BELOW, HAS_METAL_FRONT, IS_BLACK, IS_FLAT, IS_MINI, IS_MINI_2, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_RED, IS_SEVENTH, IS_TUBE } from './generation.js?v=fd957ea528';
+import { CORNER, HEIGHTS, LAYOUT, TUBE, buildParts } from './model.js?v=fd957ea528';
+import { SPREAD } from './light.js?v=fd957ea528';
+import { ASIDE, CABLE, CORD, COVER, EARPHONES, HOLD_TRAVEL_MM, JACK_X, KNOB, KNOB_UP, LINE, OPENING, OVAL, PLATE, RIDGE, SHELL, SLOT, SOCKET, TOP, WELL } from './ports.js?v=fd957ea528';
+import { DOCK, JACK, PLATE_MINI, PLATE_NANO, REMOTE, STRIP } from './ports3.js?v=fd957ea528';
+import { paintRoom } from './room.js?v=fd957ea528';
+import { FLOATS_PER_VERTEX } from './shapes.js?v=fd957ea528';
 
 // What each color is made of, measured in Apple's pictures and in photos: the front with Select, the wheel, its print and the dark around it.
 const FACE = IS_NANO_5 ? { Silver: 'vec3(.741, .745, .738)', Black: 'vec3(.27, .27, .278)', Purple: 'vec3(.27, .198, .48)', Blue: 'vec3(.188, .495, .808)', Green: 'vec3(.16, .433, .218)', Yellow: 'vec3(1., .793, .234)', Orange: 'vec3(.912, .517, .18)', Red: 'vec3(.691, .155, .131)', Pink: 'vec3(.756, .2, .427)' }[COLOR] : IS_CURVED ? { Silver: 'vec3(.789, .786, .787)', Black: 'vec3(.382, .374, .382)', Purple: 'vec3(.408, .329, .657)', Blue: 'vec3(.241, .504, .679)', Green: 'vec3(.52, .718, .303)', Yellow: 'vec3(.883, .773, .264)', Orange: 'vec3(.846, .557, .242)', Red: 'vec3(.762, .213, .184)', Pink: 'vec3(.768, .294, .587)' }[COLOR] : IS_NANO_3 ? { Silver: 'vec3(.903, .92, .932)', Blue: 'vec3(.574, .847, .848)', Green: 'vec3(.633, .838, .66)', Pink: 'vec3(.828, .365, .608)', Black: 'vec3(.231, .245, .268)', Red: 'vec3(.653, .193, .278)' }[COLOR] : IS_NANO_2 ? { Silver: 'vec3(.999, 1., 1.)', Blue: 'vec3(.273, .649, .838)', Green: 'vec3(.651, .864, .327)', Pink: 'vec3(.872, .301, .608)', Black: 'vec3(.09, .115, .15)', Red: 'vec3(.87, .19, .195)' }[COLOR] : IS_MINI_2 && COLOR !== 'Silver' ? { Blue: 'vec3(.327, .724, .885)', Pink: 'vec3(.885, .503, .681)', Green: 'vec3(.621, .762, .32)' }[COLOR] : IS_MINI ? { Silver: 'vec3(.959, .969, .975)', Gold: 'vec3(.975, .876, .64)', Blue: 'vec3(.647, .828, .998)', Pink: 'vec3(1., .735, .851)', Green: 'vec3(.864, 1., .597)' }[COLOR] : !IS_BLACK ? (HAS_METAL_FRONT ? 'vec3(.912, .92, .914)' : IS_NANO ? 'vec3(.97, .987, .99)' : IS_FLAT ? 'vec3(.955, .957, .955)' : HAS_CLICK_WHEEL ? 'vec3(.975, .975, .975)' : HAS_DOCK ? 'vec3(.945, .945, .945)' : 'vec3(.955, .957, .955)') : IS_SEVENTH ? 'vec3(.444, .443, .449)' : HAS_METAL_FRONT ? 'vec3(.235, .237, .243)' : 'vec3(.003, .008, .015)';
@@ -621,16 +621,18 @@ ${IS_CURVED && !IS_NANO_5 ? '    lamp.y += 1.5 * at.y; // in Apple\'s pictures o
     steel = mix(steel, color * (.39 + .1 * sky + .16 * max(dot(upright, normalize(normalize(SUN) * 130. - at)), 0.) + .52 * sheen), .9);
     steel = mix(steel, 1. - .25 * exp(-(steel - .75) / .25), step(.75, steel));${IS_NANO_5 ? `
     steel += gleam(r, 1.5) * (.07 + .6 * grazing) + .16 * windowPane(r, SUN, vec2(.42, .3), .06);` : ''}
-    // The spread across is that of a view from straight ahead. ${IS_CURVED ? 'Its bright places slide over the curve as the iPod turns' : 'It fades as the iPod turns'}.
+    // The spread across is that of a view from straight ahead. ${IS_NANO_5 ? 'Its bright places slide over the curve as the iPod turns' : IS_CURVED ? 'Turned, the curve is darkest on the near side and evenly lighter towards the far one' : 'It fades as the iPod turns'}.
     float facing01 = abs(turn[2].z);
     float ahead = ${IS_CURVED ? 'smoothstep(.05, .3, facing01)' : 'smoothstep(.5, .95, facing01)'};
-    float place = .5 + .5 * own.x * sign(turn[2].z) / HALF.x${IS_CURVED ? ` + ${IS_NANO_5 ? '.14' : '.45'} * turn[0].z * sign(turn[2].z)` : ''};${IS_TUBE && !IS_CURVED ? `
+    float place = .5 + .5 * own.x * sign(turn[2].z) / HALF.x${IS_NANO_5 ? ' + .14 * turn[0].z * sign(turn[2].z)' : ''};${IS_TUBE && !IS_CURVED ? `
     float edge = smoothstep(.15, .7, abs(ownNormal.x));
     steel *= mix(1. + .2 * edge, 1. - .3 * edge, smoothstep(.8, 1., facing01)); // the rounded sides: darker from straight ahead, lighter when they turn to the viewer` : ''}${IS_NANO_5 ? `
     // A tall lamp with a sharp right edge draws a stripe down the front. Fitted to Apple's picture of the silver one.
     float side = .54 * (place - .5);
     steel *= mix(1., mix(mix(.9, 1.32, smoothstep(-.15, .1, side)), mix(1., .75, smoothstep(.15, .9, side)), smoothstep(.135, .15, side)), ahead);` : ''}
-    steel *= mix(1., across(place), ahead) * down(.5 + .5 * own.y / HALF.y);${IS_TUBE && !IS_MINI && !IS_NANO_5 ? `
+${IS_CURVED && !IS_NANO_5 ? `    float turned = turn[0].z * sign(turn[2].z);
+    float ramp = mix(across(place), .45 + .97 * (turned < 0. ? place : 1. - place), smoothstep(0., .55, abs(turned)));
+` : ''}    steel *= mix(1., ${IS_CURVED && !IS_NANO_5 ? 'ramp' : 'across(place)'}, ahead) * down(.5 + .5 * own.y / HALF.y);${IS_TUBE && !IS_MINI && !IS_NANO_5 ? `
     // Seen from the side, two lamps draw a light band along each edge.
     steel *= mix(1., beside(.5 + .5 * own.z / HALF_DEPTH), smoothstep(.8, 1., abs(turn[0].z)) * step(.3, abs(ownNormal.x)));` : ''}
 ${HAS_METAL_FRONT && IS_BLACK ? '    steel *= mix(.62, 1., smoothstep(.5, .95, facing01)); // Apple\'s black front darkens as it turns; the silver one hardly does\n' : ''}    steel = upTo(max(.92, brightest(color) * .9), steel); // so that the etching still shows
