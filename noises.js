@@ -22,15 +22,15 @@ const CLICKERS = {
 // Everything else is a snap with no clear pitch. "bands" has, between each two of these edges in hertz, its level in decibels and how many
 // milliseconds it takes to fade by 15 decibels. The high pitches are gone in about 2, which makes a snap; the low ones are the case's thump.
 const EDGES = [200, 400, 800, 1600, 3200, 6400, 12800, 19000];
-// The buttons of each model going "down" and coming "up", which is "quieter" by so many decibels.
+// Select on each model going "down" and coming "up", which is "quieter" by so many decibels.
 const FIRST_BUTTON = {
   down: [[-21, 5], [-11, 5], [-7, 5], [-5, 4], [-8, 3], [-17, 3], [-31, 4]], up: [[-4, 13], [-5, 13], [-6, 5], [-7, 6], [-5, 3], [-14, 5], [-28, 5]], quieter: 13,
 };
 const MINI_BUTTON = {
-  down: [[-13, 8], [-16, 6], [-7, 3], [-4.5, 4], [-5, 3], [-13, 3], [-23, 3]], up: [[-13, 8], [-14, 6], [-6, 4], [-4.5, 4], [-7, 3], [-15, 3], [-26, 3]], quieter: 4,
+  down: [[-12, 8], [-15, 6], [-8, 3], [-4.5, 4], [-3.5, 3], [-13, 3], [-22, 3]], up: [[-13, 8], [-14, 6], [-6, 4], [-4.5, 4], [-7, 3], [-15, 3], [-26, 3]], quieter: 4,
 };
 const FOURTH_BUTTON = {
-  down: [[-15, 7], [-11, 5], [-6, 3], [-4, 3], [-8, 2.5], [-12, 2.5], [-27, 3]], up: [[-13, 8], [-10, 5], [-5, 4], [-4, 3.5], [-9, 3], [-16, 2.5], [-31, 3]], quieter: 4,
+  down: [[-16, 8], [-13, 5], [-7, 3], [-3.5, 3], [-4, 3], [-12, 3], [-26, 3]], up: [[-16, 9], [-12, 5], [-6, 4], [-4, 3], [-8.5, 3], [-14, 3], [-30, 3]], quieter: 3,
 };
 const CLASSIC_BUTTON = {
   down: [[-9, 12], [-6, 7], [-7, 6], [-4, 4], [-10, 4], [-14, 5], [-26, 5]], up: [[-2, 9], [-7, 9], [-5, 6], [-7, 6], [-14, 6], [-25, 6], [-36, 5]], quieter: 2,
@@ -38,13 +38,21 @@ const CLASSIC_BUTTON = {
 const BUTTONS = {
   1: FIRST_BUTTON, 2: FIRST_BUTTON,
   4: FOURTH_BUTTON, photo: FOURTH_BUTTON, mini: MINI_BUTTON, mini2: MINI_BUTTON,
-  5: { down: [[-18, 6], [-7, 4], [-4, 3], [-4, 2.5], [-10, 2], [-12, 2], [-31, 3]], up: [[-13, 8], [-6, 4], [-3, 5], [-4, 3], [-10, 4], [-16, 2], [-35, 3]], quieter: 4 },
+  5: { down: [[-21, 8], [-11, 4], [-6, 4], [-2.5, 3], [-4, 3], [-11, 2.5], [-30, 2]], up: [[-19, 10], [-10, 5], [-6, 4], [-4, 3], [-10, 3], [-13, 2], [-34, 2]], quieter: 2 },
   6: CLASSIC_BUTTON, 7: CLASSIC_BUTTON,
   nano: { down: [[-12, 10], [-17, 7], [-11, 6], [-4, 3], [-4, 2], [-15, 3], [-26, 4]], up: [[2, 10], [-9, 6], [-9, 4], [-14, 6], [-20, 5], [-26, 4], [-36, 4]], quieter: 6 },
   nano2: { down: [[-8, 7], [-6, 8], [-11, 4], [-5, 2], [-4, 2], [-5, 1.5], [-21, 2]], up: [[2, 8], [1.5, 11], [-11, 8], [-19, 6], [-30, 5], [-36, 4], [-46, 4]], quieter: 5 },
-  nano3: { down: [[-18, 6], [-13, 4], [-11, 4], [-3, 3], [-7, 3], [-13, 5], [-30, 5]], up: [[0, 12], [-1, 5], [-2, 3], [-14, 6], [-22, 5], [-27, 4], [-40, 4]], quieter: 5 },
+  nano3: { down: [[-20, 7], [-17, 5], [-12, 4], [-3, 3], [-3, 3], [-9, 3], [-25, 2]], up: [[-19, 7], [-14, 4], [-7, 4], [-3, 3], [-14, 4], [-15, 3], [-27, 3]], quieter: 1 },
   nano4: { down: [[-27, 6], [-16, 4], [-6, 1.5], [-5, 2], [-13, 3], [-21, 2], [-25, 3]], up: [[-21, 8], [-16, 4], [-11, 2], [-4, 2], [-5, 3], [-9, 3], [-12, 2]], quieter: 5 },
-  nano5: { down: [[-38, 10], [-28, 4], [-13, 3], [-1.5, 2], [-5, 3], [-11, 3], [-33, 4]], up: [[-38, 8], [-27, 5], [-12.5, 4], [-4, 2.5], [-4, 2.5], [-10.5, 3], [-28, 3]], quieter: 1 },
+  nano5: { down: [[-41, 14], [-28, 3], [-12.5, 3], [-1, 2], [-6, 2], [-10, 2], [-37, 3]], up: [[-38, 6], [-27, 4], [-13, 4], [-3, 2], [-5, 2], [-9, 1], [-32, 2]], quieter: 3 },
+};
+// How many decibels each range of the other buttons differs from Select. They lack its bright edge.
+const BESIDE_SELECT = {
+  select: [0, 0, 0, 0, 0, 0, 0],
+  menu: [2, 1, 1, 0, -8.5, -3.5, -6.5],
+  play: [4, 4, 2, -1.5, -9, -5, -8],
+  next: [0, -1, -1, 1, -5.5, -2, -5],
+  previous: [1, 1, 2, 0, -7, -3, -6],
 };
 const HOLD = { bands: [[-20, 5], [-22, 6], [-13, 7], [-3, 3], [-5, 2], [-14, 3], [-29, 3]] };
 const FIREWIRE = { bands: [[-3, 12], [-2, 10], [-5, 6], [-9, 4], [-14, 3], [-20, 2], [-35, 2]] };
@@ -62,7 +70,10 @@ export function noisesOf(model) {
   const cable = model === 1 || model === 2 ? FIREWIRE : DOCK;
   return {
     click: [CLICKERS[model]],
-    ...(button && { press: [after({ bands: button.down }, 0, 0)], release: [after({ bands: button.up }, 0, -button.quieter)] }),
+    ...(button && Object.fromEntries(Object.entries(BESIDE_SELECT).flatMap(([name, change]) => {
+      const changed = (bands) => ({ bands: bands.map(([level, ms], i) => [level + change[i], ms]) });
+      return [[name + 'Down', [after(changed(button.down), 0, 0)]], [name + 'Up', [after(changed(button.up), 0, -button.quieter)]]];
+    }))),
     hold: [after(HOLD, 0, 0)],
     cableIn: [after(SCRAPE, 0, -10), after(cable, 40, 0)],
     cableOut: [after(cable, 0, -3), after(SCRAPE, 5, -13)],

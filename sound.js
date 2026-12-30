@@ -1,6 +1,6 @@
 // Plays streamed previews where a song has one, a small made-up tune where it does not, and the noises of the case.
-import { SHOWN } from './generation.js?v=73cff617c2';
-import { noisesOf, samplesOf } from './noises.js?v=73cff617c2';
+import { SHOWN } from './generation.js?v=05532e5d70';
+import { noisesOf, samplesOf } from './noises.js?v=05532e5d70';
 
 const SCALE = [0, 2, 4, 7, 9];
 const CHORDS = [0, 9, 5, 7];
@@ -139,7 +139,7 @@ export function createSound() {
       isDown[part] = down;
       if (part === 'hold') make('hold');
       else if (part === 'cable' || part === 'earphones') make(part + (down ? 'In' : 'Out'));
-      else make(down ? 'press' : 'release');
+      else make(part + (down ? 'Down' : 'Up'));
     },
     // Returns true when the song has to wait for its preview to load.
     update({ song, seconds, audible, volume, clicks }) {
