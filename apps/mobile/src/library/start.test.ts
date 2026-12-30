@@ -1,6 +1,7 @@
 // What each start makes of what is on the phone (spec/interfaces.md, "What is stored").
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { readLibrary, type SongId, type StoredSong } from '@pocket-music-player/shared';
+import { Directory, Paths } from 'expo-file-system';
 import { createHash } from 'node:crypto';
 import { reportProblem } from '../report';
 import type { PickedFile } from './add';
@@ -570,6 +571,89 @@ describe('a start that could not list music/', () => {
 
     expect(results.map(({ skipped }) => skipped)).toEqual([[], []]);
     expect(library.songs()).toMatchObject([song(1), { title: 'One' }, { title: 'Two' }]);
+  });
+});
+
+describe('a listing of music/ that leaves files out, with no error', () => {
+  const phone = (adding: boolean) => ({
+    'library.json': json([song(1, { cover: cover('a') }), song(2, { cover: cover('b') })], adding),
+    'library.old.json': json([song(1, { cover: cover('a') })]),
+    [music(1)]: mp3(),
+    [music(2)]: mp3(),
+    [cover('a')]: 'jpeg',
+    [cover('b')]: 'jpeg',
+  });
+  const everything = () => new Map(disk.files);
+
+  test.each([
+    ['nothing', (name: string) => name.startsWith('music/')],
+    ['only a part of the files', (name: string) => name === music(2)],
+  ])('takes no song for gone when it gives %s', async (_what, unlisted) => {
+    for (const adding of [false, true]) {
+      disk.reset();
+      jest.mocked(reportProblem).mockClear();
+      put(phone(adding));
+      const before = everything();
+      disk.unlisted = unlisted;
+
+      const library = await start();
+
+      expect(library.songs()).toEqual([]);
+      expect(reported()).toEqual([{ code: 'read-failed', format: 'other' }]);
+      // Nothing but the app's own probe is written or deleted.
+      expect(disk.steps.filter((step) => !step.endsWith(' music/.probe'))).toEqual([]);
+      expect(everything()).toEqual(before);
+
+      disk.unlisted = () => false;
+      expect(ids((await start()).songs())).toEqual([id(1), id(2)]);
+      expect([...disk.files.keys()]).toEqual(expect.arrayContaining([...before.keys()]));
+      if (!adding) expect(everything()).toEqual(before);
+    }
+  });
+
+  test.each([
+    ['the first add was cut short', { 'library.json': json([], true) }],
+    ['both library files are broken', { 'library.json': '!', 'library.old.json': '?' }],
+    ['library.old.json has no song', { 'library.old.json': json([]) }],
+  ])('loses nothing when no stored song can show it: %s', async (_what, documents) => {
+    put({ ...documents, [music(1)]: mp3(), [music(2)]: mp3() });
+    disk.unlisted = (name) => name.startsWith('music/');
+    const library = newLibrary();
+    await library.start();
+
+    expect(reported()).toContainEqual({ code: 'read-failed', format: 'other' });
+    // Nothing may be written that would have a later start delete the files.
+    const { added } = await library.add(copies('New'), quietly());
+    expect(added).toEqual([]);
+    expect(inMusic()).toEqual([music(1), music(2)]);
+
+    disk.unlisted = () => false;
+    expect(ids((await start()).songs())).toEqual([id(1), id(2)]);
+    expect(inMusic()).toEqual([music(1), music(2)]);
+  });
+
+  test('is made again when only the first one failed, with no stored song to show it', async () => {
+    put({ 'library.json': json([], true), [music(1)]: mp3() });
+    let listings = 0;
+    disk.before = (operation, name) => {
+      if (operation === 'read' && name === 'music') listings += 1;
+    };
+    disk.unlisted = (name) => name.startsWith('music/') && listings === 1;
+
+    expect(ids((await start()).songs())).toEqual([id(1)]);
+    expect(inMusic()).toEqual([music(1)]);
+  });
+
+  test('is not suspected of a music/ that is empty', async () => {
+    put({ 'library.json': json([], true) });
+    new Directory(Paths.document, 'music').create();
+
+    const library = await start();
+
+    expect(library.addingCutShort()).toBe(true);
+    expect(stored().adding).toBe(false);
+    expect(onDisk()).toEqual(['library.json', 'library.old.json']);
+    expect(reported()).toEqual([]);
   });
 });
 

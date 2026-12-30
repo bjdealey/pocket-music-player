@@ -30,6 +30,11 @@ export const disk = {
   room: Infinity,
   /** Called before each step and each read. What it throws is the step's failure. */
   before: (_operation: Operation, _name: string): void => {},
+  /**
+   * Which files a listing leaves out though they are there, with no error: so it is on Android,
+   * where expo-file-system 58 gives an empty list for a folder that it could not read.
+   */
+  unlisted: (_name: string): boolean => false,
 
   reset(): void {
     files.clear();
@@ -39,6 +44,7 @@ export const disk = {
     disk.left = Infinity;
     disk.room = Infinity;
     disk.before = () => {};
+    disk.unlisted = () => false;
   },
 
   /** The app ends after so many further steps: from then on nothing is read or changed. */
@@ -253,7 +259,7 @@ export class Directory {
     step('read', keyOf(this.uri));
     const start = `${keyOf(this.uri)}/`;
     const inside = [...files.keys()]
-      .filter((key) => key.startsWith(start))
+      .filter((key) => key.startsWith(start) && !disk.unlisted(key))
       .map((key) => key.slice(start.length));
     const folders = new Set(
       inside.filter((path) => path.includes('/')).map((path) => path.slice(0, path.indexOf('/'))),
