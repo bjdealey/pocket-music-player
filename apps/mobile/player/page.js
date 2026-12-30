@@ -38,6 +38,7 @@
       if (said.has('ready') || said.has('script')) return;
       said.add('ready');
       page.post({ type: 'ready' });
+      page.afterReady?.();
     },
 
     /** Said once for each reason, without the error: its text could hold a song's name. */
