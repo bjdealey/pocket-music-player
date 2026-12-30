@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPress } from './press.js?v=591147a333';
+import { createPress } from './press.js?v=783d8e2a6f';
 
 const run = (press, held, frames) => Array.from({ length: frames }, () => press.step(held, 1 / 60));
 

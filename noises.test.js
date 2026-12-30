@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MODELS } from './generation.js?v=591147a333';
-import { noisesOf, samplesOf } from './noises.js?v=591147a333';
+import { MODELS } from './generation.js?v=783d8e2a6f';
+import { noisesOf, samplesOf } from './noises.js?v=783d8e2a6f';
 
 const RATE = 48000;
 const energy = (samples) => samples.reduce((sum, sample) => sum + sample ** 2, 0) / RATE;
@@ -39,7 +39,7 @@ test('the clickers are equally loud, and the case is much quieter than they are'
 });
 
 test('each clicker rings at the pitch measured for it', () => {
-  const measured = { 1: [2800], 3: [3300, 3560], 4: [4350, 5100], 5: [5400], 6: [4660, 5344], nano3: [6050], nano5: [3850] };
+  const measured = { 1: [2800], 3: [3300, 3560], 4: [4350, 5100], 5: [5400], mini: [4594], mini2: [4594], 6: [4660, 5344], nano3: [6050], nano5: [3850] };
   for (const [model, tones] of Object.entries(measured)) {
     const found = highest(samplesOf(noisesOf(MODELS.find((name) => String(name) === model)).click, RATE));
     assert.ok(tones.some((hz) => Math.abs(found - hz) <= 100), `${model}: ${found} Hz`);

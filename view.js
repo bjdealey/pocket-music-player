@@ -1,7 +1,7 @@
 // The body's size and rotation. Units are millimetres and axes follow CSS: x right, y down, z to the viewer.
 // "front" and "back" are the distances from the axis it turns about. The second generation is thinner, all of it at the back.
 // The page's styles repeat these sizes.
-import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_PHOTO, IS_RED } from './generation.js?v=591147a333';
+import { GENERATION, HAS_CLICK_WHEEL, HAS_COLOR, HAS_DOCK, HAS_METAL_FRONT, IS_FLAT, IS_MINI, IS_NANO, IS_NANO_2, IS_NANO_3, IS_CURVED, IS_NANO_5, IS_PHOTO, IS_RED } from './generation.js?v=783d8e2a6f';
 
 const THICK = IS_RED ? 16 : 19.05; // the photo with 20 GB, or with 60
 export const BODY = IS_MINI ? { width: 50.8, height: 91.4, front: 6.35, back: 6.35 } : IS_NANO_2 ? { width: 40, height: 90, front: 3.25, back: 3.25 } : IS_NANO ? { width: 40, height: 90, front: 3.45, back: 3.45 } : IS_NANO_3 ? { width: 52.3, height: 69.8, front: 3.25, back: 3.25 } : IS_CURVED ? { width: 38.7, height: 90.7, front: 3.1, back: 3.1 } : HAS_METAL_FRONT ? { width: 61.8, height: 103.5, front: 5.25, back: 5.25 } : IS_FLAT ? { width: 61, height: 103.5, front: 5.45, back: 5.45 } : IS_PHOTO ? { width: 61, height: 104.1, front: THICK / 2, back: THICK / 2 } : HAS_CLICK_WHEEL ? { width: 61, height: 104.1, front: 7.25, back: 7.25 } : HAS_DOCK ? { width: 61, height: 104.1, front: 7.85, back: 7.85 } : { width: 61.8, height: 102, front: 9.95, back: GENERATION === 2 ? 8.35 : 9.95 };

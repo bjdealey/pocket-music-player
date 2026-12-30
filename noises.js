@@ -5,11 +5,12 @@
 // it takes to fade by 20 decibels, and "rise" how long to start.
 const FIRST = { tones: [[2800, 0], [4150, -5], [7300, -6]], ms: 5.5, rise: 1.5 };
 const FOURTH = { tones: [[4350, 0], [5100, -1], [3300, -7]], ms: 8, rise: 1 };
+const MINI = { tones: [[4594, 0], [9750, -3], [5438, -5], [4313, -7]], ms: 6, rise: 2 };
 const CLASSIC = { tones: [[4660, 0], [5344, 0], [4300, -4]], ms: 4.5, rise: 1 };
 const CLICKERS = {
   1: FIRST, 2: FIRST,
   3: { tones: [[3300, 0], [3560, -3]], ms: 5, rise: 2 },
-  4: FOURTH, photo: FOURTH, mini: FOURTH, mini2: FOURTH,
+  4: FOURTH, photo: FOURTH, mini: MINI, mini2: MINI,
   5: { tones: [[5400, 0], [3240, -1.5], [4490, -3]], ms: 7, rise: 3 },
   6: CLASSIC, 7: CLASSIC,
   nano: { tones: [[3375, 0], [5530, 0], [2250, -3]], ms: 5, rise: 1 },
