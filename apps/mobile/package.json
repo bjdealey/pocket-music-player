@@ -6,6 +6,7 @@
     "start": "expo start",
     "postinstall": "node scripts/make-player.mjs",
     "player:build": "node scripts/make-player.mjs",
+    "player:test": "playwright test --config player/browser/playwright.config.ts",
     "test": "jest",
     "build": "expo export"
   },
@@ -43,6 +44,7 @@
   "devDependencies": {
     "@babel/plugin-transform-dynamic-import": "^7.29.17",
     "@jest/globals": "^30.0.0",
+    "@playwright/test": "1.63.0",
     "@react-native/jest-preset": "0.88.2",
     "@react-native/metro-config": "0.88.2",
     "@testing-library/react-native": "^14.2.0",
