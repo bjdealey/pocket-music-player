@@ -457,6 +457,32 @@ describe('remove', () => {
     expect(filesIn('covers')).toEqual([coverOf('a'), coverOf('b')]);
   });
 
+  test('removes nothing at the next start either, if library.json couldn’t be read', async () => {
+    storedSongs(THREE);
+    // The one before is from when there was only the first song.
+    const shorter = { version: 1, songs: [THREE[0]], adding: false };
+    disk.files.set('library.old.json', JSON.stringify(shorter));
+    disk.files.set('library.json', '{');
+    disk.before = (operation, name) => {
+      if (operation === 'write' && name === 'library.json.new') throw new Error('Refused');
+    };
+    const { library } = watched();
+    await library.start();
+    expect(library.songs()).toHaveLength(3);
+
+    disk.before = (operation, name) => {
+      if (operation === 'rename' && name === 'library.json.new') throw new Error('Refused');
+    };
+    expect(await library.remove(new Set([THREE[1].id]))).toBe(false);
+
+    disk.before = () => {};
+    const next = watched().library;
+    await next.start();
+
+    expect(filesIn('music')).toEqual(THREE.map(({ file }) => file));
+    expect(next.songs()).toHaveLength(3);
+  });
+
   test.each([
     ['one step fails', (step: number, failing: number) => step === failing],
     ['every step from one on fails', (step: number, failing: number) => step >= failing],

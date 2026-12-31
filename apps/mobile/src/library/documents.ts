@@ -96,12 +96,14 @@ async function settle<T>({ file, old, parse }: Kind<T>) {
 }
 
 /**
- * For a save that may not happen later once it has failed: moves <old> back to <file> and deletes
- * <file>.new, which the next read would else take. False if <file>.new is still what it would take.
+ * For a save that may not happen later once it has failed: moves <old> back to <file>, if this save
+ * had a <file> to move there, and deletes <file>.new, which the next read would else take. Any other
+ * <old> is from longer ago, and as <file> it would pass for the newest. False if <file>.new is still
+ * what the next read would take.
  */
-async function takeBack({ file, old }: Kind<unknown>): Promise<boolean> {
+async function takeBack({ file, old }: Kind<unknown>, hadFile: boolean): Promise<boolean> {
   try {
-    if (old && !at(file).exists && at(old).exists) await at(old).move(at(file));
+    if (old && hadFile && !at(file).exists && at(old).exists) await at(old).move(at(file));
   } catch {
     // Without <file>, <old> is read once <file>.new is gone.
   }
@@ -130,12 +132,14 @@ async function replace(kind: Kind<unknown>, text: string, orNothing: boolean): P
     if (at(next).exists) at(next).delete();
     throw error;
   }
+  let hadFile = false;
   try {
-    if (old && at(file).exists) await at(file).move(at(old), { overwrite: true });
+    hadFile = at(file).exists;
+    if (old && hadFile) await at(file).move(at(old), { overwrite: true });
     await at(next).move(at(file), { overwrite: true });
     return true;
   } catch (error) {
-    if (!orNothing || (await takeBack(kind))) throw error;
+    if (!orNothing || (await takeBack(kind, hadFile))) throw error;
     return false;
   }
 }
