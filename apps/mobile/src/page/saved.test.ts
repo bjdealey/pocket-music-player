@@ -72,6 +72,19 @@ describe('what the page saves', () => {
     expect(readPlayer(disk.files.get('player.json') as string).ok).toBe(true);
   });
 
+  test('tells whether the buttons show, as the file has it', async () => {
+    const before = start();
+    await before.saved.read();
+    expect(before.saved.showsButtons()).toBe(false);
+    disk.files.set(
+      'player.json',
+      JSON.stringify({ version: 1, site: null, player: null, feel: true, buttons: true }),
+    );
+    const { saved } = start();
+    await saved.read();
+    expect(saved.showsButtons()).toBe(true);
+  });
+
   test('leaves the two switches as the file has them', async () => {
     disk.files.set(
       'player.json',

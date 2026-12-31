@@ -30,6 +30,7 @@ const PAGE = join(import.meta.dirname, '..', 'assets', 'player.html');
 const OWN = [
   'afresh.js',
   'asks.js',
+  'controls.js',
   'following.js',
   'host.js',
   'invented.js',

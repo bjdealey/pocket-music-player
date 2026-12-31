@@ -35,6 +35,7 @@ jest.mock('../page/controller', () => ({
     fromApp: () => mockFromApp(),
     connect: (run: (script: string) => void) => mockConnect(run),
     hear: (message: unknown) => mockHear(message),
+    showsButtons: () => false,
   },
 }));
 /** The phone's sensors, which have their own tests in page/sensors.test.ts. */

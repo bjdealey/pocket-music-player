@@ -167,7 +167,7 @@ export default [
   {
     file: 'index.html',
     find: 'if (CLIENT_ID && !before) connectSpotify();',
-    put: 'globalThis.host = { ipod, act, down, up, turnWheel, rotate, kept };\n  if (!before) {\n    restore();\n    takeNow();\n  }\n  keepSaved();',
+    put: 'globalThis.host = { ipod, act, down, up, letGo, turnWheel, rotate, kept };\n  if (!before) {\n    restore();\n    takeNow();\n  }\n  keepSaved();',
     why: 'the running player is handed to the bridge, where Spotify would start. At the first start it gets back what was kept, and takes over what the app plays',
   },
   {
@@ -243,6 +243,20 @@ export default [
     find: 'const menuChoices = (version) =>',
     put: 'export const menuChoices = (version) =>',
     why: 'a saved row of the main menu is put back only where the menu still offers it',
+  },
+
+  // The volume buttons of the app change the volume as the wheel does (controls.js).
+  {
+    file: 'ipod.js',
+    find: 'const VOLUME_BAR_SECONDS = 2;',
+    put: 'export const VOLUME_BAR_SECONDS = 2;',
+    why: 'the volume bar shows for as long after a volume button as after the wheel',
+  },
+  {
+    file: 'ipod.js',
+    find: 'function touchBacklight(ipod) {',
+    put: 'export function touchBacklight(ipod) {',
+    why: 'a volume button lights the screen, as the wheel does',
   },
 
   // The phone's sensors are the app's to read.

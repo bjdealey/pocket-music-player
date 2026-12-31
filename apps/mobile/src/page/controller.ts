@@ -31,6 +31,8 @@ export type Controller = {
   fromApp(): Promise<FromApp>;
   /** A message of the page. Those that are for the screen are left alone. */
   hear(message: FromPage): void;
+  /** Whether "Show buttons" is on, once `fromApp` has read what was kept. */
+  showsButtons(): boolean;
 };
 
 type Parts = {
@@ -172,6 +174,7 @@ export function createController(parts: Parts): Controller {
   });
 
   return {
+    showsButtons: kept.showsButtons,
     connect(run) {
       page = run;
       return () => {

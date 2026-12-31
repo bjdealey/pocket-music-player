@@ -21,6 +21,9 @@ export function createSaved(store: Store) {
   let reported = false;
 
   return {
+    /** Whether "Show buttons" is on, as last read. */
+    showsButtons: () => switches.buttons,
+
     /** What a page that is about to start is given of what was kept. */
     async read(): Promise<Pick<FromApp, 'site' | 'saved' | 'place'>> {
       const found = await store.read('player');
