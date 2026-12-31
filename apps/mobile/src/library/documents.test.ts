@@ -443,6 +443,62 @@ describe('a save that fails', () => {
     expect(await found('library')).toEqual({ value: library(2), from: 'newest' });
   });
 
+  /** A current library and the one before, then a save that only counts if it all works. */
+  const allOrNothing = async () => {
+    const documents = createDocuments();
+    await documents.save('library', library(1));
+    await documents.save('library', library(2));
+    return {
+      documents,
+      save: () => documents.save('library', library(3), { orNothing: true }),
+    };
+  };
+
+  test.each([
+    ['empty', 'library.json.new'],
+    ['write', 'library.json.new'],
+    ['remove', 'library.old.json'],
+    ['rename', 'library.json'],
+    ['rename', 'library.json.new'],
+  ] as const)('with orNothing, a failed %s of %s leaves the old one', async (operation, name) => {
+    const { save } = await allOrNothing();
+    failOn(operation, name);
+
+    expect(await save()).toEqual({ ok: false });
+
+    disk.before = () => {};
+    expect(disk.files.has('library.json.new')).toBe(false);
+    expect(await found('library')).toEqual({ value: library(2), from: 'newest' });
+  });
+
+  test('with orNothing, a new one that cannot be taken back counts as saved', async () => {
+    const { documents, save } = await allOrNothing();
+    disk.before = (operation, name) => {
+      const moved = operation === 'rename' && name !== 'library.json';
+      if (moved || (operation === 'remove' && name === 'library.json.new')) {
+        throw new Error('Refused');
+      }
+    };
+
+    expect(await save()).toEqual({ ok: true });
+    // It is the only copy of the newest library, so nothing may be written over it.
+    expect(await documents.save('library', library(4))).toEqual({ ok: false });
+
+    disk.before = () => {};
+    expect(await found('library')).toEqual({ value: library(3), from: 'newest' });
+  });
+
+  test('a newer save that takes the place of one with orNothing has it too', async () => {
+    const { documents, save } = await allOrNothing();
+    failOn('rename', 'library.json.new');
+
+    const answers = await Promise.all([save(), documents.save('library', library(4))]);
+
+    expect(answers).toEqual([{ ok: false }, { ok: false }]);
+    disk.before = () => {};
+    expect(await found('library')).toEqual({ value: library(2), from: 'newest' });
+  });
+
   test('nothing is written while the new library cannot be moved into place', async () => {
     disk.files.set('library.json.new', json(library(2)));
     failOn('rename', 'library.json.new');

@@ -190,6 +190,41 @@ describe('a song that isn’t loaded 10 seconds after its turn came', () => {
   });
 });
 
+describe('songs that are removed while others can’t be played', () => {
+  const gone = (...numbers: number[]) => new Set(numbers.map(song));
+
+  test('leave a round that ends once every song left has been tried', () => {
+    const { phone, player, queue, last, marked } = setUp(6, [0, 1, 2, 3, 4, 5]);
+    player.play(1, queue, 0, at(0, true, 'all'));
+    wait(40);
+    expect(marked()).toEqual([0, 1, 2, 3].map(song));
+
+    // Fewer are left than have failed.
+    player.forget(gone(0, 1, 2));
+    wait(120);
+
+    expect(marked()).toEqual([0, 1, 2, 3, 4, 5].map(song));
+    expect(last()).toMatchObject({ playing: false, ended: true });
+    expect(phone.state().playing).toBe(false);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  test('leave the music going on until every song left has been tried', () => {
+    const { phone, player, queue, last, current, marked } = setUp(6, [0, 1, 2, 3, 4]);
+    player.play(1, queue, 0, at(0, true, 'all'));
+    wait(30);
+
+    // As many places have failed as are left after this, but not all of the songs left.
+    player.forget(gone(0, 1, 3));
+    wait(20);
+
+    expect(current()).toBe(uri(5));
+    expect(phone.state().playing).toBe(true);
+    expect(marked()).toEqual([0, 1, 2, 4].map(song));
+    expect(last()).toMatchObject({ playing: true, ended: false, id: song(5) });
+  });
+});
+
 describe('a song that gives an error', () => {
   test('is skipped at once, and marked', () => {
     const { phone, player, queue, last, current, marked } = setUp();
