@@ -24,6 +24,8 @@ const config: ExpoConfig = {
     // Apple's export-compliance question: the app only uses HTTPS and what the system provides.
     // Change it if the app adds encryption of its own.
     config: { usesNonExemptEncryption: false },
+    // Each screen has its say about the status bar, so that the player's can hide it.
+    infoPlist: { UIViewControllerBasedStatusBarAppearance: true },
   },
   android: {
     package: 'com.bjdealey.pocketmusicplayer',

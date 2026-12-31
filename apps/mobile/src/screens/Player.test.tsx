@@ -1,17 +1,11 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import type { FromApp } from '@pocket-music-player/shared';
 import * as Sentry from '@sentry/react-native';
-import {
-  act,
-  fireEvent,
-  isHiddenFromAccessibility,
-  render,
-  screen,
-} from '@testing-library/react-native';
+import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
+import { setStringAsync } from 'expo-clipboard';
 import { renderRouter } from 'expo-router/testing-library';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createElement } from 'react';
 import { Linking, useColorScheme } from 'react-native';
 import type { WebViewProps } from 'react-native-webview';
 import { readPage, withData } from '../page/boot';
@@ -29,13 +23,7 @@ jest.mock('@sentry/react-native', () => ({
   captureMessage: jest.fn(),
 }));
 jest.mock('../factory/report', () => ({ startReport: jest.fn() }));
-// The routes' layout starts the library, and the route /music lists it.
-jest.mock('../library/library', () => {
-  // As the real one: the same array until the library changes.
-  const songs: unknown[] = [];
-  const library = { start: async () => {}, isRead: () => true, subscribe: () => () => {} };
-  return { library: { ...library, songs: () => songs } };
-});
+jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 
 /** The app's music, which lives outside the screen. Its own tests are in page/controller.test.ts. */
 const mockConnect = jest.fn<(run: (script: string) => void) => () => void>();
@@ -81,11 +69,11 @@ beforeEach(() => {
   jest.mocked(useColorScheme).mockReturnValue('light');
   mockConnect.mockReturnValue(mockDisconnect);
   mockFromApp.mockResolvedValue(FROM_APP);
+  jest.mocked(setStringAsync).mockResolvedValue(true);
 });
 
-async function show() {
-  await render(createElement(Player));
-}
+/** The screen as the one route of a router, which it asks of as it does in the app. */
+const show = () => renderRouter({ index: Player });
 
 function webView(): WebViewProps {
   const props = mockWebView.mock.lastCall?.[0];
@@ -235,6 +223,120 @@ describe('"Your music"', () => {
   });
 });
 
+describe('Fill Screen', () => {
+  const size = (full: boolean) => post(message('size', { full }));
+  const button = () => screen.queryByTestId('open-music');
+  const edges = () => screen.getByTestId('player').props.edges as Record<string, string>;
+  const all = (mode: string) => ({ top: mode, right: mode, bottom: mode, left: mode });
+  /** What each screen of the stack, the one in front last, asks of the status bar. */
+  const statusBars = () =>
+    screen.container
+      .queryAll(({ type }) => type === 'RNSScreen')
+      .map(({ props }) => ({
+        hidden: props.statusBarHidden ?? false,
+        style: props.statusBarStyle,
+      }));
+  const hidden = () => statusBars().map((bar) => bar.hidden);
+  // The app's own routes, whose stack the system asks about the status bar.
+  const app = () => renderRouter(join(__dirname, '..', 'app'));
+
+  test('is not there until the page says so', async () => {
+    await app();
+    await post(message('ready'));
+    expect(button()).toBeTruthy();
+    expect(hidden()).toEqual([false]);
+    expect(edges()).toEqual(all('additive'));
+  });
+
+  test('hides the app’s bar and the status bar, and gives the player the whole screen', async () => {
+    await app();
+    await size(true);
+    expect(button()).toBeNull();
+    expect(hidden()).toEqual([true]);
+    expect(edges()).toEqual(all('off'));
+    expect(screen.getByTestId('web-view', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  test('at any other size nothing covers the model', async () => {
+    await app();
+    await size(true);
+    await size(false);
+    expect(button()).toBeTruthy();
+    expect(hidden()).toEqual([false]);
+    expect(edges()).toEqual(all('additive'));
+    // The button is below the web view, not over it.
+    const [player, below] = screen.getByTestId('player').children;
+    expect(player).toContainElement(
+      screen.getByTestId('web-view', { includeHiddenElements: true }),
+    );
+    expect(below).toBe(button());
+  });
+
+  test('keeps the page as it is: its web view is not made again', async () => {
+    await app();
+    const view = screen.getByTestId('web-view', { includeHiddenElements: true });
+    await size(true);
+    await size(false);
+    expect(screen.getByTestId('web-view', { includeHiddenElements: true })).toBe(view);
+  });
+
+  test('leaves the status bar to "Your music" while that is in front', async () => {
+    const router = await app();
+    await size(true);
+    expect(hidden()).toEqual([true]);
+    await post(message('yourMusic'));
+    expect(router.getPathname()).toBe('/music');
+    // The system asks the screen in front.
+    expect(hidden()).toEqual([true, false]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to player' }));
+    expect(router.getPathname()).toBe('/');
+    expect(hidden()).toEqual([true]);
+  });
+
+  // With any screen's status bar set, Android gives a screen that says no style white icons.
+  test.each([
+    ['light', 'dark'],
+    ['dark', 'light'],
+  ] as const)('in %s mode every screen has %s icons on it', async (scheme, style) => {
+    jest.mocked(useColorScheme).mockReturnValue(scheme);
+    await app();
+    await post(message('yourMusic'));
+    expect(statusBars().map((bar) => bar.style)).toEqual([style, style]);
+  });
+});
+
+describe('the player’s row "Your Music"', () => {
+  test('opens "Your music", once however often it is chosen', async () => {
+    const router = await renderRouter(join(__dirname, '..', 'app'));
+    await post(message('yourMusic'));
+    await post(message('yourMusic'));
+    expect(router.getPathname()).toBe('/music');
+    expect(screen.getByTestId('music')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to player' }));
+    expect(router.getPathname()).toBe('/');
+    expect(screen.queryByTestId('music')).toBeNull();
+  });
+});
+
+describe('Copy Values', () => {
+  const text = '{\n  "countsPerRow": 4\n}';
+
+  test('puts the page’s text on the clipboard', async () => {
+    await show();
+    await post(message('copy', { text }));
+    expect(jest.mocked(setStringAsync).mock.calls).toEqual([[text]]);
+  });
+
+  test('a clipboard that refuses is reported by a code, without the text', async () => {
+    jest.mocked(setStringAsync).mockRejectedValue(new Error(text));
+    await show();
+    await post(message('copy', { text }));
+    expect(jest.mocked(Sentry.captureMessage).mock.calls.map(([sent]) => sent)).toEqual([
+      'Problem write-failed (other)',
+    ]);
+  });
+});
+
 describe('player-ready', () => {
   test('is there once the page has said ready, and not before', async () => {
     await show();
@@ -289,7 +391,7 @@ describe('the app’s music', () => {
   });
 
   test('can have the page run a script, for as long as the screen is there', async () => {
-    const view = await render(createElement(Player));
+    const view = await show();
     expect(mockConnect).toHaveBeenCalledTimes(1);
     mockConnect.mock.calls[0]?.[0]('globalThis.hear?.(1);true;');
     expect(mockInject.mock.calls).toEqual([['globalThis.hear?.(1);true;']]);
