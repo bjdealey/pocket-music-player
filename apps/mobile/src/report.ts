@@ -12,6 +12,7 @@ const problemCodes = [
   'cover-failed',
   'sound-failed',
   'song-unplayable',
+  'haptics-failed',
   'permission-failed',
 ] as const;
 /** Songs, covers, and what is stored. */

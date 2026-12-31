@@ -23,6 +23,12 @@ test('reports a problem with its code and the kind of file', () => {
   ]);
 });
 
+test('reports a tap that could not be given by its own code', () => {
+  reportProblem({ code: 'haptics-failed', format: 'other' });
+
+  expect(sent()).toContain('Problem haptics-failed (other)');
+});
+
 test('reports a permission question that could not be put', () => {
   reportProblem({ code: 'permission-failed', format: 'other' });
 
