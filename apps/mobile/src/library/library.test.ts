@@ -55,9 +55,9 @@ function watched() {
   const saves: [number, boolean][] = [];
   const library = createLibrary({
     ...documents,
-    save: (name, value) => {
+    save: (name, value, how) => {
       if ('adding' in value) saves.push([value.songs.length, value.adding]);
-      return documents.save(name, value);
+      return documents.save(name, value, how);
     },
   });
   return { library, saves };
@@ -434,6 +434,63 @@ describe('remove', () => {
       code: 'write-failed',
       format: 'json',
     });
+  });
+
+  test.each([
+    ['the new library can’t be moved into place', ['library.json.new']],
+    ['nor the one before be moved back', ['library.json.new', 'library.old.json']],
+  ])('removes nothing at the next start either, if %s', async (_why, refused) => {
+    const { library } = await withStored();
+    disk.before = (operation, name) => {
+      if (operation === 'rename' && refused.includes(name)) throw new Error('Refused');
+    };
+
+    expect(await library.remove(new Set(idsOf(THREE)))).toBe(false);
+    expect(library.songs()).toHaveLength(3);
+
+    disk.before = () => {};
+    const next = watched().library;
+    await next.start();
+
+    expect(idsOf(next.songs())).toEqual(idsOf(THREE));
+    expect(filesIn('music')).toEqual(THREE.map(({ file }) => file));
+    expect(filesIn('covers')).toEqual([coverOf('a'), coverOf('b')]);
+  });
+
+  test.each([
+    ['one step fails', (step: number, failing: number) => step === failing],
+    ['every step from one on fails', (step: number, failing: number) => step >= failing],
+  ])('answers what the next start finds, when %s', async (_how, fails) => {
+    const left = [THREE[1], THREE[2]];
+    const answers = new Set<boolean>();
+
+    for (let failing = 0, refused = true; refused; failing += 1) {
+      disk.reset();
+      const { library } = await withStored();
+      // So that there is a library.old.json to be written over.
+      disk.files.set('library.old.json', disk.files.get('library.json')!);
+      let step = 0;
+      refused = false;
+      disk.before = (operation) => {
+        if (operation === 'read' || !fails(step++, failing)) return;
+        refused = true;
+        throw new Error('Refused');
+      };
+
+      const answer = await library.remove(new Set([THREE[0].id]));
+      answers.add(answer);
+      const expected = idsOf(answer ? left : THREE);
+      expect(idsOf(library.songs())).toEqual(expected);
+
+      disk.before = () => {};
+      const next = watched().library;
+      await next.start();
+
+      expect(idsOf(next.songs())).toEqual(expected);
+      expect(filesIn('music')).toEqual(next.songs().map(({ file }) => file));
+      expect(filesIn('covers')).toEqual([...new Set(next.songs().map(({ cover }) => cover))]);
+    }
+    expect([...answers].sort()).toEqual([false, true]);
   });
 
   test('removes nothing if the library can’t be read', async () => {

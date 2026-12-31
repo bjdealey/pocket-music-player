@@ -75,9 +75,12 @@ export function createLibrary(store: Store) {
     return loading;
   }
 
-  /** False if library.json could not be written, which is reported. */
-  async function save(adding: boolean, songs = all): Promise<boolean> {
-    const { ok } = await store.save('library', { version: 1, songs, adding });
+  /**
+   * False if library.json could not be written, which is reported. With `orNothing`, the next start
+   * then doesn't find these songs either.
+   */
+  async function save(adding: boolean, songs = all, orNothing = false): Promise<boolean> {
+    const { ok } = await store.save('library', { version: 1, songs, adding }, { orNothing });
     // While adding, the songs are there all the same, and the next save has them.
     if (!ok) reportProblem({ code: 'write-failed', format: 'json' });
     return ok;
@@ -132,7 +135,7 @@ export function createLibrary(store: Store) {
     if (gone.length === 0) return true;
     const left = all.filter(({ id }) => !ids.has(id));
     // First: from here on a start deletes these files, and before it they are all still songs.
-    if (!(await save(false, left))) return false;
+    if (!(await save(false, left, true))) return false;
     all = left;
     // Before the files go, so that the music lets go of them.
     tell();
