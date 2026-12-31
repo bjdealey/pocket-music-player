@@ -108,12 +108,19 @@ const play = (seq: number, list: SongId[], index = 0, playing = true) => ({
 /** For what waits on a promise to run. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
+/** What the Player tells of the songs it has tried: unplayable.test.ts has that. */
+const NO_MARKS = {
+  markUnplayable: async () => {},
+  markPlayable: async () => {},
+  correctSeconds: async () => {},
+};
+
 function setUp(library: Songs, { ask = async () => {} } = {}) {
   const phone = fakePlaylist();
   const controller = createController({
     playlist: () => phone,
     askToNotify: ask,
-    library,
+    library: Object.assign(library, NO_MARKS),
     // The noises aren't the library's: controller.test.ts has those.
     noises: { load: async () => {}, make: () => {} },
     feel: { tap: () => {}, setOn: () => {} },

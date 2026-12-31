@@ -14,7 +14,7 @@ import { disk } from '../library/fakeFiles';
 import { fakePlaylist } from '../playback/fakePlaylist';
 import type { Feel } from '../playback/feel';
 import type { Noises } from '../playback/noises';
-import type { Player } from '../playback/player';
+import type { Marks, Player } from '../playback/player';
 import { createController } from './controller';
 
 jest.mock('expo-file-system', () => jest.requireActual('../library/fakeFiles'));
@@ -45,6 +45,9 @@ const noSongs = {
   isRead: () => true,
   songs: () => [],
   subscribe: () => () => {},
+  markUnplayable: jest.fn<Marks['markUnplayable']>(async () => {}),
+  markPlayable: jest.fn<Marks['markPlayable']>(async () => {}),
+  correctSeconds: jest.fn<Marks['correctSeconds']>(async () => {}),
 };
 
 const ids = [0, 1, 2].map((n) => `demo:${n}` as SongId);
@@ -164,6 +167,17 @@ describe('the page and the app’s music', () => {
       duration: 0,
       playing: true,
     });
+  });
+
+  test('a song that gives an error is told to the library, and the next one plays', async () => {
+    const { phone, page, post } = setUp();
+    post(play(1));
+    await settle();
+
+    phone.fail();
+
+    expect(noSongs.markUnplayable).toHaveBeenCalledWith('demo:0' as SongId);
+    expect(page.last()).toMatchObject({ type: 'status', seq: 1, index: 1, playing: true });
   });
 
   test('pause goes both ways', async () => {
