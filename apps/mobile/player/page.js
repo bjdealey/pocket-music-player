@@ -73,7 +73,7 @@
   });
 
   // The app's settings go where the site keeps its own, before the site's first script reads them.
-  // An app that stores none leaves the web view's own: they are all that is kept of the player.
+  // An app that has stored none gives null, and leaves the web view's own: they are all there is.
   const given = document.getElementById('from-app');
   if (given) {
     page.fromApp = JSON.parse(given.textContent);

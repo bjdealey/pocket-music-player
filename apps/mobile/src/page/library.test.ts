@@ -61,6 +61,7 @@ function fakeLibrary(stored: StoredSong[] = []) {
     start: async () => {
       if (stored.length > 0 && songs.length === 0) set(stored);
     },
+    isRead: () => true,
     songs: () => songs,
     subscribe(hear: () => void) {
       listeners.add(hear);

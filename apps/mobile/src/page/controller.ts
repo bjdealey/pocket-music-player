@@ -1,7 +1,8 @@
-// The app's side of the player's page as far as sound goes (spec/interfaces.md, "The bridge" and
-// "Who decides"): what the page's messages ask of the music is done by the Player, and what the app
-// plays is told to the page. The page's noises are made and felt here too. It lives outside the
-// screens, so that the music goes on when a screen or the page is made again.
+// The app's side of the player's page (spec/interfaces.md, "The bridge" and "Who decides"): what
+// the page's messages ask of the music is done by the Player, and what the app plays is told to the
+// page. The page's noises are made and felt here too, what it saves is kept, and a page that starts
+// is given it back. It lives outside the screens, so that the music goes on when a screen or the
+// page is made again.
 import type { FromApp, FromPage, SongId, ToPage } from '@pocket-music-player/shared';
 import { AppState } from 'react-native';
 import { documents } from '../library/documents';
@@ -15,6 +16,7 @@ import { createPlayer, type Player, type PlayerStatus } from '../playback/player
 import { createPlaylist, type Playlist } from '../playback/playlist';
 import { hearScript } from './json';
 import { createShelf, type Songs } from './library';
+import { createSaved } from './saved';
 
 /** The page's messages that are for the Player. */
 type Command = Extract<FromPage, { type: 'play' | 'move' | 'stop' | 'loudness' | 'sleep' }>;
@@ -24,9 +26,9 @@ type Run = (script: string) => void;
 export type Controller = {
   /** Sends to this page from now on, until the function given back is called. */
   connect(run: Run): () => void;
-  /** What a page is given before it starts, once the library is read. */
+  /** What a page is given before it starts, once the library and what was kept are read. */
   fromApp(): Promise<FromApp>;
-  /** A message of the page. Those that aren't about sound are left alone. */
+  /** A message of the page. Those that are for the screen are left alone. */
   hear(message: FromPage): void;
 };
 
@@ -54,6 +56,12 @@ export function createController(parts: Parts): Controller {
   /** What the Player has yet to be given, in the page's order. */
   const waiting: Command[] = [];
   let last: PlayerStatus | undefined;
+  const kept = createSaved(documents);
+  /**
+   * Whether the page was given the library. One that wasn't has left out of what it was given all
+   * that is of the listener's own songs, so its `save` must not be written over that.
+   */
+  let hasLibrary = false;
 
   const songs = () => (invented ??= createInvented());
   const own = createShelf(
@@ -169,12 +177,20 @@ export function createController(parts: Parts): Controller {
       };
     },
     async fromApp() {
-      return { library: await own.give(), site: null, saved: null, place: null, now: null };
+      const given = await own.give();
+      const isRead = parts.library.isRead();
+      const saved = await kept.read();
+      hasLibrary = isRead;
+      // Asked last, so that it is the music as it is now.
+      return { library: given, ...saved, now: player?.now() ?? null };
     },
     hear(message) {
       switch (message.type) {
         case 'ready':
           own.ready();
+          return;
+        case 'save':
+          if (hasLibrary) kept.keep(message.site, message.state);
           return;
         case 'invented':
           // The songs are there at once; only their covers take a while.

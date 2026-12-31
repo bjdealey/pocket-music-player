@@ -40,7 +40,12 @@ beforeEach(() => {
 });
 
 /** A listener without songs of their own: those are tested in library.test.ts. */
-const noSongs = { start: async () => {}, songs: () => [], subscribe: () => () => {} };
+const noSongs = {
+  start: async () => {},
+  isRead: () => true,
+  songs: () => [],
+  subscribe: () => () => {},
+};
 
 const ids = [0, 1, 2].map((n) => `demo:${n}` as SongId);
 
@@ -104,14 +109,14 @@ function fakePage() {
   };
 }
 
-function setUp({ ask = jest.fn(async () => {}), songs = true } = {}) {
+function setUp({ ask = jest.fn(async () => {}), songs = true, library = noSongs } = {}) {
   const phone = fakePlaylist();
   const noises = { load: jest.fn<Noises['load']>(async () => {}), make: jest.fn<Noises['make']>() };
   const feel = { tap: jest.fn<Feel['tap']>(), setOn: jest.fn<Feel['setOn']>() };
   const controller = createController({
     playlist: () => phone,
     askToNotify: ask,
-    library: noSongs,
+    library,
     noises,
     feel,
   });
@@ -540,5 +545,143 @@ describe('the noises', () => {
     expect(mockPlayers).toEqual([]);
     expect(phone.sources).toEqual([]);
     expect(page.heard).toEqual([]);
+  });
+});
+
+describe('what is kept', () => {
+  const SITE = '{ "model" : "nano4", "colornano4": "Purple", "size": "large" }';
+
+  const state = (more: object = {}) => ({
+    volume: 40,
+    volumeLimit: 80,
+    brightness: 60,
+    model: 'nano4',
+    version: '1.0',
+    settings: { repeat: 'All' },
+    onTheGo: [ids[1]],
+    savedLists: [],
+    ratings: [],
+    clocks: [],
+    main: ['music'],
+    music: null,
+    queue: { source: ids, list: ids, index: 0 },
+    ...more,
+  });
+
+  /** The page of an app that starts: it is given what was kept, and then sends its songs. */
+  async function open(options: { library?: typeof noSongs } = {}) {
+    const app = setUp({ songs: false, ...options });
+    const given = await app.controller.fromApp();
+    app.post(invented);
+    return { ...app, given };
+  }
+
+  test('a first start gives the page the library and nothing else', async () => {
+    const { given } = await open();
+    expect(given).toEqual({
+      library: { own: false, songs: [], recent: [], available: expect.any(String) },
+      site: null,
+      saved: null,
+      place: null,
+      now: null,
+    });
+  });
+
+  test('the page’s save is written to player.json', async () => {
+    const { post } = await open();
+    post({ type: 'save', site: SITE, state: state() });
+    await settle();
+    expect(JSON.parse(disk.files.get('player.json') as string)).toEqual({
+      version: 1,
+      site: SITE,
+      player: state(),
+      feel: true,
+      buttons: false,
+    });
+    expect(mockPlayers).toEqual([]);
+  });
+
+  test('after a restart the model, color and size are given back, word for word', async () => {
+    const { post } = await open();
+    post({ type: 'save', site: SITE, state: state({ queue: null }) });
+    await settle();
+
+    const { given } = await open();
+    expect(given).toMatchObject({ site: SITE, saved: state({ queue: null }), place: null });
+  });
+
+  test('after a restart the queue is there and paused, at its place', async () => {
+    const first = await open();
+    first.post(play(1));
+    first.post({ type: 'save', site: SITE, state: state() });
+    await settle();
+    // The phone goes on while it is locked, and the page sends nothing.
+    first.appState('background');
+    first.phone.finish();
+    first.phone.tick(30);
+    await settle();
+
+    const next = await open();
+    const place = { index: 1, id: ids[1], seconds: 30 };
+    expect(next.given).toMatchObject({ saved: state(), place, now: null });
+    // What the page does with that: it puts the queue back, paused (player/saved.js).
+    next.post({ ...play(1, place.index, false), seconds: place.seconds });
+    await settle();
+    expect(next.current()).toMatch(/demo-1\.wav$/);
+    expect(next.phone.state()).toMatchObject({ playing: false, seconds: 30 });
+    expect(next.ask).not.toHaveBeenCalled();
+  });
+
+  test.each([true, false])(
+    'a page that starts while something is held, playing %s, is given it as it is now',
+    async (playing) => {
+      const { controller, phone, post } = await open();
+      post(play(1, 1));
+      await settle();
+      if (!playing) post(move(2, 1, false));
+      await settle();
+      post({ type: 'save', site: SITE, state: state() });
+      post({ type: 'sleep', at: 1_900_000_000_000 });
+      phone.tick(20);
+      await settle();
+
+      const given = await controller.fromApp();
+      expect(given.now).toEqual({
+        status: {
+          seq: playing ? 1 : 2,
+          index: 1,
+          id: ids[1],
+          seconds: 20,
+          duration: 180,
+          playing,
+        },
+        list: ids,
+        source: ids,
+        sleepAt: 1_900_000_000_000,
+      });
+      expect(given.saved).toEqual(state());
+    },
+  );
+
+  test('a queue that has ended is not given as playing or paused', async () => {
+    const { controller, phone, post } = await open();
+    post(play(1, 2));
+    await settle();
+    phone.finish();
+    expect((await controller.fromApp()).now).toBeNull();
+  });
+
+  // Such a page shows the invented songs, and has left out of what was kept all that is of others.
+  test('nothing is written over by a page that was not given the library', async () => {
+    const first = await open();
+    first.post({ type: 'save', site: SITE, state: state() });
+    await settle();
+    const kept = disk.files.get('player.json');
+
+    const { post, given } = await open({ library: { ...noSongs, isRead: () => false } });
+    expect(given).toMatchObject({ site: SITE, saved: state() });
+    post({ type: 'save', site: '{}', state: state({ onTheGo: [], queue: null }) });
+    await settle();
+    expect(disk.files.get('player.json')).toBe(kept);
   });
 });
