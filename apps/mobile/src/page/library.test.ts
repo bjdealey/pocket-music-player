@@ -109,7 +109,14 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 function setUp(library: Songs, { ask = async () => {} } = {}) {
   const phone = fakePlaylist();
-  const controller = createController({ playlist: () => phone, askToNotify: ask, library });
+  const controller = createController({
+    playlist: () => phone,
+    askToNotify: ask,
+    library,
+    // The noises aren't the library's: controller.test.ts has those.
+    noises: { load: async () => {}, make: () => {} },
+    feel: { tap: () => {}, setOn: () => {} },
+  });
   const appState = jest.mocked(AppState.addEventListener).mock.lastCall?.[1] as (
     state: AppStateStatus,
   ) => void;

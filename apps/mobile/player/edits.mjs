@@ -190,6 +190,26 @@ export default [
     why: 'a saved row of the main menu is put back only where the menu still offers it',
   },
 
+  // The clicks of the wheel are felt, also with the Clicker off, when the site counts none.
+  {
+    file: 'ipod.js',
+    find: 'function click(ipod) {\n',
+    put: 'function click(ipod, byWheel) {\n  if (byWheel) ipod.wheelClicks = (ipod.wheelClicks ?? 0) + 1;\n',
+    why: 'the clicks of the wheel are counted apart from those the clicker sounds',
+  },
+  {
+    file: 'ipod.js',
+    find: 'showLetter(ipod);\n  click(ipod);',
+    put: 'showLetter(ipod);\n  click(ipod, true);',
+    why: 'the turning of the wheel says that the click is its own',
+  },
+  {
+    file: 'index.html',
+    find: 'volume: ipod.volume, clicks: ipod.clicks };',
+    put: 'volume: ipod.volume, clicks: ipod.clicks, wheelClicks: ipod.wheelClicks };',
+    why: 'the sound is told of the clicks of the wheel',
+  },
+
   // The app has no Spotify.
   {
     file: 'index.html',
