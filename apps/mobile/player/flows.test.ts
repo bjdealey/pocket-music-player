@@ -123,6 +123,26 @@ function says(buttons: string[]): string[] {
   return JSON.parse(ran.stdout) as string[];
 }
 
+describe('"Your music"', () => {
+  // On a busy simulator, the first tap after a launch can be lost: iOS cancels it (#145).
+  const opens = '- tapOn:\n    id: open-music';
+  const settles = '- waitForAnimationToEnd:\n    timeout: 15000';
+
+  test('is tapped once the screen has settled, the same way in every flow that opens it', () => {
+    const before = flows.flatMap(({ name, text }) => {
+      const steps = stepsOf(text);
+      return steps.flatMap((step, at) => (step === opens ? [{ name, step: steps[at - 1] }] : []));
+    });
+    expect(before.map(({ name }) => name).sort()).toEqual([
+      'adding.yaml',
+      'music.yaml',
+      'play.yaml',
+      'player-failed.yaml',
+    ]);
+    expect(before).toEqual(before.map(({ name }) => ({ name, step: settles })));
+  });
+});
+
 describe('play.yaml', () => {
   const play = () => flows.find((f) => f.name === 'play.yaml');
   const steps = () => stepsOf(play()?.text ?? '');
@@ -139,8 +159,10 @@ describe('play.yaml', () => {
 
   test('waits for the player, turns "Show buttons" on and goes back', () => {
     const before = steps().slice(1, steps().findIndex(saidOf));
-    expect(before.map((step) => /^ +id: (.+)$/m.exec(step)?.[1])).toEqual([
+    const named = before.map((step) => (/^ +id: (.+)$/m.exec(step) ?? /^- (\w+)/.exec(step))?.[1]);
+    expect(named).toEqual([
       'player-ready',
+      'waitForAnimationToEnd',
       'open-music',
       'music',
       'show-buttons',

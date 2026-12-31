@@ -11,6 +11,9 @@ tags:
     timeout: 60000
 - assertVisible:
     id: player
+# On a busy simulator a tap can be lost: iOS cancels it (#145).
+- waitForAnimationToEnd:
+    timeout: 15000
 - tapOn:
     id: open-music
 - assertVisible:
