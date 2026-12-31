@@ -43,9 +43,19 @@ export function Buttons({ send }: { send: (message: ToPage) => void }) {
   const held = useRef(new Set<Button>());
 
   function hold(button: Button, down: boolean) {
+    // The page ignores a second down, so a button that is still held comes up first.
+    if (down) release(button);
     if (down) held.current.add(button);
     else held.current.delete(button);
     send({ type: 'press', button, down });
+  }
+
+  /**
+   * Lets a button go if it is still held. React Native tells of a release up to 130 ms late, and a
+   * new touch of the button in that time drops it: a finger that then scrolls would leave it held.
+   */
+  function release(button: Button) {
+    if (held.current.has(button)) hold(button, false);
   }
 
   /** Down and up at once, as a screen reader's double tap asks for. */
@@ -69,6 +79,7 @@ export function Buttons({ send }: { send: (message: ToPage) => void }) {
       : {
           onPressIn: () => hold(key.button, true),
           onPressOut: () => hold(key.button, false),
+          onTouchStart: () => release(key.button),
           // A finger's release is told here too, after it went down and up.
           onPress: (event?: GestureResponderEvent) => {
             if (!isTouch(event)) tap(key.button);

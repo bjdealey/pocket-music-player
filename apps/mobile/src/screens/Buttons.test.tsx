@@ -174,6 +174,40 @@ describe('a button of the wheel’s five', () => {
     expect(sent()).toEqual([]);
   });
 
+  test('is pressed twice by two quick taps', async () => {
+    await render(<Buttons send={send} />);
+    for (let tap = 0; tap < 2; tap += 1) {
+      await touchDown('Next');
+      await act(() => jest.advanceTimersByTime(60));
+      await fireEvent(button('Next'), 'responderRelease', touch('onResponderRelease'));
+      await act(() => jest.advanceTimersByTime(60));
+    }
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(sent()).toEqual([down('next'), up('next'), down('next'), up('next')]);
+  });
+
+  // React Native drops the release it still owes when the button is touched again.
+  test('comes up when a quick tap is followed by a finger that scrolls', async () => {
+    await render(<Buttons send={send} />);
+    await touchDown('Next');
+    await act(() => jest.advanceTimersByTime(60));
+    await fireEvent(button('Next'), 'responderRelease', touch('onResponderRelease'));
+    await act(() => jest.advanceTimersByTime(60));
+    await touchDown('Next');
+    await act(() => jest.advanceTimersByTime(20));
+    await fireEvent(button('Next'), 'responderTerminate', touch('onResponderTerminate'));
+    await act(() => jest.advanceTimersByTime(1000));
+    expect(sent()).toEqual([down('next'), up('next')]);
+  });
+
+  test('comes up before it goes down again', async () => {
+    await render(<Buttons send={send} />);
+    await fireEvent(button('Next'), 'responderGrant', touch('onResponderGrant'));
+    await act(() => jest.advanceTimersByTime(500));
+    await fireEvent(button('Next'), 'accessibilityTap');
+    expect(sent()).toEqual([down('next'), up('next'), down('next'), up('next')]);
+  });
+
   test.each(PRESSED)('%s gives both on a double tap of VoiceOver', async (name, pressed) => {
     await render(<Buttons send={send} />);
     await fireEvent(button(name), 'accessibilityTap');
@@ -210,6 +244,12 @@ describe('Up, Down and the volume', () => {
     expect(sent()).toEqual([message]);
   });
 });
+
+/** A finger comes down: React Native grants the button the touch, then tells of its start. */
+async function touchDown(name: string) {
+  await fireEvent(button(name), 'responderGrant', touch('onResponderGrant'));
+  await fireEvent(button(name), 'touchStart', touch('onTouchStart'));
+}
 
 /** A touch as React Native's responder system hands it on. */
 function touch(registrationName: string) {
