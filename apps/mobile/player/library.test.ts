@@ -93,11 +93,11 @@ const PLAYER = `
   };
 
   let read = 0;
-  /** The types of what the app was sent since the last look. */
+  /** The types of what the app was told of the player since the last look: not of its screen. */
   const told = () => {
     const news = (globalThis.posted ?? []).slice(read);
     read = globalThis.posted?.length ?? 0;
-    return news.map(({ type }) => type).filter((type) => !['ready', 'invented'].includes(type));
+    return news.map(({ type }) => type).filter((type) => !['ready', 'invented', 'said'].includes(type));
   };
 
   const idOf = (song) => song.id ?? 'demo:' + lib.library.albumOrder.indexOf(song);

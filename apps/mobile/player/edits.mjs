@@ -259,6 +259,14 @@ export default [
     why: 'a volume button lights the screen, as the wheel does',
   },
 
+  // What the screen says, for a listener who can't see it: the app reads it out (spec R7.1).
+  {
+    file: 'index.html',
+    find: 'if (status.textContent !== spoken) status.textContent = spoken;',
+    put: "if (status.textContent !== spoken) {\n      status.textContent = spoken;\n      globalThis.page.post({ type: 'said', text: spoken });\n    }",
+    why: 'the app is told each change of what the screen says, for its screen reader',
+  },
+
   // The phone's sensors are the app's to read.
   {
     file: 'index.html',

@@ -294,10 +294,11 @@ describe('on the player', () => {
   test('they are below the player, above "Your music", with a screen reader on', async () => {
     jest.mocked(AccessibilityInfo.isScreenReaderEnabled).mockResolvedValue(true);
     await show();
-    const [player, below, last] = screen.getByTestId('player').children;
+    const [player, above, below, last] = screen.getByTestId('player').children;
     expect(player).toContainElement(
       screen.getByTestId('web-view', { includeHiddenElements: true }),
     );
+    expect(above).toContainElement(screen.getByTestId('said'));
     expect(below).toBe(screen.getByTestId('buttons'));
     expect(last).toBe(screen.getByTestId('open-music'));
     // The model keeps room of its own, however large the text is.

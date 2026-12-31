@@ -1,8 +1,8 @@
 // The app's first screen: the player's page in a web view (spec/interfaces.md, "The page"), and below
-// it the app's own buttons, when they are wanted, and the way to "Your music". In Fill Screen the way
-// is gone, and the page has the rest of the screen. The web view's limits are a security boundary: the
-// page is all it shows, and every message is checked. A page that ends or doesn't start is replaced by
-// a new one, in a web view of its own (page/watch.ts).
+// it, when they are wanted, what its screen says and the app's own buttons, and the way to "Your
+// music". In Fill Screen the way is gone, and the page has the rest of the screen. The web view's
+// limits are a security boundary: the page is all it shows, and every message is checked. A page that
+// ends or doesn't start is replaced by a new one, in a web view of its own (page/watch.ts).
 import { readFromPage, type ToPage } from '@pocket-music-player/shared';
 import { setStringAsync } from 'expo-clipboard';
 import { router, Stack } from 'expo-router';
@@ -19,6 +19,7 @@ import { createWatch, FIRST_PAGE, type Watch, type Watched } from '../page/watch
 import { reportProblem, tagPlayer } from '../report';
 import { Buttons } from './Buttons';
 import { COLORS } from './colors';
+import { Said } from './Said';
 
 /** Gives the page an origin of its own. Nothing is loaded from it: .invalid names no host. */
 const BASE_URL = 'https://player.invalid/';
@@ -64,6 +65,8 @@ export function Player() {
   const [switchedOn, setSwitchedOn] = useState(false);
   const screenReader = useScreenReader();
   const buttons = screenReader || switchedOn;
+  /** What the player's screen says, as the page last told it. It has song names. */
+  const [said, setSaid] = useState('');
   const dropped = useRef(0);
   // Left at its default, the library's type parameter makes every prop of a web view with a ref wrong.
   const web = useRef<WebView<object>>(null);
@@ -73,9 +76,10 @@ export function Player() {
   useEffect(() => {
     const started = createWatch((next) => {
       setWatched(next);
-      // The page that was lost shows nothing, so it fills no screen either.
+      // The page that was lost shows nothing, so it says nothing and fills no screen either.
       setReady(false);
       setFull(false);
+      setSaid('');
     });
     watch.current = started;
     return () => started.stop();
@@ -134,6 +138,9 @@ export function Player() {
         case 'size':
           setFull(message.full);
           break;
+        case 'said':
+          setSaid(message.text);
+          break;
         case 'yourMusic':
           openMusic();
           break;
@@ -185,6 +192,7 @@ export function Player() {
           />
         )}
       </View>
+      {buttons && <Said text={said} />}
       {buttons && <Buttons send={send} />}
       {!full && (
         <Pressable
