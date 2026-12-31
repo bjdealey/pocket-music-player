@@ -10,7 +10,7 @@ import {
 import { File, Paths } from 'expo-file-system';
 import type { createLibrary } from '../library/library';
 import { sizeText } from '../library/size';
-import type { Source } from '../playback/playlist';
+import type { Details, Source } from '../playback/playlist';
 
 /** The app's library, as far as it is used here. */
 export type Songs = Pick<ReturnType<typeof createLibrary>, 'start' | 'songs' | 'subscribe'>;
@@ -18,6 +18,8 @@ export type Songs = Pick<ReturnType<typeof createLibrary>, 'start' | 'songs' | '
 export type Shelf = {
   /** The file and details of an own song. None for an ID that isn't in the library. */
   source(id: SongId): Source | undefined;
+  /** What the lock screen shows of an own song. None for an ID that isn't in the library. */
+  details(id: SongId): Details | undefined;
   /** What a page that is about to start is given, once the library is read. */
   give(): Promise<PageLibrary>;
   /** The page runs: it is sent what has changed since it was given the library. */
@@ -56,6 +58,18 @@ export function createShelf(
     send(forPage(given));
   }
 
+  function details(id: SongId): Details | undefined {
+    byId ??= new Map(known.map((song) => [song.id, song]));
+    const song = byId.get(id);
+    if (!song) return undefined;
+    return {
+      title: song.title,
+      artist: song.artist || 'Unknown Artist',
+      album: song.album || 'Unknown Album',
+      ...(song.cover && { cover: addressOf(song.cover) }),
+    };
+  }
+
   library.subscribe(() => {
     const before = known;
     known = library.songs();
@@ -66,17 +80,11 @@ export function createShelf(
 
   return {
     source(id) {
-      byId ??= new Map(known.map((song) => [song.id, song]));
-      const song = byId.get(id);
-      if (!song) return undefined;
-      return {
-        uri: addressOf(song.file),
-        title: song.title,
-        artist: song.artist || 'Unknown Artist',
-        album: song.album || 'Unknown Album',
-        ...(song.cover && { cover: addressOf(song.cover) }),
-      };
+      const found = details(id);
+      const song = byId?.get(id);
+      return song && { uri: addressOf(song.file), ...found };
     },
+    details,
     async give() {
       running = false;
       await library.start();

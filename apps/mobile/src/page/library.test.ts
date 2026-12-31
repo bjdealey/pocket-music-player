@@ -206,6 +206,19 @@ describe('an own song, found by its ID', () => {
     expect(phone.state().playing).toBe(true);
     expect(heard.at(-1)?.message).toMatchObject({ type: 'status', id: uuid(2), playing: true });
   });
+
+  test('shows on the lock screen', async () => {
+    const { phone, start, post } = setUp(fakeLibrary([song(1, { cover: 'covers/abc.jpg' })]));
+    await start();
+    post(play(1, [uuid(1)]));
+    await settle();
+    expect(phone.lockScreen.at(-1)).toStrictEqual({
+      title: 'Own 1',
+      artist: 'Singer',
+      album: 'Record',
+      cover: 'file:///documents/covers/abc.jpg',
+    });
+  });
 });
 
 describe('what a page is given at the start', () => {
@@ -329,6 +342,16 @@ describe('the first own song and the last', () => {
     expect(heard).toEqual([
       { message: expect.objectContaining({ type: 'library' }), held: 0, playing: false },
     ]);
+  });
+
+  test('takes the lock screen’s controls away with the song that stops', async () => {
+    const library = fakeLibrary([song(1)]);
+    const { phone, start, post } = setUp(library);
+    await start();
+    post(play(1, [uuid(1)]));
+    await settle();
+    library.set([]);
+    expect(phone.lockScreen.at(-1)).toBeNull();
   });
 
   test('a queue that is held paused goes too, and is not told of again', async () => {

@@ -1,5 +1,5 @@
-// The phone's player: one AudioPlaylist of expo-audio. Only this file touches it, so that another
-// package could take its place.
+// The phone's player, and its controls on the lock screen: one AudioPlaylist of expo-audio. Only
+// this file touches it, so that another package could take its place.
 import { createAudioPlaylist, setAudioModeAsync } from 'expo-audio';
 import { reportProblem } from '../report';
 
@@ -12,6 +12,9 @@ export type Source = {
   /** The file of the cover. */
   cover?: string;
 };
+
+/** What the lock screen shows of a song. `cover` is the address of a picture's file. */
+export type Details = { title: string; artist: string; album: string; cover?: string };
 
 export type PlaylistState = {
   /** The list's index of the current song. */
@@ -44,8 +47,26 @@ export type Playlist = {
   /** 0 to 1. */
   setVolume(value: number): void;
   state(): PlaylistState;
-  /** Told at each change, and twice a second while playing, also in the background. */
+  /**
+   * The lock screen and Android's notification show this. The first call brings up their controls:
+   * play, pause, next, previous and the place in the song. They and headphones act on the list.
+   */
+  showOnLockScreen(details: Details): void;
+  /** The controls go. */
+  hideFromLockScreen(): void;
+  /**
+   * Told at each change, also of another song becoming current, and twice a second while playing,
+   * also in the background.
+   */
   subscribe(hear: (change: PlaylistChange) => void): () => void;
+};
+
+/** Next and previous take the places of the seek buttons. A file's length and place show. */
+const CONTROLS = {
+  showNextTrack: true,
+  showPreviousTrack: true,
+  showSeekForward: false,
+  showSeekBackward: false,
 };
 
 const failed = () => reportProblem({ code: 'sound-failed', format: 'other' });
@@ -62,6 +83,7 @@ export function createPlaylist(): Playlist {
     allowsBackgroundRecording: false,
   }).catch(failed);
   const native = createAudioPlaylist({ sources: [], updateInterval: 500, loop: 'none' });
+  let onLockScreen = false;
 
   return {
     add: (source) => native.add(source),
@@ -87,12 +109,30 @@ export function createPlaylist(): Playlist {
         loading: status.isBuffering || !status.isLoaded,
       };
     },
+    showOnLockScreen: ({ title, artist, album, cover }) => {
+      const metadata = { title, artist, albumTitle: album, ...(cover && { artworkUrl: cover }) };
+      if (onLockScreen) {
+        native.updateLockScreenMetadata(metadata);
+      } else {
+        onLockScreen = true;
+        native.setActiveForLockScreen(true, metadata, CONTROLS);
+      }
+    },
+    hideFromLockScreen: () => {
+      if (!onLockScreen) return;
+      onLockScreen = false;
+      native.clearLockScreenControls();
+    },
     subscribe: (hear) => {
       // Android also says "just finished" when the list is emptied: there was no song to end.
-      const listening = native.addListener('playlistStatusUpdate', (status) =>
-        hear({ ended: status.didJustFinish && status.trackCount > 0 }),
+      const status = native.addListener('playlistStatusUpdate', (now) =>
+        hear({ ended: now.didJustFinish && now.trackCount > 0 }),
       );
-      return () => listening.remove();
+      const track = native.addListener('trackChanged', () => hear({ ended: false }));
+      return () => {
+        status.remove();
+        track.remove();
+      };
     },
   };
 }

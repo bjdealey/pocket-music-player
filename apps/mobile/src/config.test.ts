@@ -11,6 +11,7 @@ type Permission = { $: { 'android:name': string; 'tools:node'?: string } };
 type Introspection = {
   orientation: string;
   ios: { supportsTablet: boolean };
+  extra: { builtAt?: string };
   _internal: {
     modResults: {
       ios: { infoPlist: Record<string, unknown> };
@@ -39,8 +40,10 @@ const GIVEN_WITHOUT_ASKING = [
 ];
 
 let config: Introspection;
+let asked: number;
 
 beforeAll(() => {
+  asked = Date.now();
   const output = execFileSync(
     process.execPath,
     [require.resolve('expo/bin/cli'), 'config', '--type', 'introspect', '--json'],
@@ -103,4 +106,11 @@ describe('iOS', () => {
       'UIInterfaceOrientationPortraitUpsideDown',
     ]);
   });
+});
+
+test('the config holds the time at which it was made for the build', () => {
+  const builtAt = config.extra.builtAt ?? '';
+  expect(builtAt).toBe(new Date(builtAt || 0).toISOString());
+  expect(Date.parse(builtAt)).toBeGreaterThanOrEqual(asked);
+  expect(Date.parse(builtAt)).toBeLessThanOrEqual(Date.now());
 });

@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { library } from '../library/library';
 import { sizeText } from '../library/size';
+import { About, BuildEnds } from './About';
 import { COLORS } from './colors';
 
 /** Without case and accents, for search. */
@@ -62,6 +63,7 @@ export function Music() {
       <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
         Your music
       </Text>
+      <BuildEnds />
       {own && (
         <>
           <Text style={subtle}>{spaceText(songs)}</Text>
@@ -95,6 +97,7 @@ export function Music() {
         data={found}
         keyExtractor={({ song }) => song.id}
         ListHeaderComponent={header}
+        ListFooterComponent={<About />}
         ListEmptyComponent={
           own ? (
             <Text style={[subtle, styles.note]}>No songs found</Text>
