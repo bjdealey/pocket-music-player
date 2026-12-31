@@ -1,6 +1,6 @@
 // The phone's player, and its controls on the lock screen: one AudioPlaylist of expo-audio. Only
 // this file touches it, so that another package could take its place.
-import { createAudioPlaylist, setAudioModeAsync } from 'expo-audio';
+import { type AudioMetadata, createAudioPlaylist, setAudioModeAsync } from 'expo-audio';
 import { reportProblem } from '../report';
 
 /** What plays. Only `uri` is needed to play; the rest tells of the song, as far as it is known. */
@@ -27,8 +27,11 @@ export type PlaylistState = {
   loading: boolean;
 };
 
-/** `ended`: the list's last song has just played to its end. */
-export type PlaylistChange = { ended: boolean };
+/**
+ * `ended`: the list's last song has just played to its end. `failed`: the list's index of a song that
+ * gave an error. Only Android tells of one.
+ */
+export type PlaylistChange = { ended: boolean; failed?: number };
 
 /** A list of songs that plays from one to the next by itself. */
 export type Playlist = {
@@ -37,6 +40,12 @@ export type Playlist = {
   remove(index: number): void;
   /** Empties the list, and pauses. */
   clear(): void;
+  /**
+   * The phone's player made anew: empty, paused and not repeating, with the volume and the lock
+   * screen's controls as they were. After a song that gave an error, or never loaded, the old one may
+   * play nothing more.
+   */
+  reset(): void;
   skipTo(index: number): void;
   /** In the current song. Never rejects. */
   seekTo(seconds: number): Promise<void>;
@@ -82,13 +91,72 @@ export function createPlaylist(): Playlist {
     allowsRecording: false,
     allowsBackgroundRecording: false,
   }).catch(failed);
-  const native = createAudioPlaylist({ sources: [], updateInterval: 500, loop: 'none' });
-  let onLockScreen = false;
+  const make = () => createAudioPlaylist({ sources: [], updateInterval: 500, loop: 'none' });
+  type Native = ReturnType<typeof make>;
+  const listeners = new Set<(change: PlaylistChange) => void>();
+  let native = make();
+  /** What the lock screen's controls show, while they are up. */
+  let shown: AudioMetadata | null = null;
+  /**
+   * The player from before `reset`, kept until this one has a song ready: Android takes the controls
+   * down with the player that has them.
+   */
+  let old: Native | null = null;
+
+  /** Gives up the phone's player for good. */
+  function release(player: Native): void {
+    player.destroy();
+    player.release();
+  }
+
+  function retire(): void {
+    if (old) release(old);
+    old = null;
+  }
+
+  const tell = (change: PlaylistChange) => {
+    for (const hear of listeners) hear(change);
+  };
+
+  function listen(player: Native): () => void {
+    // Android also says "just finished" when the list is emptied: there was no song to end.
+    const status = player.addListener('playlistStatusUpdate', (now) => {
+      if (now.isLoaded && now.trackCount > 0) retire();
+      // Android adds the error to the status, though the status's type doesn't have it.
+      const failed = (now as { error?: unknown }).error ? now.currentIndex : undefined;
+      tell({
+        ended: now.didJustFinish && now.trackCount > 0,
+        ...(failed !== undefined && { failed }),
+      });
+    });
+    const track = player.addListener('trackChanged', () => tell({ ended: false }));
+    return () => {
+      status.remove();
+      track.remove();
+    };
+  }
+
+  let unlisten = listen(native);
+
+  const show = (metadata: AudioMetadata) => native.setActiveForLockScreen(true, metadata, CONTROLS);
 
   return {
     add: (source) => native.add(source),
     remove: (index) => native.remove(index),
     clear: () => native.clear(),
+    reset: () => {
+      const before = native;
+      const { volume } = before;
+      unlisten();
+      before.clear();
+      // Of several that never had a song ready, only the first may still have the controls.
+      if (old) release(before);
+      else old = before;
+      native = make();
+      native.volume = volume;
+      unlisten = listen(native);
+      if (shown) show(shown);
+    },
     skipTo: (index) => native.skipTo(index),
     seekTo: (seconds) => native.seekTo(seconds).catch(failed),
     play: () => native.play(),
@@ -111,27 +179,20 @@ export function createPlaylist(): Playlist {
     },
     showOnLockScreen: ({ title, artist, album, cover }) => {
       const metadata = { title, artist, albumTitle: album, ...(cover && { artworkUrl: cover }) };
-      if (onLockScreen) {
-        native.updateLockScreenMetadata(metadata);
-      } else {
-        onLockScreen = true;
-        native.setActiveForLockScreen(true, metadata, CONTROLS);
-      }
+      if (shown) native.updateLockScreenMetadata(metadata);
+      else show(metadata);
+      shown = metadata;
     },
     hideFromLockScreen: () => {
-      if (!onLockScreen) return;
-      onLockScreen = false;
+      if (!shown) return;
+      shown = null;
       native.clearLockScreenControls();
+      retire();
     },
     subscribe: (hear) => {
-      // Android also says "just finished" when the list is emptied: there was no song to end.
-      const status = native.addListener('playlistStatusUpdate', (now) =>
-        hear({ ended: now.didJustFinish && now.trackCount > 0 }),
-      );
-      const track = native.addListener('trackChanged', () => hear({ ended: false }));
+      listeners.add(hear);
       return () => {
-        status.remove();
-        track.remove();
+        listeners.delete(hear);
       };
     },
   };

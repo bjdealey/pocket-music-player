@@ -33,6 +33,8 @@ export function createLibrary(store: Store) {
   let told = all;
   const listeners = new Set<() => void>();
   let cutShort = false;
+  /** While files are added: each write of library.json then says so. */
+  let adding = false;
   /** Whether library.json and music/ have been read: until then nothing may be written over them. */
   let loading: Promise<boolean> | undefined;
   let read = false;
@@ -73,7 +75,7 @@ export function createLibrary(store: Store) {
   }
 
   /** False if library.json could not be written, which is reported. */
-  async function save(adding: boolean): Promise<boolean> {
+  async function save(): Promise<boolean> {
     const { ok } = await store.save('library', { version: 1, songs: all, adding });
     // The songs are there all the same, and the next save has them.
     if (!ok) reportProblem({ code: 'write-failed', format: 'json' });
@@ -86,6 +88,18 @@ export function createLibrary(store: Store) {
     return { skipped: outOfRoom() ? 'noSpace' : 'cantRead' };
   }
 
+  /** Changes one stored song. `change` gives none where there is nothing to change. */
+  async function amend(id: SongId, change: (song: StoredSong) => StoredSong | null): Promise<void> {
+    // Nothing may be written over a library that isn't read.
+    if (!(await load([]))) return;
+    const song = all.find((one) => one.id === id);
+    const next = song && change(song);
+    if (!next) return;
+    all = all.map((one) => (one === song ? next : one));
+    await save();
+    tell();
+  }
+
   async function addAll(
     files: readonly PickedFile[],
     { signal, onProgress }: AddOptions,
@@ -94,7 +108,8 @@ export function createLibrary(store: Store) {
     const result: AddResult = { added: [], skipped: [], cancelled: false };
     // No file comes into music/ before the phone has it that adding goes on: by a library.json
     // that says otherwise, the next start would delete the file.
-    const marked = loaded && (await save(true));
+    adding = true;
+    const marked = loaded && (await save());
 
     for (const [index, file] of files.entries()) {
       if (signal.aborted) {
@@ -113,12 +128,13 @@ export function createLibrary(store: Store) {
       const done = index + 1;
       onProgress(done, files.length);
       if (marked && done % BATCH === 0 && done < files.length) {
-        await save(true);
+        await save();
         tell();
       }
     }
 
-    if (loaded) await save(false);
+    adding = false;
+    if (loaded) await save();
     tell();
     return result;
   }
@@ -149,6 +165,27 @@ export function createLibrary(store: Store) {
       last = done.catch(() => {});
       return done;
     },
+
+    /** For a song that couldn't be played (spec R4.7). One that isn't in the library is left. */
+    markUnplayable: (id: SongId): Promise<void> =>
+      amend(id, (song) => (song.unplayable ? null : { ...song, unplayable: true })),
+
+    /** For a song that plays: a mark that it had goes. */
+    markPlayable: (id: SongId): Promise<void> =>
+      amend(id, (song) => {
+        if (!song.unplayable) return null;
+        const unmarked = { ...song };
+        delete unmarked.unplayable;
+        return unmarked;
+      }),
+
+    /** `seconds` is the length the phone's player has. It counts from more than a second off. */
+    correctSeconds: (id: SongId, seconds: number): Promise<void> =>
+      amend(id, (song) =>
+        Number.isFinite(seconds) && seconds > 0 && Math.abs(seconds - song.seconds) > 1
+          ? { ...song, seconds }
+          : null,
+      ),
 
     subscribe(hear: () => void): () => void {
       listeners.add(hear);

@@ -23,6 +23,16 @@ test('reports a problem with its code and the kind of file', () => {
   ]);
 });
 
+test('reports how many with a problem, and takes nothing but a count for it', () => {
+  reportProblem({ code: 'song-unplayable', format: 'flac' }, 3);
+  reportProblem({ code: 'song-unplayable', format: 'flac' }, 'My Song' as unknown as number);
+
+  const [first, second] = jest.mocked(Sentry.captureMessage).mock.calls;
+  expect(first?.[1]).toMatchObject({ tags: { count: 3 } });
+  expect(second?.[1]).not.toHaveProperty('tags');
+  expect(sent()).not.toContain('My Song');
+});
+
 test('takes, by its types, only codes and kinds of file from the lists', () => {
   // Each line stops the type check once any text is taken in its place.
   const code: string extends Problem['code'] ? never : true = true;

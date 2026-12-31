@@ -33,12 +33,14 @@ function listed(list: readonly string[], word: unknown): string | undefined {
   return list.find((item) => item === word);
 }
 
-export function reportProblem({ code, format }: Problem): void {
+export function reportProblem({ code, format }: Problem, count?: number): void {
   const what = listed(problemCodes, code) ?? 'unknown';
   const kind = listed(fileKinds, format) ?? 'other';
   Sentry.captureMessage(`Problem ${what} (${kind})`, {
     level: 'error',
     fingerprint: ['problem', what, kind],
+    // A tag, as `beforeSend` takes all that is extra from an event.
+    ...(isCount(count) && { tags: { count } }),
   });
 }
 
