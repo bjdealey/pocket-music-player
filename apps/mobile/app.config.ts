@@ -56,8 +56,12 @@ const config: ExpoConfig = {
     ],
     ...sentryUpload,
   ],
-  // Which project at Expo this is. Empty until the owner has made one: setup says how.
-  extra: product.mobile.expoProject ? { eas: { projectId: product.mobile.expoProject } } : {},
+  extra: {
+    // When this build was made: the app says from it when a TestFlight build ends.
+    builtAt: new Date().toISOString(),
+    // Which project at Expo this is. Empty until the owner has made one: setup says how.
+    ...(product.mobile.expoProject ? { eas: { projectId: product.mobile.expoProject } } : {}),
+  },
 };
 
 export default config;
