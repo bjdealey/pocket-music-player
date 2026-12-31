@@ -117,9 +117,10 @@ describe('the screen', () => {
     await show();
     const texts = screen.container.queryAll(({ type }) => type === 'Text');
     expect(texts[0]).toBe(title());
-    expect(jest.mocked(AccessibilityInfo.sendAccessibilityEvent).mock.calls).toEqual([
-      [expect.anything(), 'focus'],
-    ]);
+    const { calls } = jest.mocked(AccessibilityInfo.sendAccessibilityEvent).mock;
+    expect(calls).toEqual([[expect.anything(), 'focus']]);
+    // What it is sent to is the title, not another of the texts.
+    expect(calls[0]?.[0]).toHaveProperty('props.children', 'The player can’t start');
   });
 
   test('has buttons that are 48 high and wide', async () => {
