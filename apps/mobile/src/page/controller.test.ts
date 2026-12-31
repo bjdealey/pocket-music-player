@@ -206,6 +206,21 @@ describe('the page and the app’s music', () => {
     expect(mockPlayers[0]?.now()).toBeNull();
   });
 
+  test('the place in the queue is kept, also while the app is in the background', async () => {
+    const { phone, post, appState } = setUp();
+    post(play(1));
+    await settle();
+    appState('background');
+    phone.finish();
+    await settle();
+    expect(JSON.parse(disk.files.get('place.json') as string)).toEqual({
+      version: 1,
+      index: 1,
+      id: 'demo:1',
+      seconds: 0,
+    });
+  });
+
   test('loudness and the Sleep Timer reach the Player', async () => {
     const { phone, post } = setUp();
     post({ type: 'loudness', value: 0.25 });
