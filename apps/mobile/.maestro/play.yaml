@@ -1,0 +1,70 @@
+# screens: player, music
+appId: 'com.bjdealey.pocketmusicplayer'
+tags:
+  - smoke
+---
+# Android asks to show notifications before the first song plays: they are allowed from the start.
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- extendedWaitUntil:
+    visible:
+      id: player-ready
+    timeout: 60000
+- tapOn:
+    id: open-music
+- assertVisible:
+    id: music
+- tapOn:
+    id: show-buttons
+- tapOn:
+    id: close-music
+- assertVisible:
+    id: player
+# From here `said` has what the player's screen says, and the app's buttons turn it and choose. Each
+# button waits for what the one before it did. They are looked for among the app's buttons only: the
+# page has buttons of the same names.
+- extendedWaitUntil:
+    visible:
+      id: said
+      text: 'Player, Playlists'
+    timeout: 10000
+- tapOn:
+    text: Down
+    childOf:
+      id: buttons
+- extendedWaitUntil:
+    visible:
+      id: said
+      text: 'Player, Artists'
+    timeout: 10000
+- tapOn:
+    text: Down
+    childOf:
+      id: buttons
+- extendedWaitUntil:
+    visible:
+      id: said
+      text: 'Player, Songs'
+    timeout: 10000
+- tapOn:
+    text: Select
+    childOf:
+      id: buttons
+- extendedWaitUntil:
+    visible:
+      id: said
+      text: 'Songs, Barn Swallow'
+    timeout: 10000
+- tapOn:
+    text: Select
+    childOf:
+      id: buttons
+# The first of the invented songs. The app writes its file before it plays, which takes a while.
+- extendedWaitUntil:
+    visible:
+      id: said
+      text: 'Now Playing, Barn Swallow, .+, playing.*'
+    timeout: 60000
+- takeScreenshot: play
