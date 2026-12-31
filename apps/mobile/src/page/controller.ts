@@ -14,6 +14,7 @@ import { askToNotify } from '../playback/notify';
 import { createPlaceKeeper } from '../playback/place';
 import { createPlayer, type Marks, type Player, type PlayerStatus } from '../playback/player';
 import { createPlaylist, type Playlist } from '../playback/playlist';
+import { reportProblem } from '../report';
 import { coverData } from './covers';
 import { hearScript } from './json';
 import { createShelf, type Songs } from './library';
@@ -142,7 +143,10 @@ export function createController(parts: Parts): Controller {
             drain();
           };
           // Refused, or not to be asked: the music plays all the same.
-          void parts.askToNotify().then(goOn, goOn);
+          void parts.askToNotify().then(goOn, () => {
+            reportProblem({ code: 'permission-failed', format: 'other' });
+            goOn();
+          });
         }
         return;
       }
