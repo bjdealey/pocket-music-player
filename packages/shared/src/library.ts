@@ -10,7 +10,7 @@ const RECENT = 50;
  * doesn't start with a to z comes last. It is sortKey of the site's library.js, which a test
  * compares this with.
  */
-function sortKey(text: string): string {
+export function sortKey(text: string): string {
   const key = text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
