@@ -56,6 +56,7 @@ async function setUp(songs: StoredSong[]) {
     askToNotify: async () => {},
     library: {
       start: async () => {},
+      isRead: () => true,
       songs: () => songs,
       subscribe: () => () => {},
       markUnplayable: async () => {},

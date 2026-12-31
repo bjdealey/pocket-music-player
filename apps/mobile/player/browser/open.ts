@@ -80,6 +80,92 @@ export const test = base.extend<{ problems: string[] }>({
   ],
 });
 
+/** One finger on the glass, which can stay there and move: Playwright itself only taps. */
+export type Finger = {
+  down(x: number, y: number): Promise<void>;
+  move(x: number, y: number): Promise<void>;
+  up(): Promise<void>;
+};
+
+/** What a finger made in the page uses of it. */
+type Glass = {
+  document: { elementFromPoint(x: number, y: number): Touched | null };
+  Element: { prototype: { setPointerCapture(this: Touched, id: number): void } };
+  PointerEvent: new (type: string, init: object) => object;
+  /** What the finger is on, and where. */
+  touching?: { on: Touched; x: number; y: number } | undefined;
+};
+type Touched = { dispatchEvent(event: object): boolean };
+
+/** A number that no finger or mouse of the browser's own has. */
+const FINGER = 7;
+
+export async function fingerOn(page: Page): Promise<Finger> {
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    // Chromium takes touches by its own protocol, and does with them what it does with a screen's.
+    const protocol = await page.context().newCDPSession(page);
+    const touch = async (
+      type: 'touchStart' | 'touchMove' | 'touchEnd',
+      touchPoints: { x: number; y: number }[],
+    ) => {
+      await protocol.send('Input.dispatchTouchEvent', { type, touchPoints });
+    };
+    return {
+      down: (x, y) => touch('touchStart', [{ x, y }]),
+      move: (x, y) => touch('touchMove', [{ x, y }]),
+      up: () => touch('touchEnd', []),
+    };
+  }
+
+  // WebKit has no such way in: the pointer events of a finger are made in the page. As with a real
+  // one, they go to what is under it when it comes down, until an element takes them for itself.
+  await page.evaluate((id) => {
+    const inPage = globalThis as unknown as Glass;
+    const { prototype } = inPage.Element;
+    const capture = prototype.setPointerCapture;
+    // The browser knows no finger of this number, and would refuse to give it to an element.
+    prototype.setPointerCapture = function (pointerId) {
+      if (pointerId !== id) capture.call(this, pointerId);
+      else if (inPage.touching) inPage.touching.on = this;
+    };
+  }, FINGER);
+  const event = (type: 'pointerdown' | 'pointermove' | 'pointerup', to?: [number, number]) =>
+    page.evaluate(
+      ({ type, to, id }) => {
+        const inPage = globalThis as unknown as Glass;
+        if (type === 'pointerdown' && to) {
+          const on = inPage.document.elementFromPoint(...to);
+          if (!on) throw new Error(`nothing to touch at ${to.join(', ')}`);
+          inPage.touching = { on, x: to[0], y: to[1] };
+        }
+        const touching = inPage.touching;
+        if (!touching) throw new Error(`${type} without a finger down`);
+        if (to) [touching.x, touching.y] = to;
+        touching.on.dispatchEvent(
+          new inPage.PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: id,
+            pointerType: 'touch',
+            isPrimary: true,
+            button: type === 'pointermove' ? -1 : 0,
+            buttons: type === 'pointerup' ? 0 : 1,
+            clientX: touching.x,
+            clientY: touching.y,
+          }),
+        );
+        if (type === 'pointerup') inPage.touching = undefined;
+      },
+      { type, to, id: FINGER },
+    );
+  return {
+    down: (x, y) => event('pointerdown', [x, y]),
+    move: (x, y) => event('pointermove', [x, y]),
+    up: () => event('pointerup'),
+  };
+}
+
 /** Gives the page at `address` this as the site's settings, before its first script reads them. */
 export async function keep(page: Page, address: string, settings: object) {
   await page.addInitScript(
