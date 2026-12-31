@@ -4,6 +4,7 @@
 // an edit of the page's script sets. See spec/interfaces.md, "The bridge".
 import { readToPage } from './bridge.js';
 import { active, ended, status } from './following.js';
+import { cover } from './own-covers.js';
 import { battery, motion } from './phone.js';
 import { saveNow } from './saved.js';
 import { sync } from './syncing.js';
@@ -16,6 +17,7 @@ export const handlers = {
     if (!message.active) saveNow();
   },
   battery,
+  cover,
   ended,
   library: sync,
   motion,

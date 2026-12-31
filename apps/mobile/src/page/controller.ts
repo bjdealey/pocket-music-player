@@ -1,7 +1,8 @@
-// The app's side of the player's page as far as sound goes (spec/interfaces.md, "The bridge" and
+// The app's side of the player's page as far as songs go (spec/interfaces.md, "The bridge" and
 // "Who decides"): what the page's messages ask of the music is done by the Player, and what the app
-// plays is told to the page. The page's noises are made and felt here too. It lives outside the
-// screens, so that the music goes on when a screen or the page is made again.
+// plays is told to the page. The page's noises are made and felt here too, and its songs' covers are
+// given to it. It lives outside the screens, so that the music goes on when a screen or the page is
+// made again.
 import type { FromApp, FromPage, SongId, ToPage } from '@pocket-music-player/shared';
 import { AppState } from 'react-native';
 import { documents } from '../library/documents';
@@ -13,6 +14,7 @@ import { askToNotify } from '../playback/notify';
 import { createPlaceKeeper } from '../playback/place';
 import { createPlayer, type Player, type PlayerStatus } from '../playback/player';
 import { createPlaylist, type Playlist } from '../playback/playlist';
+import { coverData } from './covers';
 import { hearScript } from './json';
 import { createShelf, type Songs } from './library';
 
@@ -26,7 +28,7 @@ export type Controller = {
   connect(run: Run): () => void;
   /** What a page is given before it starts, once the library is read. */
   fromApp(): Promise<FromApp>;
-  /** A message of the page. Those that aren't about sound are left alone. */
+  /** A message of the page. Those that aren't about its songs or sounds are left alone. */
   hear(message: FromPage): void;
 };
 
@@ -176,6 +178,12 @@ export function createController(parts: Parts): Controller {
         case 'ready':
           own.ready();
           return;
+        case 'cover': {
+          const { id, ask } = message;
+          // An invented song isn't among one's own: the page paints its cover itself.
+          void coverData(own.details(id)?.cover).then((data) => post({ type: 'cover', ask, data }));
+          return;
+        }
         case 'invented':
           // The songs are there at once; only their covers take a while.
           void songs().take(message.songs, message.covers);

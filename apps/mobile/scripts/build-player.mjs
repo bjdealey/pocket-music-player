@@ -33,6 +33,7 @@ const OWN = [
   'following.js',
   'host.js',
   'invented.js',
+  'own-covers.js',
   'own-songs.js',
   'phone.js',
   'playing.js',
