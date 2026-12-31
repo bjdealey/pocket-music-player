@@ -3,7 +3,15 @@
 import { createAudioPlaylist, setAudioModeAsync } from 'expo-audio';
 import { reportProblem } from '../report';
 
-export type Source = { uri: string };
+/** What plays. Only `uri` is needed to play; the rest tells of the song, as far as it is known. */
+export type Source = {
+  uri: string;
+  title?: string;
+  artist?: string;
+  album?: string;
+  /** The file of the cover. */
+  cover?: string;
+};
 
 /** What the lock screen shows of a song. `cover` is the address of a picture's file. */
 export type Details = { title: string; artist: string; album: string; cover?: string };

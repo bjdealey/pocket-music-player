@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { readPage } from '../page/boot';
+import { readPage, withData } from '../page/boot';
 import { controller } from '../page/controller';
 import { createSensors, type Sensors } from '../page/sensors';
 import { reportProblem, tagPlayer } from '../report';
@@ -48,8 +48,12 @@ export function Player() {
   const colors = COLORS[useColorScheme() === 'dark' ? 'dark' : 'light'];
 
   useEffect(() => {
-    // The error is not passed on: its text could name a file.
-    readPage().then(setPage, () => reportProblem({ code: 'read-failed', format: 'other' }));
+    // The page starts with the library in it, so it waits for both. The error is not passed on:
+    // its text could name a file.
+    Promise.all([readPage(), controller.fromApp()]).then(
+      ([text, fromApp]) => setPage(withData(text, fromApp)),
+      () => reportProblem({ code: 'read-failed', format: 'other' }),
+    );
   }, []);
 
   // The music lives outside the screen. It only needs a way to the page.

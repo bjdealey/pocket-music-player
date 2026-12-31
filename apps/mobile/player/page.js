@@ -73,12 +73,12 @@
   });
 
   // The app's settings go where the site keeps its own, before the site's first script reads them.
+  // An app that stores none leaves the web view's own: they are all that is kept of the player.
   const given = document.getElementById('from-app');
   if (given) {
     page.fromApp = JSON.parse(given.textContent);
     try {
-      if (page.fromApp.site === null) localStorage.removeItem('ipod-1g');
-      else localStorage.setItem('ipod-1g', page.fromApp.site);
+      if (page.fromApp.site !== null) localStorage.setItem('ipod-1g', page.fromApp.site);
     } catch (error) {
       console.warn('Settings not put back:', error.message); // the site's defaults serve
     }

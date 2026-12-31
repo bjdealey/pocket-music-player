@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import type { FromApp } from '@pocket-music-player/shared';
 import * as Sentry from '@sentry/react-native';
 import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import { setStringAsync } from 'expo-clipboard';
@@ -7,11 +8,14 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Linking, useColorScheme } from 'react-native';
 import type { WebViewProps } from 'react-native-webview';
-import { readPage } from '../page/boot';
+import { readPage, withData } from '../page/boot';
 import { contrast } from './contrast';
 import { Player } from './Player';
 
-jest.mock('../page/boot', () => ({ readPage: jest.fn() }));
+jest.mock('../page/boot', () => ({
+  ...jest.requireActual<typeof import('../page/boot')>('../page/boot'),
+  readPage: jest.fn(),
+}));
 jest.mock('@sentry/react-native', () => ({
   init: jest.fn(),
   wrap: jest.fn((root) => root),
@@ -25,8 +29,10 @@ jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 const mockConnect = jest.fn<(run: (script: string) => void) => () => void>();
 const mockDisconnect = jest.fn();
 const mockHear = jest.fn();
+const mockFromApp = jest.fn<() => Promise<FromApp>>();
 jest.mock('../page/controller', () => ({
   controller: {
+    fromApp: () => mockFromApp(),
     connect: (run: (script: string) => void) => mockConnect(run),
     hear: (message: unknown) => mockHear(message),
   },
@@ -53,7 +59,14 @@ jest.mock('react-native-webview', () => ({
   },
 }));
 
-const PAGE = '<!doctype html><title>the player page</title>';
+const PAGE = '<!doctype html><title>the player page</title><script></script>';
+const FROM_APP: FromApp = {
+  library: { own: false, songs: [], recent: [], available: '12.3 GB' },
+  site: null,
+  saved: null,
+  place: null,
+  now: null,
+};
 const BASE_URL = 'https://player.invalid/';
 
 beforeEach(() => {
@@ -61,6 +74,7 @@ beforeEach(() => {
   jest.mocked(readPage).mockResolvedValue(PAGE);
   jest.mocked(useColorScheme).mockReturnValue('light');
   mockConnect.mockReturnValue(mockDisconnect);
+  mockFromApp.mockResolvedValue(FROM_APP);
   mockCreateSensors.mockReturnValue(mockSensors);
   jest.mocked(setStringAsync).mockResolvedValue(true);
 });
@@ -89,10 +103,23 @@ const flat = (style: unknown): Record<string, unknown> =>
 describe('the page', () => {
   test('is in a web view, from its text, with a base address of its own', async () => {
     await show();
-    expect(webView().source).toEqual({ html: PAGE, baseUrl: BASE_URL });
+    expect(webView().source).toEqual({ html: withData(PAGE, FROM_APP), baseUrl: BASE_URL });
     expect(screen.getByTestId('player')).toContainElement(
       screen.getByTestId('web-view', { includeHiddenElements: true }),
     );
+  });
+
+  test('starts with what the app gives it, the library among it', async () => {
+    await show();
+    const { html } = webView().source as { html: string };
+    const data = /<script type="application\/json" id="from-app">(.*)<\/script>/.exec(html);
+    expect(JSON.parse(data?.[1] ?? '')).toEqual(FROM_APP);
+  });
+
+  test('has no web view before the library is read', async () => {
+    mockFromApp.mockReturnValue(new Promise(() => {}));
+    await show();
+    expect(mockWebView).not.toHaveBeenCalled();
   });
 
   test('has no web view before the text is read', async () => {

@@ -39,6 +39,9 @@ beforeEach(() => {
   jest.mocked(AppState.addEventListener).mockClear();
 });
 
+/** A listener without songs of their own: those are tested in library.test.ts. */
+const noSongs = { start: async () => {}, songs: () => [], subscribe: () => () => {} };
+
 const ids = [0, 1, 2].map((n) => `demo:${n}` as SongId);
 
 /** What the page sends about its invented songs. */
@@ -108,6 +111,7 @@ function setUp({ ask = jest.fn(async () => {}), songs = true } = {}) {
   const controller = createController({
     playlist: () => phone,
     askToNotify: ask,
+    library: noSongs,
     noises,
     feel,
   });
