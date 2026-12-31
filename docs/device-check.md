@@ -227,14 +227,20 @@ Result:
 
 ### D13. Silent mode
 
-1. Set the iPhone to silent (the switch or the Action button). Close the app and open it again.
-2. **Before choosing any song**, turn the wheel and press buttons.
-3. Start a song, and turn the wheel again.
-4. On Android, set the ringer to silent and do the same.
+Start with no kept queue: a kept queue hides the problem of issue #142. With one, the app sets up its
+sound as it starts, so closing and opening the app is not enough.
 
-Expected: on iPhone the music plays, and the noises are heard at both steps, since the player plays
-in silent mode. From reading the code, step 2 may be silent: see issue #142. On Android, write down
-what you hear.
+1. Delete the app (iPhone: "Delete App", not "Offload App") and install it again. The songs you added
+   and your settings go with it.
+2. Set the iPhone to silent (the switch or the Action button) and open the app. **Before choosing any
+   song**, turn the wheel and press buttons in the menus. Don't set the Sleep Timer.
+3. Start a song (an invented one will do), and turn the wheel again.
+4. Then, with that queue kept, close the app and open it again. Turn the wheel before you press Play.
+5. On Android, set the ringer to silent and do the same.
+
+Expected: on iPhone the music plays, and the noises are heard at steps 2, 3 and 4, since the player
+plays in silent mode. From reading the code, step 2 may be silent: see issue #142. On Android, write
+down what you hear.
 
 Result:
 
