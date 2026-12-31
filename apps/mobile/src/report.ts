@@ -15,8 +15,9 @@ const problemCodes = [
 ] as const;
 /** Songs, covers, and what is stored. */
 const fileKinds = ['mp3', 'm4a', 'flac', 'wav', 'jpg', 'json', 'other'] as const;
-type PageFailure = Extract<FromPage, { type: 'failed' }>['reason'];
-const pageFailures: readonly PageFailure[] = ['script', 'graphics'];
+/** The page's own reasons, and the app's: a page was `lost`, or the app `gave-up` on the next too. */
+type PageFailure = Extract<FromPage, { type: 'failed' }>['reason'] | 'lost' | 'gave-up';
+const pageFailures: readonly PageFailure[] = ['script', 'graphics', 'lost', 'gave-up'];
 /** The site's models (generation.js). */
 export const models = [
   ...['1', '2', '3', 'mini', '4', 'photo', 'mini2', 'nano'],
@@ -44,11 +45,11 @@ export function reportProblem({ code, format }: Problem, count?: number): void {
   });
 }
 
-/** For the page's `failed` message. */
+/** For each failure of the page. A lost page is loaded again, so its report is only a warning. */
 export function reportPageFailed(reason: PageFailure): void {
   const why = listed(pageFailures, reason) ?? 'unknown';
   Sentry.captureMessage(`Page failed (${why})`, {
-    level: 'error',
+    level: why === 'lost' ? 'warning' : 'error',
     fingerprint: ['page-failed', why],
   });
 }

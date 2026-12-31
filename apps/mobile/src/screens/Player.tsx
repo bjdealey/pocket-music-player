@@ -27,7 +27,7 @@ import { hearScript } from '../page/json';
 import { failsAsRehearsed, onRehearsal } from '../page/rehearsal';
 import { createSensors, type Sensors } from '../page/sensors';
 import { createWatch, FIRST_PAGE, type Watch, type Watched } from '../page/watch';
-import { reportProblem, tagPlayer } from '../report';
+import { reportPageFailed, reportProblem, tagPlayer } from '../report';
 import { Buttons } from './Buttons';
 import { COLORS } from './colors';
 import { PlayerFailed } from './PlayerFailed';
@@ -165,6 +165,7 @@ export function Player() {
           watch.current.ready(page);
           break;
         case 'failed':
+          reportPageFailed(message.reason);
           // Without 3D graphics the page shows the site's picture and works, so it stays.
           if (message.reason === 'script') watch.current.lost(page);
           break;
