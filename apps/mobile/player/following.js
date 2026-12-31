@@ -2,8 +2,7 @@
 // player, outside its `act`, so that playing.js sends none of it back. host.js takes the messages here,
 // and the page's script calls `takeNow` at its start. See spec/interfaces.md, "Who decides".
 import { endQueue, powerOff, releaseAll } from './ipod.js';
-import { library } from './library.js';
-import { idsOf, isSeeking, toldSoFar } from './playing.js';
+import { idsOf, isSeeking, songsById, toldSoFar } from './playing.js';
 
 /** The Sleep Timer's choices, in minutes. */
 const TIMERS = [15, 30, 60, 90, 120];
@@ -97,6 +96,25 @@ export function active(message) {
   page.away = 'waiting';
 }
 
+/** Gives the player a queue as the site makes one, paused, with Now Playing open on it. */
+export function showQueue(ipod, { list, source, index, seconds = 0 }) {
+  ipod.queue = {
+    source,
+    list,
+    index,
+    seconds,
+    shownFor: 0,
+    wait: 0,
+    playing: false,
+    showRemaining: false,
+    scrubbing: false,
+    art: false,
+    rating: false,
+    shuffling: false,
+  };
+  ipod.stack.push({ id: 'nowPlaying', selected: 0, top: 0 });
+}
+
 /**
  * For a page that starts while the app plays or holds a queue: it takes that over as it is, and its
  * messages are numbered from above the app's.
@@ -110,26 +128,12 @@ export function takeNow() {
   const over = at.playing && sleepAt <= Date.now();
   Object.assign(toldSoFar(), { seq: at.seq, sleepAt: over ? null : sleepAt });
 
-  const songs = new Map(idsOf(library.albumOrder).map((id, n) => [id, library.albumOrder[n]]));
+  const songs = songsById();
   const [list, source] = [now.list, now.source].map((ids) => ids.map((id) => songs.get(id)));
   // Songs that the page's library doesn't have can't be shown.
   if (![...list, ...source].every(Boolean)) return;
 
-  ipod.queue = {
-    source,
-    list,
-    index: at.index,
-    seconds: 0,
-    shownFor: 0,
-    wait: 0,
-    playing: false,
-    showRemaining: false,
-    scrubbing: false,
-    art: false,
-    rating: false,
-    shuffling: false,
-  };
-  ipod.stack.push({ id: 'nowPlaying', selected: 0, top: 0 });
+  showQueue(ipod, { list, source, index: at.index });
   const minutes = (sleepAt - Date.now()) / 60_000;
   if (sleepAt && minutes > 0) {
     ipod.settings.sleep = `${TIMERS.find((choice) => choice >= minutes) ?? TIMERS.at(-1)} Minutes`;

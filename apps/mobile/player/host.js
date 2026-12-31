@@ -4,10 +4,20 @@
 // an edit of the page's script sets. See spec/interfaces.md, "The bridge".
 import { readToPage } from './bridge.js';
 import { active, ended, status } from './following.js';
+import { saveNow } from './saved.js';
 import { sync } from './syncing.js';
 
 /** What takes each type of message from the app. A type that nothing takes is left alone. */
-export const handlers = { active, ended, library: sync, status };
+export const handlers = {
+  // An app that goes to the background may be ended there: what is kept is told at once.
+  active: (message) => {
+    active(message);
+    if (!message.active) saveNow();
+  },
+  ended,
+  library: sync,
+  status,
+};
 
 // The app calls this with each of its messages. A change of model puts the new start's in its place.
 globalThis.hear = (message) => {

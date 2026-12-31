@@ -422,7 +422,8 @@ describe('active', () => {
       press('play');
       return { away, back, next: told() };
     `);
-    expect(got.away).toEqual(['save']);
+    // The page's own, of what is kept as the app leaves, and then the one posted here.
+    expect(got.away).toEqual(['save', 'save']);
     expect(got.back).toMatchObject({ index: 2, seconds: 90, playing: true });
     expect(got.next).toEqual([move(2, { index: 2, playing: false })]);
   });

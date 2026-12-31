@@ -108,6 +108,7 @@ describe('the modules in the page', () => {
       'playing.js',
       'following.js',
       'own-songs.js',
+      'saved.js',
       'syncing.js',
     ];
     expect(Object.keys(modules).sort()).toEqual([...siteModules, ...added].sort());
