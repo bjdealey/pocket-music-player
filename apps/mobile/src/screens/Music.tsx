@@ -16,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { library } from '../library/library';
 import { sizeText } from '../library/size';
+import { canRehearse, rehearseFailedStart } from '../page/rehearsal';
 import { About, BuildEnds } from './About';
 import { Adding, ADDING_FAILED, addMusic, closeCutShort, useAdding, useCutShort } from './Adding';
 import { Button } from './Button';
@@ -119,6 +120,12 @@ function SongRow({ song, artist, colors }: { song: StoredSong; artist: string; c
   );
 }
 
+/** Of a preview build: the player fails to start, and is shown. */
+function rehearse() {
+  rehearseFailedStart();
+  close();
+}
+
 export function Music() {
   const songs = useSyncExternalStore(library.subscribe, library.songs);
   // Until the library is read, no songs does not mean that there are none.
@@ -207,7 +214,20 @@ export function Music() {
           data={found}
           keyExtractor={({ song }) => song.id}
           ListHeaderComponent={header}
-          ListFooterComponent={<About />}
+          ListFooterComponent={
+            <>
+              <About />
+              {canRehearse() && (
+                <View style={styles.rehearsal}>
+                  <Button
+                    label="Rehearse a failed start"
+                    onPress={rehearse}
+                    testID="rehearse-failed-start"
+                  />
+                </View>
+              )}
+            </>
+          }
           ListEmptyComponent={
             own ? (
               <Text style={[subtle, styles.note]}>No songs found</Text>
@@ -253,6 +273,7 @@ const styles = StyleSheet.create({
   },
   note: { paddingHorizontal: 16 },
   cutShort: { gap: 8 },
+  rehearsal: { paddingHorizontal: 16, paddingBottom: 16 },
   // At large text sizes the button goes under the song, so that no word is broken.
   row: {
     flexDirection: 'row',
