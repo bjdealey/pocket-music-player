@@ -24,7 +24,10 @@ export type Player = {
   /** For a page that starts while something plays: `FromApp['now']`. */
   now(): { status: Status; list: SongId[]; source: SongId[]; sleepAt: number | null } | null;
   setLoudness(value: number): void;
-  /** When the Sleep Timer runs out, or no timer. It is kept for a page that starts again. */
+  /**
+   * When the Sleep Timer runs out, or no timer. From then on the music is paused. The time is kept
+   * for a page that starts again, until the page or the system goes on with the music.
+   */
   setSleep(at: number | null): void;
   subscribe(hear: (status: PlayerStatus) => void): () => void;
 };
@@ -64,6 +67,8 @@ export function createPlayer(
   let seeking: number | null = null;
   let seeks = 0;
   let sleepAt: number | null = null;
+  /** The Sleep Timer's time has come, and the music was paused for it. */
+  let slept = false;
 
   // Once nothing is held, `now` gives a new page no seq to start above, so any one is taken.
   const isNewer = (next: number) => !held || ended || next > seq;
@@ -79,6 +84,22 @@ export function createPlayer(
   function tell(queue: Held): void {
     const status = { ...statusOf(queue), ended };
     for (const hear of listeners) hear(status);
+  }
+
+  function setTimer(at: number | null): void {
+    sleepAt = at;
+    slept = false;
+  }
+
+  const isDue = () => sleepAt !== null && Date.now() >= sleepAt;
+
+  /** Pauses the music when the Sleep Timer's time has come, once. Whether it has just done so. */
+  function sleep(): boolean {
+    if (slept || !isDue()) return false;
+    slept = true;
+    wanted = false;
+    playlist.pause();
+    return true;
   }
 
   /** Makes the window's index `index` current, with nothing known yet of its song. */
@@ -164,6 +185,8 @@ export function createPlayer(
   /** Takes the phone to the place `index` of the queue: within the window, or with a new one. */
   function go(queue: Held, next: number, index: number, at: Start, target?: number): void {
     const hadEnded = ended;
+    // A timer that ran out while nothing was to play is over once the listener goes on.
+    if (!wanted && isDue()) setTimer(null);
     seq = next;
     repeat = at.repeat;
     wanted = at.playing;
@@ -212,6 +235,10 @@ export function createPlayer(
       duration = state.duration;
       if (seeking === null) seconds = state.seconds;
     }
+    // Music that plays after the timer paused it was started again since: that timer is over.
+    if (slept && wanted) setTimer(null);
+    // Looked at here, as a JavaScript timer would stop in the background.
+    sleep();
     tell(held);
   });
 
@@ -232,6 +259,7 @@ export function createPlayer(
       held = null;
       seeking = null;
       ended = false;
+      wanted = false;
       playlist.clear();
     },
     now() {
@@ -247,7 +275,9 @@ export function createPlayer(
       if (!Number.isNaN(value)) playlist.setVolume(Math.min(1, Math.max(0, value)));
     },
     setSleep(at) {
-      sleepAt = at;
+      setTimer(at);
+      // With no queue there is nothing to pause.
+      if (held && sleep()) tell(held);
     },
     subscribe(hear) {
       listeners.add(hear);
