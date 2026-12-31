@@ -24,26 +24,32 @@ What only a phone can show. Do it before inviting anyone else to try the app.
 ### Files to test with
 
 Make them on a computer with [ffmpeg](https://ffmpeg.org/download.html), in `bash` or `zsh`, then
-copy the folders to the phone (iPhone: AirDrop or iCloud Drive, into Files; Android: USB or Drive).
+copy the folders and the single files to the phone (iPhone: AirDrop or iCloud Drive, into Files;
+Android: USB or Drive).
 
 ```sh
 # many/: 5,000 songs of one second each, about 25 MB in all
-mkdir many && ffmpeg -loglevel error -f lavfi -i sine=duration=1 -b:a 32k one.mp3
+mkdir many && ffmpeg -nostdin -loglevel error -f lavfi -i sine=duration=1 -b:a 32k one.mp3
 for n in $(seq 1 5000); do
-  ffmpeg -loglevel error -i one.mp3 -c copy -metadata title="Song $n" \
+  ffmpeg -nostdin -loglevel error -i one.mp3 -c copy -metadata title="Song $n" \
     -metadata artist="Artist $((n % 300))" -metadata album="Album $((n % 400))" many/$n.mp3
 done
 
 # hundred/: 100 files of 8 MB, about 800 MB in all
-mkdir hundred && ffmpeg -loglevel error -f lavfi -i sine=duration=200 -b:a 320k big.mp3
+mkdir hundred && ffmpeg -nostdin -loglevel error -f lavfi -i sine=duration=200 -b:a 320k big.mp3
 for n in $(seq 1 100); do
-  ffmpeg -loglevel error -i big.mp3 -c copy -metadata title="Big $n" hundred/$n.mp3
+  ffmpeg -nostdin -loglevel error -i big.mp3 -c copy -metadata title="Big $n" hundred/$n.mp3
 done
 
 # one Apple Lossless file, and one that is cut off and can't be played
-ffmpeg -loglevel error -f lavfi -i sine=duration=30 -c:a alac alac.m4a
-ffmpeg -loglevel error -f lavfi -i sine=duration=60 -c:a aac good.m4a
+ffmpeg -nostdin -loglevel error -f lavfi -i sine=duration=30 -c:a alac alac.m4a
+ffmpeg -nostdin -loglevel error -f lavfi -i sine=duration=60 -c:a aac good.m4a
 head -c 50000 good.m4a > broken.m4a
+
+# one FLAC and one WAV file, and one kind of audio that the app doesn't take
+ffmpeg -nostdin -loglevel error -f lavfi -i sine=duration=30 -metadata title="Tone FLAC" tone.flac
+ffmpeg -nostdin -loglevel error -f lavfi -i sine=duration=30 -metadata title="Tone WAV" tone.wav
+ffmpeg -nostdin -loglevel error -f lavfi -i sine=duration=5 other.aiff
 ```
 
 For listening checks, also copy a few albums of real music, with covers.
@@ -87,8 +93,9 @@ Result:
 1. Film your finger pressing Select, with sound, with a second phone. In a video editor, count
    the time from the frame where the finger touches to the start of the click in the sound.
 2. Turn the wheel slowly and feel each click.
-3. Choose an invented song (before adding music, or after removing all), and turn the wheel and
-   press at once, while its sound file is still being written.
+3. Close the app (swipe it away) and open it, so that no sound file is ready. Choose an invented
+   song (before adding music, or after removing all), and turn the wheel and press at once, while
+   its sound file is still being written.
 
 Expected: under 100 ms from press to noise, and the tap is felt with no delay you can notice, also
 right after a song is chosen.
@@ -318,14 +325,16 @@ Result:
 
 ### D19. The real file picker
 
-1. "Add files", and choose several MP3, M4A, FLAC and WAV files at once, from the phone and from a
-   cloud folder. Choose one other kind of file too, and one file that is already added.
+1. Add `one.mp3`. Then "Add files" again, and choose several files at once: `one.mp3` again,
+   `other.aiff`, `good.m4a`, `tone.flac`, `tone.wav` and some music of your own. Do it from the phone
+   and from a cloud folder. The picker offers only audio files, so other kinds can't be chosen.
 2. Open the picker and leave it without a choice.
 3. Remove all the songs. Note the app's size in the phone's storage settings, add `hundred/`, and
    note the size again.
 
-Expected: the music is added with its title, artist and cover. The others are listed with the
-reason. The originals stay. The app's size grows by about the size of the files, not twice that.
+Expected: the music is added with the title, artist and cover that its file has. `other.aiff` is
+listed as "Not an MP3, M4A, FLAC or WAV file", and `one.mp3` as "Already in your music". The
+originals stay. The app's size grows by about the size of the files, not twice that.
 
 Result:
 
@@ -469,7 +478,8 @@ Result:
 ### D29. Native crash reports (needs a build made for it)
 
 The app has no way to cause a crash on purpose, so this needs a throwaway build with Sentry's DSN
-set, which throws a fatal JavaScript error whose message has a made-up file path.
+set, which throws a fatal JavaScript error whose message has a made-up file path. To get one, open an
+issue that asks for it and names this check and #63.
 
 1. Start that build and let it crash. Start it again. Look at the events in Sentry.
 
@@ -497,8 +507,8 @@ the phone and what happened.
 
 ## Library limits with 5,000 songs
 
-Measured once, on 2026-12-31, on the machine that builds the app (Linux, Intel Xeon 2.1 GHz, 4
-cores, Node 22.22), with the long names of `packages/shared/src/library.test.ts`. A phone is slower:
+Measured once, on 2026-12-31, on the development machine where this list was written (Linux, Intel
+Xeon 2.1 GHz, 4 cores, Node 22.22), with the long names of `packages/shared/src/library.test.ts`. A phone is slower:
 D1 is the check there.
 
 | What                                          | Measured                                   | Limit        |
