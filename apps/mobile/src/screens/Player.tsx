@@ -1,13 +1,16 @@
-// The app's first screen: the player's page in a web view (spec/interfaces.md, "The page"). The web
-// view's limits are a security boundary: the page is all it shows, and every message is checked.
+// The app's first screen: the player's page in a web view (spec/interfaces.md, "The page"), and below
+// it the way to "Your music". The web view's limits are a security boundary: the page is all it shows,
+// and every message is checked.
 import { readFromPage } from '@pocket-music-player/shared';
+import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { readPage } from '../page/boot';
 import { reportProblem, tagPlayer } from '../report';
+import { COLORS } from './colors';
 
 /** Gives the page an origin of its own. Nothing is loaded from it: .invalid names no host. */
 const BASE_URL = 'https://player.invalid/';
@@ -20,14 +23,14 @@ const mayLoad = ({ url }: { url: string }) => url === BASE_URL;
 // With a handler of the app's own, the library opens no window that the page asks for.
 const openNoWindow = () => {};
 
-/** The background of the site's page (index.html), so that the screen around it is the same. */
-const BACKGROUNDS = { light: '#e4e5e7', dark: '#121212' };
+// `navigate`, so that a second press opens no second screen.
+const openMusic = () => router.navigate('/music');
 
 export function Player() {
   const [page, setPage] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const dropped = useRef(0);
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const colors = COLORS[useColorScheme() === 'dark' ? 'dark' : 'light'];
 
   useEffect(() => {
     // The error is not passed on: its text could name a file.
@@ -46,7 +49,7 @@ export function Player() {
   }
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: BACKGROUNDS[scheme] }]} testID="player">
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} testID="player">
       <StatusBar style="auto" />
       {/* A screen reader can't use the wheel. It gets native buttons in the page's place. */}
       <View
@@ -72,6 +75,18 @@ export function Player() {
           />
         )}
       </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={openMusic}
+        style={({ pressed }) => [
+          styles.button,
+          { backgroundColor: colors.surface },
+          pressed && styles.pressed,
+        ]}
+        testID="open-music"
+      >
+        <Text style={[styles.buttonText, { color: colors.text }]}>Your music</Text>
+      </Pressable>
       {/* What the smoke flows wait for. It lies over the page and lets every touch through. */}
       {ready && <View testID="player-ready" style={styles.marker} collapsable={false} />}
     </SafeAreaView>
@@ -82,6 +97,19 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // Until the page has drawn, the screen's color shows through it.
   web: { backgroundColor: 'transparent' },
+  button: {
+    alignSelf: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    minWidth: 48,
+    marginVertical: 8,
+    marginHorizontal: 16,
+    paddingHorizontal: 24,
+    paddingVertical: 8,
+    borderRadius: 24,
+  },
+  pressed: { opacity: 0.6 },
+  buttonText: { fontSize: 17, textAlign: 'center' },
   marker: {
     position: 'absolute',
     top: 0,

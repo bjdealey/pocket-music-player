@@ -1,0 +1,159 @@
+// "Your music": the listener's songs, with search, and the space they take (spec R3.10).
+import { sortKey, type StoredSong } from '@pocket-music-player/shared';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import {
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  useColorScheme,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { library } from '../library/library';
+import { COLORS } from './colors';
+
+/** Without case and accents, for search. */
+const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+
+/** The songs in the order of the player's "Songs" menu, each with what search looks in. */
+function rowsOf(songs: readonly StoredSong[]) {
+  return songs
+    .map((song) => {
+      const artist = song.artist || 'Unknown Artist';
+      const looked = [song.title, artist, song.album].map(fold);
+      return { song, artist, looked, key: sortKey(song.title) };
+    })
+    .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
+/** In the decimal units that both systems use for storage. */
+function sizeText(bytes: number): string {
+  const units = ['KB', 'MB', 'GB'];
+  let size = bytes / 1000;
+  let unit = 0;
+  // From 999.95 on, one decimal would round to 1000.0.
+  while (size >= 999.95 && unit < units.length - 1) {
+    size /= 1000;
+    unit += 1;
+  }
+  return `${size.toFixed(1)} ${units[unit]}`;
+}
+
+function spaceText(songs: readonly StoredSong[]): string {
+  const size = sizeText(songs.reduce((sum, { bytes }) => sum + bytes, 0));
+  return songs.length === 1 ? `1 song takes ${size}` : `${songs.length} songs take ${size}`;
+}
+
+// The player lies under this screen, unless the app was opened at this route.
+const close = () => router.dismissTo('/');
+
+export function Music() {
+  const songs = useSyncExternalStore(library.subscribe, library.songs);
+  // Until the library is read, no songs does not mean that there are none.
+  const [read, setRead] = useState(false);
+  const [query, setQuery] = useState('');
+  const colors = COLORS[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const rows = useMemo(() => rowsOf(songs), [songs]);
+  const wanted = fold(query.trim());
+  const found = wanted ? rows.filter((row) => row.looked.some((t) => t.includes(wanted))) : rows;
+  const own = songs.length > 0;
+
+  useEffect(() => {
+    void library.start().then(() => setRead(library.isRead()));
+  }, []);
+
+  const text = [styles.text, { color: colors.text }];
+  const subtle = [styles.text, { color: colors.subtle }];
+
+  // All but the way back scrolls with the rows: at the largest text size it would fill the screen.
+  const header = (
+    <View style={styles.header}>
+      <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
+        Your music
+      </Text>
+      {own && (
+        <>
+          <Text style={subtle}>{spaceText(songs)}</Text>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search"
+            placeholderTextColor={colors.subtle}
+            accessibilityLabel="Search your music"
+            accessibilityRole="search"
+            autoCorrect={false}
+            returnKeyType="search"
+            style={[styles.search, { color: colors.text, backgroundColor: colors.surface }]}
+          />
+        </>
+      )}
+    </View>
+  );
+
+  return (
+    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} testID="music">
+      <Pressable
+        accessibilityRole="button"
+        onPress={close}
+        style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+        testID="close-music"
+      >
+        <Text style={text}>Back to player</Text>
+      </Pressable>
+      <FlatList
+        data={found}
+        keyExtractor={({ song }) => song.id}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          own ? (
+            <Text style={[subtle, styles.note]}>No songs found</Text>
+          ) : read ? (
+            <Text style={[text, styles.note]}>
+              You haven’t added any music yet. The invented songs play until you add some.
+            </Text>
+          ) : undefined
+        }
+        renderItem={({ item: { song, artist } }) => (
+          <View accessible style={styles.row} testID="song-row">
+            <Text style={text} testID="song-title">
+              {song.title}
+            </Text>
+            <Text style={subtle}>{artist}</Text>
+            {song.unplayable && <Text style={subtle}>Can&apos;t be played</Text>}
+          </View>
+        )}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  back: {
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  pressed: { opacity: 0.6 },
+  header: { paddingHorizontal: 16, paddingBottom: 8, gap: 8 },
+  heading: { fontSize: 28, fontWeight: 'bold' },
+  text: { fontSize: 17 },
+  search: {
+    fontSize: 17,
+    minHeight: 48,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  note: { paddingHorizontal: 16 },
+  row: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+});

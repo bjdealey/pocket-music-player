@@ -687,6 +687,22 @@ describe('a start that fails', () => {
     expect(disk.steps).toEqual([]);
   });
 
+  test('the library says that it is read only once it is', async () => {
+    put({ 'library.json': json([song(1)]), [music(1)]: mp3() });
+    disk.before = (operation, name) => {
+      if (operation === 'read' && name === 'music') throw new Error('Refused');
+    };
+    const library = newLibrary();
+    expect(library.isRead()).toBe(false);
+
+    await library.start();
+    expect(library.isRead()).toBe(false);
+
+    disk.before = () => {};
+    await library.start();
+    expect(library.isRead()).toBe(true);
+  });
+
   test.each([
     ['adding was cut short', { 'library.json': json([song(1)], true) }],
     ['library.json is broken', { 'library.json': '!', 'library.old.json': json([song(1)]) }],

@@ -1,0 +1,22 @@
+# screens: player, music
+appId: 'com.bjdealey.pocketmusicplayer'
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: player-ready
+    timeout: 60000
+- assertVisible:
+    id: player
+- tapOn:
+    id: open-music
+- assertVisible:
+    id: music
+- takeScreenshot: music
+- tapOn:
+    id: close-music
+- assertVisible:
+    id: player

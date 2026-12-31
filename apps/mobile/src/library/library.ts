@@ -35,6 +35,7 @@ export function createLibrary(store: Store) {
   let cutShort = false;
   /** Whether library.json and music/ have been read: until then nothing may be written over them. */
   let loading: Promise<boolean> | undefined;
+  let read = false;
   let cleared = false;
   let last: Promise<unknown> = Promise.resolve();
 
@@ -53,6 +54,7 @@ export function createLibrary(store: Store) {
       cleared = true;
       loading = putRight(store).then(
         (started) => {
+          read = true;
           if (started.songs.length > 0 || started.cutShort) {
             all = started.songs;
             cutShort = started.cutShort;
@@ -129,6 +131,9 @@ export function createLibrary(store: Store) {
     start: async (): Promise<void> => {
       await load([]);
     },
+
+    /** Whether a start has read the library: until then no songs does not mean that there are none. */
+    isRead: (): boolean => read,
 
     /** Whether the app ended while files were being added, before this start. */
     addingCutShort: (): boolean => cutShort,
