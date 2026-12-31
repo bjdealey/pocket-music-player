@@ -1,6 +1,12 @@
 // The page's music messages reach the app's music, and what the app plays reaches the page: with the
 // real Player and invented songs, a fake playlist in the phone's place and a fake page.
-import { readFromPage, readToPage, type SongId, type ToPage } from '@pocket-music-player/shared';
+import {
+  type FromPage,
+  readFromPage,
+  readToPage,
+  type SongId,
+  type ToPage,
+} from '@pocket-music-player/shared';
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { AppState, type AppStateStatus } from 'react-native';
 import { runInNewContext } from 'node:vm';
@@ -223,7 +229,7 @@ describe('the page and the app’s music', () => {
   });
 
   test('a message is one call of hear, with the JSON as in the page’s data block', async () => {
-    const { page, post } = setUp();
+    const { controller, page, post } = setUp();
     post(play(1));
     await settle();
     expect(page.scripts.at(-1)).toMatch(
@@ -231,6 +237,17 @@ describe('the page and the app’s music', () => {
     );
     // The page may not have made `hear` yet.
     expect(() => runInNewContext(page.scripts.at(-1) as string, {})).not.toThrow();
+
+    // Later messages hold text of music files. No ID of today can, so this one goes to the
+    // controller unread.
+    const odd = '</script>\u2028\u2029' as SongId;
+    controller.hear({ ...play(2), source: [odd], list: [odd] } as FromPage);
+    const script = page.scripts.at(-1) as string;
+    expect(script).toContain('\\u003c/script>\\u2028\\u2029');
+    expect(script).not.toMatch(/[<\u2028\u2029]/);
+    const hear = jest.fn();
+    runInNewContext(script, { hear });
+    expect(hear).toHaveBeenCalledWith(expect.objectContaining({ seq: 2, id: odd }));
   });
 });
 
