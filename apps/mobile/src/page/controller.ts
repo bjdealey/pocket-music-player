@@ -1,8 +1,8 @@
 // The app's side of the player's page (spec/interfaces.md, "The bridge" and "Who decides"): what
 // the page's messages ask of the music is done by the Player, and what the app plays is told to the
-// page. The page's noises are made and felt here too, what it saves is kept, and a page that starts
-// is given it back. It lives outside the screens, so that the music goes on when a screen or the
-// page is made again.
+// page. The page's noises are made and felt here too, its songs' covers are given to it, what it
+// saves is kept, and a page that starts is given it back. It lives outside the screens, so that the
+// music goes on when a screen or the page is made again.
 import type { FromApp, FromPage, SongId, ToPage } from '@pocket-music-player/shared';
 import { AppState } from 'react-native';
 import { documents } from '../library/documents';
@@ -14,6 +14,7 @@ import { askToNotify } from '../playback/notify';
 import { createPlaceKeeper } from '../playback/place';
 import { createPlayer, type Marks, type Player, type PlayerStatus } from '../playback/player';
 import { createPlaylist, type Playlist } from '../playback/playlist';
+import { coverData } from './covers';
 import { hearScript } from './json';
 import { createShelf, type Songs } from './library';
 import { createSaved } from './saved';
@@ -190,6 +191,12 @@ export function createController(parts: Parts): Controller {
         case 'ready':
           own.ready();
           return;
+        case 'cover': {
+          const { id, ask } = message;
+          // An invented song isn't among one's own: the page paints its cover itself.
+          void coverData(own.details(id)?.cover).then((data) => post({ type: 'cover', ask, data }));
+          return;
+        }
         case 'save':
           if (hasLibrary) kept.keep(message.site, message.state);
           return;
