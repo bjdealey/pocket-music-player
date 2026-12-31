@@ -312,3 +312,216 @@ describe('progress and Cancel', () => {
     expect(result.cancelled).toBe(false);
   });
 });
+
+/** A stored song of its own number, with its file, and the cover it shares with others of `cover`. */
+function kept(n: number, cover?: string): StoredSong {
+  const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}` as SongId;
+  return { ...OLD, id, file: `music/${id}.mp3`, name: `${n}.mp3`, hash: `${n}`, cover };
+}
+
+const coverOf = (digit: string) => `covers/${digit.repeat(64)}.jpg`;
+
+/** Three songs: the first has a cover of its own, the others share one. */
+const THREE = [kept(1, coverOf('a')), kept(2, coverOf('b')), kept(3, coverOf('b'))] as const;
+
+function storedSongs(songs: readonly StoredSong[]) {
+  for (const { file, cover } of songs) {
+    disk.files.set(file, '\xff\xfb\x90\x00 ...');
+    if (cover) disk.files.set(cover, 'jpg');
+  }
+  disk.files.set('library.json', JSON.stringify({ version: 1, songs, adding: false }));
+}
+
+const filesIn = (folder: string) =>
+  [...disk.files.keys()].filter((name) => name.startsWith(`${folder}/`)).sort();
+
+const idsOf = (songs: readonly StoredSong[]) => songs.map(({ id }) => id);
+
+/** The app's library, started, with these songs stored. */
+async function withStored(songs: readonly StoredSong[] = THREE) {
+  storedSongs(songs);
+  const { library, saves } = watched();
+  await library.start();
+  return { library, saves };
+}
+
+describe('remove', () => {
+  test('takes the songs out of library.json and deletes their files', async () => {
+    const { library } = await withStored();
+
+    expect(await library.remove(new Set([THREE[1].id]))).toBe(true);
+
+    expect(idsOf(library.songs())).toEqual([THREE[0].id, THREE[2].id]);
+    expect(stored()).toMatchObject({ adding: false, songs: [THREE[0], THREE[2]] });
+    expect(filesIn('music')).toEqual([THREE[0].file, THREE[2].file]);
+  });
+
+  test('deletes a cover once no other song has it', async () => {
+    const { library } = await withStored();
+
+    await library.remove(new Set([THREE[1].id]));
+    expect(filesIn('covers')).toEqual([coverOf('a'), coverOf('b')]);
+
+    await library.remove(new Set([THREE[2].id]));
+    expect(filesIn('covers')).toEqual([coverOf('a')]);
+  });
+
+  test('writes library.json before it deletes anything', async () => {
+    const { library } = await withStored();
+    disk.steps = [];
+
+    await library.remove(new Set([THREE[0].id]));
+
+    const written = disk.steps.lastIndexOf('rename library.json.new');
+    const deleted = disk.steps.filter((step) => /^remove (music|covers)\//.test(step));
+    expect(written).toBeGreaterThanOrEqual(0);
+    expect(deleted).toEqual([`remove ${THREE[0].file}`, `remove ${coverOf('a')}`]);
+    expect(disk.steps.indexOf(deleted[0]!)).toBeGreaterThan(written);
+  });
+
+  test('tells of the songs left before their files go', async () => {
+    const { library } = await withStored();
+    const heard: [SongId[], string[]][] = [];
+    library.subscribe(() => heard.push([idsOf(library.songs()), filesIn('music')]));
+
+    await library.remove(new Set([THREE[0].id]));
+
+    expect(heard).toEqual([[[THREE[1].id, THREE[2].id], THREE.map(({ file }) => file)]]);
+  });
+
+  test('is put right at the next start, wherever the app ended', async () => {
+    const left = [THREE[2]];
+    const gone = new Set([THREE[0].id, THREE[1].id]);
+    const outcomes = new Set<number>();
+
+    for (let steps = 0, ended = true; ended; steps += 1) {
+      disk.reset();
+      const { library } = await withStored();
+      disk.endAfter(steps);
+      await library.remove(gone).catch(() => false);
+      ended = disk.left <= 0;
+      disk.restart();
+
+      const next = watched().library;
+      await next.start();
+
+      const songs = next.songs();
+      outcomes.add(songs.length);
+      expect([idsOf(THREE), idsOf(left)]).toContainEqual(idsOf(songs));
+      // Every file has its song, and every song its file and cover.
+      expect(filesIn('music')).toEqual(songs.map(({ file }) => file));
+      expect(filesIn('covers')).toEqual([...new Set(songs.map(({ cover }) => cover))]);
+    }
+    // It ended both before library.json was replaced and after.
+    expect([...outcomes].sort()).toEqual([1, 3]);
+  });
+
+  test('removes nothing if library.json can’t be written', async () => {
+    const { library } = await withStored();
+    disk.before = (_operation, name) => {
+      if (name.startsWith('library.json')) throw new Error('Refused');
+    };
+    const hear = jest.fn();
+    library.subscribe(hear);
+
+    expect(await library.remove(new Set([THREE[0].id]))).toBe(false);
+
+    expect(hear).not.toHaveBeenCalled();
+    expect(library.songs()).toHaveLength(3);
+    expect(filesIn('music')).toHaveLength(3);
+    expect(filesIn('covers')).toHaveLength(2);
+    expect(jest.mocked(reportProblem)).toHaveBeenCalledWith({
+      code: 'write-failed',
+      format: 'json',
+    });
+  });
+
+  test('removes nothing if the library can’t be read', async () => {
+    storedSongs(THREE);
+    disk.before = () => {
+      throw new Error('Refused');
+    };
+    const { library, saves } = watched();
+
+    expect(await library.remove(new Set([THREE[0].id]))).toBe(false);
+
+    expect(saves).toEqual([]);
+    expect(filesIn('music')).toHaveLength(3);
+  });
+
+  test('reads the library first, should nothing have done so', async () => {
+    storedSongs(THREE);
+    const { library } = watched();
+
+    await library.remove(new Set([THREE[0].id]));
+
+    expect(idsOf(library.songs())).toEqual([THREE[1].id, THREE[2].id]);
+  });
+
+  test('leaves all as it is for songs that are not there', async () => {
+    const { library, saves } = await withStored();
+    saves.length = 0;
+
+    expect(await library.remove(new Set([kept(9).id]))).toBe(true);
+
+    expect(saves).toEqual([]);
+    expect(filesIn('music')).toHaveLength(3);
+  });
+
+  test('of all songs leaves no file of theirs, and no song', async () => {
+    const { library } = await withStored();
+
+    await library.remove(new Set(idsOf(THREE)));
+
+    expect(library.songs()).toEqual([]);
+    expect(stored().songs).toEqual([]);
+    expect(filesIn('music')).toEqual([]);
+    expect(filesIn('covers')).toEqual([]);
+  });
+
+  test('deletes the app’s copies only, never the originals', async () => {
+    const { library } = watched();
+    const files = picked(2);
+
+    const { added } = await library.add(files, quietly());
+    await library.remove(new Set(added));
+
+    expect(filesIn('music')).toEqual([]);
+    expect(files.every(({ uri }) => disk.files.has(uri))).toBe(true);
+  });
+
+  test('takes its turn after the adding that goes on, which would else bring them back', async () => {
+    const { library, saves } = await withStored();
+    saves.length = 0;
+
+    const adding = library.add(picked(2), quietly());
+    const removing = library.remove(new Set([THREE[0].id]));
+    await Promise.all([adding, removing]);
+
+    expect(saves).toEqual([
+      [3, true],
+      [5, false],
+      [4, false],
+    ]);
+    expect(library.songs()).toHaveLength(4);
+    expect(filesIn('music')).toHaveLength(4);
+  });
+});
+
+describe('a removed file that will not go', () => {
+  test('is reported by its kind alone, and deleted at the next start', async () => {
+    const { library } = await withStored();
+    disk.before = (operation, name) => {
+      if (operation === 'remove' && name === THREE[0].file) throw new Error('Refused');
+    };
+
+    expect(await library.remove(new Set([THREE[0].id]))).toBe(true);
+    expect(jest.mocked(reportProblem).mock.calls).toEqual([
+      [{ code: 'delete-failed', format: 'mp3' }],
+    ]);
+
+    disk.before = () => {};
+    await watched().library.start();
+    expect(filesIn('music')).toEqual([THREE[1].file, THREE[2].file]);
+  });
+});

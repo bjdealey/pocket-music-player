@@ -17,7 +17,8 @@ export type Started = { songs: StoredSong[]; cutShort: boolean };
 const SONG_FILE =
   /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(mp3|m4a|flac|wav)$/;
 
-const kindIn = (name: string) => (SONG_FILE.exec(name)?.[2] ?? 'other') as Problem['format'];
+/** The kind of a file in music/, by its name. For a report, which may not hold the name. */
+export const kindIn = (name: string) => (SONG_FILE.exec(name)?.[2] ?? 'other') as Problem['format'];
 
 /** The files in a folder, none when there is no folder. */
 const filesIn = (folder: Directory): File[] =>
@@ -74,6 +75,17 @@ export function clearPicked(kept: readonly PickedFile[]): void {
     }
   } catch {
     reportProblem({ code: 'read-failed', format: 'other' });
+  }
+}
+
+/** Deletes the covers that none of these songs has. Give it every song of the library. */
+export function discardUnusedCovers(songs: readonly StoredSong[]): void {
+  try {
+    for (const path of unusedCovers(songs)) {
+      discardFile(new File(Paths.document, path).uri, 'jpg');
+    }
+  } catch {
+    reportProblem({ code: 'read-failed', format: 'jpg' });
   }
 }
 
@@ -139,13 +151,7 @@ export async function putRight(store: Store): Promise<Started> {
     for (const file of unknown.values()) discardFile(file.uri, kindIn(file.name));
   }
   for (const name of ['library', 'player', 'place'] as const) await store.discardNew(name);
-  try {
-    for (const path of unusedCovers(songs)) {
-      discardFile(new File(Paths.document, path).uri, 'jpg');
-    }
-  } catch {
-    reportProblem({ code: 'read-failed', format: 'jpg' });
-  }
+  discardUnusedCovers(songs);
 
   return { songs, cutShort };
 }

@@ -418,6 +418,57 @@ describe('the first own song and the last', () => {
   });
 });
 
+describe('songs that are removed', () => {
+  /** An own queue of three that plays at the song `index`, as the player chose it. */
+  async function playing(index: number, { paused = false } = {}) {
+    const library = fakeLibrary([song(1), song(2), song(3)]);
+    const set = setUp(library);
+    await set.start();
+    set.post(play(1, [uuid(1), uuid(2), uuid(3)], index, !paused));
+    await settle();
+    set.heard.splice(0);
+    return { ...set, library };
+  }
+
+  test('leave the music going on with its queue, less those songs', async () => {
+    const { library, current, phone } = await playing(0);
+
+    library.set([song(1), song(3)]);
+
+    expect(current()).toBe(uriOf(1));
+    expect(phone.state().playing).toBe(true);
+    expect(phone.sources.map(({ uri }) => uri)).toEqual([uriOf(1), uriOf(3)]);
+    phone.finish();
+    expect(current()).toBe(uriOf(3));
+  });
+
+  test('the playing one among them gives way to the next, and the page hears it', async () => {
+    const { library, current, heard, phone } = await playing(1);
+
+    library.set([song(1), song(3)]);
+
+    expect(current()).toBe(uriOf(3));
+    expect(phone.state().playing).toBe(true);
+    // The library first: the status's place is one in the new queue.
+    expect(heard.map(({ message }) => message?.type)).toEqual(['library', 'status']);
+    expect(heard[1]?.message).toMatchObject({ seq: 1, index: 1, id: uuid(3), playing: true });
+  });
+
+  test('a paused one gives way to a next that stays paused, and the page hears it', async () => {
+    const { library, heard, phone } = await playing(0, { paused: true });
+
+    library.set([song(2), song(3)]);
+
+    expect(phone.state().playing).toBe(false);
+    expect(heard.at(-1)?.message).toMatchObject({
+      type: 'status',
+      index: 0,
+      id: uuid(2),
+      playing: false,
+    });
+  });
+});
+
 describe('songs that are added while an own song plays', () => {
   test('leave it playing, with its queue', async () => {
     const library = fakeLibrary([song(1), song(2)]);
@@ -453,6 +504,48 @@ describe('songs that are added while an own song plays', () => {
 });
 
 describe('with the app’s own library', () => {
+  test('the playing song is out of the phone’s list before its file goes', async () => {
+    const library = createLibrary(createDocuments());
+    const { phone, start, post, current, libraries } = setUp(library);
+    await start();
+    for (const name of ['a', 'b']) {
+      disk.files.set(`content://media/${name}.mp3`, `\xff\xfb\x90\x00 ${name}`);
+    }
+    const { added } = await library.add(
+      ['a', 'b'].map((name) => ({
+        uri: `content://media/${name}.mp3`,
+        name: `${name}.mp3`,
+        bytes: null,
+        isCopy: false,
+      })),
+      { signal: new AbortController().signal, onProgress: () => {} },
+    );
+    post(play(1, added));
+    await settle();
+    const fileOf = (id: SongId) => `music/${id}.mp3`;
+    let held: (string | undefined)[] = [];
+    disk.before = (operation, name) => {
+      if (operation === 'remove' && name === fileOf(added[0]!)) {
+        held = phone.sources.map(({ uri }) => uri);
+      }
+    };
+
+    await library.remove(new Set([added[0]!]));
+
+    expect(held).toEqual([`file:///documents/${fileOf(added[1]!)}`]);
+    expect(current()).toBe(`file:///documents/${fileOf(added[1]!)}`);
+    expect(
+      libraries()
+        .at(-1)
+        ?.songs.map(({ id }) => id),
+    ).toEqual([added[1]]);
+
+    // The last one: the invented songs come back.
+    await library.remove(new Set([added[1]!]));
+    expect(libraries().at(-1)).toMatchObject({ own: false, songs: [] });
+    expect(phone.sources).toEqual([]);
+  });
+
   test('a file that is added stops the invented song, and the page gets it', async () => {
     const library = createLibrary(createDocuments());
     const { phone, start, post, heard, libraries, current } = setUp(library);

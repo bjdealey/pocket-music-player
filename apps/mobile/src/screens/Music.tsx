@@ -1,8 +1,10 @@
-// "Your music": the listener's songs, with search, and the space they take (spec R3.10).
-import { sortKey, type StoredSong } from '@pocket-music-player/shared';
+// "Your music": the listener's songs, with search, the space they take, and removing them, one or
+// all, after a question (spec R3.10).
+import { type SongId, sortKey, type StoredSong } from '@pocket-music-player/shared';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
+  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -39,6 +41,101 @@ function spaceText(songs: readonly StoredSong[]): string {
 // The player lies under this screen, unless the app was opened at this route.
 const close = () => router.dismissTo('/');
 
+async function remove(ids: ReadonlySet<SongId>) {
+  if (!(await library.remove(ids))) {
+    Alert.alert('Not removed', 'The phone could not save the change. Try again.');
+  }
+}
+
+function askToRemove(question: string, message: string, ids: ReadonlySet<SongId>) {
+  Alert.alert(
+    question,
+    message,
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => void remove(ids) },
+    ],
+    // So that Android's Back closes it, as Cancel does.
+    { cancelable: true },
+  );
+}
+
+const askToRemoveSong = ({ id, title }: StoredSong) =>
+  askToRemove(
+    `Remove “${title}”?`,
+    'The app’s copy is deleted from this phone. The file you added it from is not touched.',
+    new Set([id]),
+  );
+
+/** How "Remove all" names the songs. */
+const allText = (count: number) =>
+  count === 1 ? 'Remove all (1 song)' : `Remove all ${count} songs`;
+
+const askToRemoveAll = (songs: readonly StoredSong[]) =>
+  askToRemove(
+    `${allText(songs.length)}?`,
+    'The app’s copies are deleted from this phone. The files you added them from are not touched.',
+    new Set(songs.map(({ id }) => id)),
+  );
+
+type Colors = (typeof COLORS)['light'];
+
+function Button({ label, name, colors, onPress }: ButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: colors.surface },
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={[styles.text, { color: colors.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+type ButtonProps = { label: string; name?: string; colors: Colors; onPress: () => void };
+
+const ROW_ACTIONS = [{ name: 'remove', label: 'Remove' }];
+
+/**
+ * A screen reader takes the row for one thing, so Remove is also an action of it: the button inside
+ * can't be reached on its own on iPhone.
+ */
+function SongRow({ song, artist, colors }: { song: StoredSong; artist: string; colors: Colors }) {
+  const unplayable = song.unplayable ? "Can't be played" : undefined;
+  const subtle = [styles.text, { color: colors.subtle }];
+  return (
+    <View
+      accessible
+      accessibilityLabel={[song.title, artist, unplayable].filter(Boolean).join(', ')}
+      accessibilityActions={ROW_ACTIONS}
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === 'remove') askToRemoveSong(song);
+      }}
+      style={styles.row}
+      testID="song-row"
+    >
+      <View style={styles.about}>
+        <Text style={[styles.text, { color: colors.text }]} testID="song-title">
+          {song.title}
+        </Text>
+        <Text style={subtle}>{artist}</Text>
+        {unplayable && <Text style={subtle}>{unplayable}</Text>}
+      </View>
+      <Button
+        label="Remove"
+        name={`Remove ${song.title}`}
+        colors={colors}
+        onPress={() => askToRemoveSong(song)}
+      />
+    </View>
+  );
+}
+
 export function Music() {
   const songs = useSyncExternalStore(library.subscribe, library.songs);
   // Until the library is read, no songs does not mean that there are none.
@@ -67,6 +164,11 @@ export function Music() {
       {own && (
         <>
           <Text style={subtle}>{spaceText(songs)}</Text>
+          <Button
+            label={allText(songs.length)}
+            colors={colors}
+            onPress={() => askToRemoveAll(songs)}
+          />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -108,13 +210,7 @@ export function Music() {
           ) : undefined
         }
         renderItem={({ item: { song, artist } }) => (
-          <View accessible style={styles.row} testID="song-row">
-            <Text style={text} testID="song-title">
-              {song.title}
-            </Text>
-            <Text style={subtle}>{artist}</Text>
-            {song.unplayable && <Text style={subtle}>Can&apos;t be played</Text>}
-          </View>
+          <SongRow song={song} artist={artist} colors={colors} />
         )}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -146,5 +242,24 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   note: { paddingHorizontal: 16 },
-  row: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  // At large text sizes the button goes under the song, so that no word is broken.
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  about: { flexGrow: 1, flexShrink: 1, flexBasis: 200 },
+  button: {
+    alignSelf: 'flex-start',
+    justifyContent: 'center',
+    minHeight: 48,
+    minWidth: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+  },
 });

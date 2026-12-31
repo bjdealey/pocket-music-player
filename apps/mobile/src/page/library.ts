@@ -37,12 +37,14 @@ const sameSongs = (a: readonly StoredSong[], b: readonly StoredSong[]) =>
 
 /**
  * `send` has the running page take a new library. `swap` is told before that when the first own song
- * is there or the last one is gone: the invented songs then go, or come back.
+ * is there or the last one is gone: the invented songs then go, or come back. `forget` is told after
+ * it of the songs that were removed, so that what the music says next is of the page's new library.
  */
 export function createShelf(
   library: Songs,
   send: (next: PageLibrary) => void,
   swap: () => void,
+  forget: (ids: ReadonlySet<SongId>) => void = () => {},
 ): Shelf {
   let known = library.songs();
   /** The songs that the page has, or is being given. */
@@ -76,6 +78,9 @@ export function createShelf(
     byId = undefined;
     if ((before.length === 0) !== (known.length === 0)) swap();
     catchUp();
+    const left = new Set(known.map(({ id }) => id));
+    const removed = before.filter(({ id }) => !left.has(id));
+    if (removed.length > 0) forget(new Set(removed.map(({ id }) => id)));
   });
 
   return {
