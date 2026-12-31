@@ -83,7 +83,16 @@ describe('globalThis.host', () => {
         title: host.kept.title,
       };
     `);
-    expect(got.parts).toEqual(['act', 'down', 'ipod', 'kept', 'rotate', 'turnWheel', 'up']);
+    expect(got.parts).toEqual([
+      'act',
+      'down',
+      'ipod',
+      'kept',
+      'letGo',
+      'rotate',
+      'turnWheel',
+      'up',
+    ]);
     expect(got.opened).toEqual([1, 2]);
     expect(got.rows[1]).toBeGreaterThan(got.rows[0]);
     expect(got.turnWheel).toBe('function');

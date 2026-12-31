@@ -3,6 +3,7 @@
 // of model is on `globalThis.page`, which page.js makes. The running player is `globalThis.host`, which
 // an edit of the page's script sets. See spec/interfaces.md, "The bridge".
 import { readToPage } from './bridge.js';
+import { press, turn, volume } from './controls.js';
 import { active, ended, status } from './following.js';
 import { cover } from './own-covers.js';
 import { battery, motion } from './phone.js';
@@ -21,7 +22,10 @@ export const handlers = {
   ended,
   library: sync,
   motion,
+  press,
   status,
+  turn,
+  volume,
 };
 
 // The app calls this with each of its messages. A change of model puts the new start's in its place.

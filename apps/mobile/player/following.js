@@ -85,6 +85,7 @@ export function active(message) {
       if (ipod.queue) ipod.queue.scrubbing = false;
     });
     page.away = 'gone';
+    host.letGo(); // the model's buttons come up too, and nothing more is pressed
     return;
   }
   if (!page.away) return;

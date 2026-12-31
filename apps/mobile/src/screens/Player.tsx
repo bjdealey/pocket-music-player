@@ -1,20 +1,23 @@
 // The app's first screen: the player's page in a web view (spec/interfaces.md, "The page"), and below
-// it the way to "Your music", but in Fill Screen, where the page has the whole screen. The web view's
-// limits are a security boundary: the page is all it shows, and every message is checked. A page that
-// ends or doesn't start is replaced by a new one, in a web view of its own (page/watch.ts).
-import { readFromPage } from '@pocket-music-player/shared';
+// it the app's own buttons, when they are wanted, and the way to "Your music". In Fill Screen the way
+// is gone, and the page has the rest of the screen. The web view's limits are a security boundary: the
+// page is all it shows, and every message is checked. A page that ends or doesn't start is replaced by
+// a new one, in a web view of its own (page/watch.ts).
+import { readFromPage, type ToPage } from '@pocket-music-player/shared';
 import { setStringAsync } from 'expo-clipboard';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { readPage, withData } from '../page/boot';
 import { controller } from '../page/controller';
+import { hearScript } from '../page/json';
 import { createSensors, type Sensors } from '../page/sensors';
 import { createWatch, FIRST_PAGE, type Watch, type Watched } from '../page/watch';
 import { reportProblem, tagPlayer } from '../report';
+import { Buttons } from './Buttons';
 import { COLORS } from './colors';
 
 /** Gives the page an origin of its own. Nothing is loaded from it: .invalid names no host. */
@@ -33,6 +36,8 @@ const openMusic = () => router.navigate('/music');
 
 /** In Fill Screen the page goes on under the system's bars and the notch. */
 const NO_EDGES: readonly Edge[] = [];
+/** The app's buttons stay clear of them also then. */
+const EDGES_BY_BUTTONS: readonly Edge[] = ['bottom', 'left', 'right'];
 
 /** For the player's Copy Values. */
 function copy(text: string) {
@@ -40,11 +45,25 @@ function copy(text: string) {
   setStringAsync(text).catch(() => reportProblem({ code: 'write-failed', format: 'other' }));
 }
 
+function useScreenReader() {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    void AccessibilityInfo.isScreenReaderEnabled().then(setOn);
+    const subscription = AccessibilityInfo.addEventListener('screenReaderChanged', setOn);
+    return () => subscription.remove();
+  }, []);
+  return on;
+}
+
 export function Player() {
   const [watched, setWatched] = useState<Watched>(FIRST_PAGE);
   const [loaded, setLoaded] = useState<{ page: number; html: string } | null>(null);
   const [ready, setReady] = useState(false);
   const [full, setFull] = useState(false);
+  /** The switch "Show buttons", as it was kept. */
+  const [switchedOn, setSwitchedOn] = useState(false);
+  const screenReader = useScreenReader();
+  const buttons = screenReader || switchedOn;
   const dropped = useRef(0);
   // Left at its default, the library's type parameter makes every prop of a web view with a ref wrong.
   const web = useRef<WebView<object>>(null);
@@ -68,6 +87,8 @@ export function Player() {
     // page is given them as they are by then. The error is not passed on: its text could name a file.
     Promise.all([readPage(), controller.fromApp()]).then(
       ([text, fromApp]) => {
+        // Known once what was kept is read.
+        setSwitchedOn(controller.showsButtons());
         setLoaded({ page: watched, html: withData(text, fromApp) });
         watch.current?.loading(watched);
       },
@@ -86,6 +107,10 @@ export function Player() {
     const started = createSensors((script) => web.current?.injectJavaScript(script));
     sensors.current = started;
     return () => started.stop();
+  }, []);
+
+  const send = useCallback((message: ToPage) => {
+    web.current?.injectJavaScript(hearScript(message));
   }, []);
 
   function hear(page: number, { nativeEvent }: WebViewMessageEvent) {
@@ -122,7 +147,7 @@ export function Player() {
 
   return (
     <SafeAreaView
-      edges={full ? NO_EDGES : undefined}
+      edges={full ? (buttons ? EDGES_BY_BUTTONS : NO_EDGES) : undefined}
       style={[styles.fill, { backgroundColor: colors.background }]}
       testID="player"
     >
@@ -132,7 +157,7 @@ export function Player() {
       <Stack.Screen options={{ statusBarHidden: full }} />
       {/* A screen reader can't use the wheel. It gets native buttons in the page's place. */}
       <View
-        style={styles.fill}
+        style={styles.model}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
@@ -160,6 +185,7 @@ export function Player() {
           />
         )}
       </View>
+      {buttons && <Buttons send={send} />}
       {!full && (
         <Pressable
           accessibilityRole="button"
@@ -182,6 +208,8 @@ export function Player() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  // The model gets what the buttons leave, and they leave it this much at any text size.
+  model: { flex: 1, minHeight: '30%' },
   // Until the page has drawn, the screen's color shows through it.
   web: { backgroundColor: 'transparent' },
   button: {
