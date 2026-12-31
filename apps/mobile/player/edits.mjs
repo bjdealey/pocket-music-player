@@ -252,6 +252,12 @@ export default [
     put: TILT_MESSAGES,
     why: "the model turns by the app's `motion`, at its time, and not by the web view's events",
   },
+  {
+    file: 'index.html',
+    find: '    const chosen = { [versionKeyOf(SHOWN)]: ipod.version,',
+    put: '    if ((!simulator.tilt || isStill()) && (tilt.yaw || tilt.pitch)) {\n      tilt = { yaw: 0, pitch: 0 };\n      aim();\n    }\n    const chosen = { [versionKeyOf(SHOWN)]: ipod.version,',
+    why: 'the app sends no tilt once Tilt is off or less motion is asked for, so the model is put square without one',
+  },
   { file: 'index.html', find: TILT_PERMISSION, put: '', why: 'nothing asks for a permission' },
   { file: 'index.html', find: BROWSER_BATTERY, put: '', why: 'the battery comes from the app' },
 

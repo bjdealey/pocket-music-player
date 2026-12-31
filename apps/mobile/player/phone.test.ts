@@ -154,6 +154,20 @@ describe('motion', () => {
     expect(got.tilt).toBe('On');
   });
 
+  // The app then sends no more, so the page can't wait for a reading to square the model.
+  test('that turned the model is undone once the system asks for less motion', () => {
+    const got = open(`
+      held(1000, 40);
+      held(1100, 48);
+      const tilted = turned();
+      globalThis.matchMedia = () => ({ matches: true });
+      host.act();
+      return { tilted, turned: turned() };
+    `);
+    expect(got.tilted.pitch).not.toBe(0);
+    expect(got.turned).toEqual(SQUARE);
+  });
+
   test('turns nothing where the system asks for less motion, and there is no Tilt', () => {
     const got = open(
       `
@@ -182,8 +196,7 @@ describe('Tilt, on the Simulator page', () => {
       held(1000, 40);
       held(1100, 48);
       const tilted = turned();
-      pressTilt();
-      held(1200, 52);
+      pressTilt(); // the app may stop sending before it has another reading
       const row = tiltRow();
       await page.until(() => sent('save').length);
       return { tilted, turned: turned(), row, save: sent('save').at(-1) };
@@ -193,6 +206,16 @@ describe('Tilt, on the Simulator page', () => {
     expect(got.row).toBe('Off');
     expect(JSON.parse(got.save.site).tilt).toBe(false);
     expect(readFromPage(JSON.stringify(got.save))).not.toBeNull();
+  });
+
+  test('stays off for readings that are still on their way', () => {
+    const got = open(`
+      held(1000, 40);
+      pressTilt();
+      held(1100, 48);
+      return turned();
+    `);
+    expect(got).toEqual(SQUARE);
   });
 
   test('that was left off is there as Off, and the app is told before it starts to send', () => {
