@@ -12,6 +12,8 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { runInNewContext } from 'node:vm';
 import { disk } from '../library/fakeFiles';
 import { fakePlaylist } from '../playback/fakePlaylist';
+import type { Feel } from '../playback/feel';
+import type { Noises } from '../playback/noises';
 import type { Player } from '../playback/player';
 import { createController } from './controller';
 
@@ -101,7 +103,14 @@ function fakePage() {
 
 function setUp({ ask = jest.fn(async () => {}), songs = true } = {}) {
   const phone = fakePlaylist();
-  const controller = createController({ playlist: () => phone, askToNotify: ask });
+  const noises = { load: jest.fn<Noises['load']>(async () => {}), make: jest.fn<Noises['make']>() };
+  const feel = { tap: jest.fn<Feel['tap']>(), setOn: jest.fn<Feel['setOn']>() };
+  const controller = createController({
+    playlist: () => phone,
+    askToNotify: ask,
+    noises,
+    feel,
+  });
   const appState = jest.mocked(AppState.addEventListener).mock.lastCall?.[1] as (
     state: AppStateStatus,
   ) => void;
@@ -116,6 +125,8 @@ function setUp({ ask = jest.fn(async () => {}), songs = true } = {}) {
   if (songs) post(invented);
   return {
     phone,
+    noises,
+    feel,
     controller,
     page,
     post,
@@ -447,5 +458,36 @@ describe('the notification permission', () => {
     appState('active');
     expect(page.heard.at(-2)).toEqual({ type: 'active', active: true });
     expect(page.last()).toMatchObject({ type: 'status', seq: 1, playing: true });
+  });
+});
+
+describe('the noises', () => {
+  test('the sounds of a model are given to the noises', () => {
+    const { noises, post } = setUp({ songs: false });
+    post({ type: 'noises', model: '5', wavs: { click: 'UklGRg==' } });
+    expect(noises.load).toHaveBeenCalledWith('5', { click: 'UklGRg==' });
+  });
+
+  test.each([
+    { heard: true, felt: true, made: 1 },
+    { heard: true, felt: false, made: 1 },
+    { heard: false, felt: true, made: 0 },
+  ])(
+    'a noise with heard $heard and felt $felt is made if heard, and handed to the taps',
+    ({ heard, felt, made }) => {
+      const { noises, feel, post } = setUp({ songs: false });
+      post({ type: 'noise', name: 'menuDown', heard, felt });
+      expect(noises.make.mock.calls).toEqual(Array.from({ length: made }, () => ['menuDown']));
+      // Feel leaves out what is not to be felt.
+      expect(feel.tap).toHaveBeenCalledWith(expect.objectContaining({ name: 'menuDown', felt }));
+    },
+  );
+
+  test('a noise touches nothing of the music', () => {
+    const { phone, page, post } = setUp({ songs: false });
+    post({ type: 'noise', name: 'click', heard: true, felt: true });
+    expect(mockPlayers).toEqual([]);
+    expect(phone.sources).toEqual([]);
+    expect(page.heard).toEqual([]);
   });
 });
