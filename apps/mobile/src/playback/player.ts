@@ -24,6 +24,8 @@ export type Player = {
   /** For a page that starts while something plays: `FromApp['now']`. */
   now(): { status: Status; list: SongId[]; source: SongId[]; sleepAt: number | null } | null;
   setLoudness(value: number): void;
+  /** When the Sleep Timer runs out, or no timer. It is kept for a page that starts again. */
+  setSleep(at: number | null): void;
   subscribe(hear: (status: PlayerStatus) => void): () => void;
 };
 
@@ -61,6 +63,7 @@ export function createPlayer(
   /** The number of the last seek, while the phone hasn't finished it. */
   let seeking: number | null = null;
   let seeks = 0;
+  let sleepAt: number | null = null;
 
   // Once nothing is held, `now` gives a new page no seq to start above, so any one is taken.
   const isNewer = (next: number) => !held || ended || next > seq;
@@ -214,7 +217,9 @@ export function createPlayer(
 
   return {
     play(next, { source, list }, index, at) {
-      if (!isNewer(next) || list[index] === undefined) return;
+      // A page that was given nothing of the music numbers from the start, with a queue as its
+      // first message: the page before it may have left a higher seq behind.
+      if (!(isNewer(next) || next === 1) || list[index] === undefined) return;
       held = { source: [...source], list: [...list], window: { start: 0, songs: [] } };
       go(held, next, index, at);
     },
@@ -235,11 +240,14 @@ export function createPlayer(
         status: statusOf(held),
         list: [...held.list],
         source: [...held.source],
-        sleepAt: null,
+        sleepAt,
       };
     },
     setLoudness(value) {
       if (!Number.isNaN(value)) playlist.setVolume(Math.min(1, Math.max(0, value)));
+    },
+    setSleep(at) {
+      sleepAt = at;
     },
     subscribe(hear) {
       listeners.add(hear);

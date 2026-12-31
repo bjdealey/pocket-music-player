@@ -19,14 +19,28 @@ jest.mock('@sentry/react-native', () => ({
 }));
 jest.mock('../factory/report', () => ({ startReport: jest.fn() }));
 
+/** The app's music, which lives outside the screen. Its own tests are in page/controller.test.ts. */
+const mockConnect = jest.fn<(run: (script: string) => void) => () => void>();
+const mockDisconnect = jest.fn();
+const mockHear = jest.fn();
+jest.mock('../page/controller', () => ({
+  controller: {
+    connect: (run: (script: string) => void) => mockConnect(run),
+    hear: (message: unknown) => mockHear(message),
+  },
+}));
 /** The props of the web view as the screen last rendered it. */
 const mockWebView = jest.fn<(props: WebViewProps) => void>();
+/** What the screen has the web view run. */
+const mockInject = jest.fn<(script: string) => void>();
 // The real one needs the phone's native part.
 jest.mock('react-native-webview', () => ({
-  WebView: (props: WebViewProps) => {
+  WebView: (props: WebViewProps & { ref?: import('react').Ref<unknown> }) => {
     mockWebView(props);
-    const { createElement: element } = jest.requireActual<typeof import('react')>('react');
+    const { createElement: element, useImperativeHandle } =
+      jest.requireActual<typeof import('react')>('react');
     const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+    useImperativeHandle(props.ref, () => ({ injectJavaScript: mockInject }));
     return element(View, { testID: 'web-view' });
   },
 }));
@@ -38,6 +52,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(readPage).mockResolvedValue(PAGE);
   jest.mocked(useColorScheme).mockReturnValue('light');
+  mockConnect.mockReturnValue(mockDisconnect);
 });
 
 async function show() {
@@ -171,6 +186,26 @@ describe('messages of the page', () => {
     expect(Sentry.captureMessage).not.toHaveBeenCalled();
     expect(jest.mocked(Sentry.setTag).mock.calls).toEqual([['dropped_messages', 1]]);
     for (const log of logs) log.mockRestore();
+  });
+});
+
+describe('the app’s music', () => {
+  test('gets each good message of the page, and no bad one', async () => {
+    await show();
+    await post('not JSON');
+    await post(message('ready'));
+    await post(message('stop', { seq: 3 }));
+    expect(mockHear.mock.calls).toEqual([[{ type: 'ready' }], [{ type: 'stop', seq: 3 }]]);
+  });
+
+  test('can have the page run a script, for as long as the screen is there', async () => {
+    const view = await render(createElement(Player));
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+    mockConnect.mock.calls[0]?.[0]('globalThis.hear?.(1);true;');
+    expect(mockInject.mock.calls).toEqual([['globalThis.hear?.(1);true;']]);
+    expect(mockDisconnect).not.toHaveBeenCalled();
+    await view.unmount();
+    expect(mockDisconnect).toHaveBeenCalledTimes(1);
   });
 });
 

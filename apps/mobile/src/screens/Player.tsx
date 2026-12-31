@@ -7,6 +7,7 @@ import { StyleSheet, useColorScheme, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { readPage } from '../page/boot';
+import { controller } from '../page/controller';
 import { reportProblem, tagPlayer } from '../report';
 
 /** Gives the page an origin of its own. Nothing is loaded from it: .invalid names no host. */
@@ -27,6 +28,8 @@ export function Player() {
   const [page, setPage] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const dropped = useRef(0);
+  // Left at its default, the library's type parameter makes every prop of a web view with a ref wrong.
+  const web = useRef<WebView<object>>(null);
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
 
   useEffect(() => {
@@ -34,14 +37,18 @@ export function Player() {
     readPage().then(setPage, () => reportProblem({ code: 'read-failed', format: 'other' }));
   }, []);
 
+  // The music lives outside the screen. It only needs a way to the page.
+  useEffect(() => controller.connect((script) => web.current?.injectJavaScript(script)), []);
+
   function hear({ nativeEvent }: WebViewMessageEvent) {
     const message = readFromPage(nativeEvent.data);
     if (!message) {
       // Only the count is told: a bad message could hold a song's name.
       dropped.current += 1;
       tagPlayer({ dropped: dropped.current });
-    } else if (message.type === 'ready') {
-      setReady(true);
+    } else {
+      if (message.type === 'ready') setReady(true);
+      controller.hear(message);
     }
   }
 
@@ -56,6 +63,7 @@ export function Player() {
       >
         {page !== null && (
           <WebView
+            ref={web}
             source={{ html: page, baseUrl: BASE_URL }}
             originWhitelist={EVERY_ADDRESS}
             onShouldStartLoadWithRequest={mayLoad}

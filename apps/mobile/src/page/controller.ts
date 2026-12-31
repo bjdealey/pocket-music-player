@@ -1,0 +1,163 @@
+// The app's side of the player's page as far as the music goes (spec/interfaces.md, "The bridge" and
+// "Who decides"): what the page's messages ask for is done by the Player, and what the app plays is
+// told to the page. It lives outside the screens, so that the music goes on when a screen or the page
+// is made again.
+import type { FromPage, SongId, ToPage } from '@pocket-music-player/shared';
+import { AppState } from 'react-native';
+import { createInvented, type Invented } from '../playback/invented';
+import { askToNotify } from '../playback/notify';
+import { createPlayer, type Player, type PlayerStatus } from '../playback/player';
+import { createPlaylist, type Playlist } from '../playback/playlist';
+import { scriptJson } from './json';
+
+/** The page's messages that are for the Player. */
+type Command = Extract<FromPage, { type: 'play' | 'move' | 'stop' | 'loudness' | 'sleep' }>;
+/** Has the page run a script. */
+type Run = (script: string) => void;
+
+export type Controller = {
+  /** Sends to this page from now on, until the function given back is called. */
+  connect(run: Run): () => void;
+  /** A message of the page. Those that aren't about the music are left alone. */
+  hear(message: FromPage): void;
+};
+
+type Parts = {
+  /** Made when the page first asks something of the music. */
+  playlist: () => Playlist;
+  /** Asked once, before the first song plays. Music plays however it ends. */
+  askToNotify: () => Promise<void>;
+};
+
+const isInvented = (id: SongId) => id.startsWith('demo:');
+
+export function createController(parts: Parts): Controller {
+  let page: Run | undefined;
+  let inFront = true;
+  let player: Player | undefined;
+  let invented: Invented | undefined;
+  /** Whether the page has sent its invented songs: until then they have no files. */
+  let hasInvented = false;
+  let asked: 'no' | 'now' | 'yes' = 'no';
+  /** What the Player has yet to be given, in the page's order. */
+  const waiting: Command[] = [];
+  let last: PlayerStatus | undefined;
+
+  const songs = () => (invented ??= createInvented());
+
+  function post(message: ToPage): void {
+    // The page makes `hear` when it starts.
+    page?.(`globalThis.hear?.(${scriptJson({ v: 1, ...message })});true;`);
+  }
+
+  function tell({ ended, ...status }: PlayerStatus): void {
+    if (!inFront) return;
+    post(ended ? { type: 'ended', seq: status.seq } : { type: 'status', ...status });
+  }
+
+  function music(): Player {
+    if (!player) {
+      player = createPlayer(
+        (id) => songs().source(id),
+        parts.playlist(),
+        (ids) => songs().hold(ids),
+      );
+      player.subscribe((status) => {
+        last = status;
+        tell(status);
+      });
+    }
+    return player;
+  }
+
+  function give(command: Command): void {
+    switch (command.type) {
+      case 'play':
+        music().play(command.seq, command, command.index, command);
+        break;
+      case 'move':
+        music().move(command.seq, command.index, command.id, command);
+        break;
+      case 'stop':
+        music().stop(command.seq);
+        break;
+      case 'loudness':
+        music().setLoudness(command.value);
+        break;
+      case 'sleep':
+        music().setSleep(command.at);
+    }
+  }
+
+  /** Whether this command is for songs that have no files yet. */
+  const lacksSongs = (command: Command) =>
+    command.type === 'play' && !hasInvented && command.list.some(isInvented);
+
+  /** Gives the Player what waits, up to what can't be given yet. */
+  function drain(): void {
+    for (let next = waiting[0]; next; next = waiting[0]) {
+      if (lacksSongs(next)) return;
+      const sounds = (next.type === 'play' || next.type === 'move') && next.playing;
+      if (sounds && asked !== 'yes') {
+        if (asked === 'no') {
+          asked = 'now';
+          const goOn = () => {
+            asked = 'yes';
+            drain();
+          };
+          // Refused, or not to be asked: the music plays all the same.
+          void parts.askToNotify().then(goOn, goOn);
+        }
+        return;
+      }
+      waiting.shift();
+      give(next);
+    }
+  }
+
+  AppState.addEventListener('change', (state) => {
+    const front = state === 'active';
+    if (front === inFront) return;
+    inFront = front;
+    // A page that was sent away holds its messages until it hears where the music is. One that
+    // still owes the songs for that music is not sent away, or neither would ever get on.
+    if (!front && waiting.some(lacksSongs)) return;
+    post({ type: 'active', active: front });
+    if (!front) return;
+    // At once, so that the page is right without waiting for the phone's next report.
+    const now = player?.now();
+    if (now) post({ type: 'status', ...now.status });
+    else if (last?.ended) post({ type: 'ended', seq: last.seq });
+  });
+
+  return {
+    connect(run) {
+      page = run;
+      return () => {
+        if (page === run) page = undefined;
+      };
+    },
+    hear(message) {
+      switch (message.type) {
+        case 'invented':
+          // The songs are there at once; only their covers take a while.
+          void songs().take(message.songs, message.covers);
+          hasInvented = true;
+          break;
+        case 'play':
+        case 'move':
+        case 'stop':
+        case 'loudness':
+        case 'sleep':
+          waiting.push(message);
+          break;
+        default:
+          return;
+      }
+      drain();
+    },
+  };
+}
+
+/** The app's one, so that there is one Player. */
+export const controller = createController({ playlist: createPlaylist, askToNotify });
