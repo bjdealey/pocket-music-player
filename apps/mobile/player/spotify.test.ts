@@ -156,8 +156,6 @@ describe('Settings, Simulator', () => {
           const rows = () => rowsOf(ipod, { id: 'simulator' }).map(({ label, value }) => [label, String(value ?? '')]);
           ipod.stack.push({ id: 'simulator', selected: 0, top: 0 });
           const picture = createHash('sha256').update(new Uint8Array(draw(ipod).buffer)).digest('hex');
-          // As the site's page does once it offers Spotify.
-          ipod.simulator.spotify = { connected: false, ownApp: false, note: '' };
           const shown = rows();
           ipod.simulator.size = 'Fill Screen';
           seen.push({ model: String(generation.SHOWN), rows: shown, filled: rows(), picture });
@@ -175,27 +173,34 @@ describe('Settings, Simulator', () => {
     return JSON.parse(`[${list.replaceAll("'", '"')}]`);
   }
 
-  test("has the site's other rows, in their order, on all 15 models", () => {
+  test('is as the site’s, with "Your Music" where Spotify was, on all 15 models', () => {
     const siteFiles = Object.fromEntries(
       readdirSync(root)
         .filter((name) => name.endsWith('.js') && !name.endsWith('.test.js'))
         .map((name) => [name, site(name)]),
     );
-    const own = simulatorPages(siteFiles, 'site');
+    // The site's own list with the one change, so that the pictures of the page can be compared too.
+    const spotify = "      ...(ipod.simulator.spotify ? [link('spotify')] : []),\n";
+    expect(siteFiles['ipod.js']).toContain(spotify);
+    const own = simulatorPages(
+      {
+        ...siteFiles,
+        'ipod.js': (siteFiles['ipod.js'] ?? '').replace(
+          spotify,
+          "      { label: 'Your Music', request: 'yourMusic' },\n",
+        ),
+      },
+      'site',
+    );
     const built = simulatorPages(modules, 'built');
 
     expect(new Set(own.map(({ model }) => model)).size).toBe(15);
-    const without = (rows: string[][]) => rows.filter(([label]) => label !== 'Spotify');
-    for (const { rows, filled } of own) {
-      expect(without(rows)).toHaveLength(rows.length - 1); // the site has the row
-      expect(without(filled)).toHaveLength(filled.length - 1);
+    for (const { rows, filled } of built) {
+      for (const list of [rows, filled]) {
+        expect(list.map(([label]) => label)).toContain('Your Music');
+        expect(list.map(([label]) => label)).not.toContain('Spotify');
+      }
     }
-    expect(built).toEqual(
-      own.map(({ rows, filled, ...rest }) => ({
-        ...rest,
-        rows: without(rows),
-        filled: without(filled),
-      })),
-    );
+    expect(built).toEqual(own);
   });
 });
