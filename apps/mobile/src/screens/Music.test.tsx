@@ -3,15 +3,26 @@ import type { SongId, StoredSong } from '@pocket-music-player/shared';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { createElement } from 'react';
 import { useColorScheme } from 'react-native';
-import { library } from '../library/library';
+import { disk } from '../library/fakeFiles';
+import { type AddResult, library } from '../library/library';
+import { pickFiles } from '../library/pick';
+import { closeAdding } from './Adding';
 import { contrast } from './contrast';
 import { Music } from './Music';
 
 let mockSongs: readonly StoredSong[] = [];
 let mockRead = true;
 const mockListeners = new Set<() => void>();
+jest.mock('expo-file-system', () => jest.requireActual('../library/fakeFiles'));
+jest.mock('../library/pick', () => ({ pickFiles: jest.fn() }));
+jest.mock('../report', () => ({ reportProblem: jest.fn() }));
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(async () => {}),
+  deactivateKeepAwake: jest.fn(async () => {}),
+}));
 jest.mock('../library/library', () => ({
   library: {
+    add: jest.fn(),
     start: jest.fn(),
     isRead: () => mockRead,
     songs: () => mockSongs,
@@ -27,6 +38,7 @@ beforeEach(() => {
   mockSongs = [];
   mockRead = true;
   mockListeners.clear();
+  disk.reset();
   jest.mocked(library.start).mockResolvedValue(undefined);
   jest.mocked(useColorScheme).mockReturnValue('light');
 });
@@ -196,6 +208,124 @@ describe('without own songs', () => {
   test('with own songs it does not say so', async () => {
     await show([song()]);
     expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+});
+
+const addFiles = () => screen.getByRole('button', { name: 'Add files' });
+
+const PICKED = [{ uri: 'file:///picked/a.mp3', name: 'a.mp3', bytes: 1, isCopy: true }];
+
+describe('"Add files"', () => {
+  test('is there with and without own songs, and is 48 high', async () => {
+    await show();
+    expect(addFiles()).toBe(screen.getByTestId('add-files'));
+    expect(flat(addFiles().props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flat(addFiles().props.style).minWidth).toBeGreaterThanOrEqual(48);
+    await act(() => screen.unmount());
+    await show([song()]);
+    expect(addFiles()).toBeTruthy();
+  });
+
+  test('can’t be tapped again while the picker is open', async () => {
+    let leave = () => {};
+    jest.mocked(pickFiles).mockReturnValue(
+      new Promise((resolve) => {
+        leave = () => resolve([]);
+      }),
+    );
+    await show();
+    await fireEvent.press(addFiles());
+    expect(addFiles().props.accessibilityState).toEqual({ disabled: true });
+    await act(async () => leave());
+    expect(addFiles().props.accessibilityState).toEqual({ disabled: false });
+    expect(screen.queryByTestId('adding')).toBeNull();
+  });
+
+  test('puts the adding on top, and keeps a screen reader off what is under it', async () => {
+    let end: (result: AddResult) => void = () => {};
+    jest.mocked(pickFiles).mockResolvedValue(PICKED);
+    jest.mocked(library.add).mockReturnValue(
+      new Promise((resolve) => {
+        end = resolve;
+      }),
+    );
+    await show([song()]);
+    await fireEvent.press(addFiles());
+
+    expect(screen.getByTestId('adding')).toBeTruthy();
+    const under = screen.getByTestId('music', { includeHiddenElements: true });
+    expect(under.props.accessibilityElementsHidden).toBe(true);
+    expect(under.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(screen.queryByText('a.mp3')).toBeNull();
+
+    await act(async () => end({ added: [], skipped: [], cancelled: false }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByTestId('adding')).toBeNull();
+    expect(screen.getByTestId('music').props.accessibilityElementsHidden).toBe(false);
+  });
+
+  test('says when the files can’t be had', async () => {
+    jest.mocked(pickFiles).mockRejectedValue(new Error('secret name.mp3'));
+    await show();
+    expect(screen.queryByText(/couldn’t be added/)).toBeNull();
+    await fireEvent.press(addFiles());
+    expect(screen.getByText('The files couldn’t be added. Try again.')).toBeTruthy();
+    expect(screen.queryByText(/secret/)).toBeNull();
+
+    jest.mocked(pickFiles).mockResolvedValue([]);
+    await fireEvent.press(addFiles());
+    expect(screen.queryByText(/couldn’t be added/)).toBeNull();
+    await act(() => closeAdding());
+  });
+});
+
+describe('adding that was cut short', () => {
+  const LINE = /Adding music was cut short/;
+  const cutShort = () => disk.files.set('adding-unfinished', '');
+  const close = () =>
+    screen.getByRole('button', { name: 'Close the note that adding was cut short' });
+
+  test('is said on the screen', async () => {
+    cutShort();
+    await show([song()]);
+    expect(screen.getByText(LINE)).toBeTruthy();
+    expect(flat(close().props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flat(close().props.style).minWidth).toBeGreaterThanOrEqual(48);
+  });
+
+  test('is not said otherwise', async () => {
+    await show([song()]);
+    expect(screen.queryByText(LINE)).toBeNull();
+  });
+
+  test('is said until the listener closes it, and not after', async () => {
+    cutShort();
+    await show();
+    await act(() => screen.unmount());
+    await show();
+    expect(screen.getByText(LINE)).toBeTruthy();
+
+    await fireEvent.press(close());
+
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(disk.files.has('adding-unfinished')).toBe(false);
+  });
+
+  test('is not said of the adding that goes on', async () => {
+    let end: (result: AddResult) => void = () => {};
+    jest.mocked(pickFiles).mockResolvedValue(PICKED);
+    jest.mocked(library.add).mockReturnValue(
+      new Promise((resolve) => {
+        end = resolve;
+      }),
+    );
+    await show();
+    await fireEvent.press(addFiles());
+    expect(screen.queryByText(LINE, { includeHiddenElements: true })).toBeNull();
+    await act(async () => end({ added: [], skipped: [], cancelled: false }));
+    expect(screen.queryByText(LINE, { includeHiddenElements: true })).toBeNull();
+    await act(() => closeAdding());
   });
 });
 

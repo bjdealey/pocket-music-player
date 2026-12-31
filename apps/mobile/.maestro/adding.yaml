@@ -1,0 +1,34 @@
+# screens: adding
+appId: 'com.bjdealey.pocketmusicplayer'
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: player-ready
+    timeout: 60000
+- tapOn:
+    id: open-music
+- assertVisible:
+    id: music
+# A preview build makes files of its own in the place of the system's picker.
+- tapOn:
+    id: add-files
+- extendedWaitUntil:
+    visible:
+      id: adding
+    timeout: 60000
+- takeScreenshot: adding
+# The end: what was added, and the way back to the list.
+- extendedWaitUntil:
+    visible:
+      id: close-adding
+    timeout: 180000
+- tapOn:
+    id: close-adding
+- extendedWaitUntil:
+    visible:
+      id: song-row
+    timeout: 10000
