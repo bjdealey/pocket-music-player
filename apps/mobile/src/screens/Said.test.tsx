@@ -30,6 +30,7 @@ jest.mock('../page/controller', () => ({
     fromApp: () => Promise.resolve({}),
     connect: () => () => {},
     hear: () => {},
+    switches: { subscribe: () => () => {} },
     showsButtons: () => mockShowsButtons(),
   },
 }));
