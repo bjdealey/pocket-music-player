@@ -1,5 +1,5 @@
 // A playlist for tests: it keeps what the player tells it, and does what a phone would do on request.
-import type { Playlist, PlaylistChange, Source } from './playlist';
+import type { Details, Playlist, PlaylistChange, Source } from './playlist';
 
 export type FakePlaylist = Playlist & {
   readonly sources: readonly Source[];
@@ -7,6 +7,8 @@ export type FakePlaylist = Playlist & {
   readonly calls: string[];
   readonly volume: number;
   readonly repeatOne: boolean;
+  /** What the lock screen was given, in order. Null: the controls went. */
+  readonly lockScreen: readonly (Details | null)[];
   /** While true the song isn't ready: nothing sounds, whatever was asked. */
   loading: boolean;
   /** Seeks finish at once, unless this is true. Then `seeked` finishes the oldest, or all. */
@@ -21,6 +23,13 @@ export type FakePlaylist = Playlist & {
   /** A call, or the lock screen: not the player's doing. */
   systemPause(): void;
   systemPlay(): void;
+  /**
+   * The lock screen's and headphones' other buttons, and the place in the song that is dragged there.
+   * As the phone's list: at its first and last song there is nowhere to go, and nothing is told.
+   */
+  systemNext(): void;
+  systemPrevious(): void;
+  systemSeek(seconds: number): void;
 };
 
 const DURATION = 180;
@@ -30,6 +39,7 @@ export function fakePlaylist(): FakePlaylist {
   const calls: string[] = [];
   const listeners = new Set<(change: PlaylistChange) => void>();
   const seeks: (() => void)[] = [];
+  const lockScreen: (Details | null)[] = [];
   let index = 0;
   let seconds = 0;
   let asked = false;
@@ -40,9 +50,17 @@ export function fakePlaylist(): FakePlaylist {
     for (const hear of listeners) hear({ ended });
   };
 
+  const goTo = (at: number) => {
+    if (at < 0 || at >= sources.length) return;
+    index = at;
+    seconds = 0;
+    report();
+  };
+
   const fake: FakePlaylist = {
     sources,
     calls,
+    lockScreen,
     loading: false,
     slowSeeks: false,
     get volume() {
@@ -106,6 +124,12 @@ export function fakePlaylist(): FakePlaylist {
     setVolume(value) {
       volume = value;
     },
+    showOnLockScreen(details) {
+      lockScreen.push(details);
+    },
+    hideFromLockScreen() {
+      lockScreen.push(null);
+    },
     state() {
       return {
         index,
@@ -143,6 +167,12 @@ export function fakePlaylist(): FakePlaylist {
     },
     systemPlay() {
       asked = true;
+      report();
+    },
+    systemNext: () => goTo(index + 1),
+    systemPrevious: () => goTo(index - 1),
+    systemSeek(to) {
+      seconds = to;
       report();
     },
   };

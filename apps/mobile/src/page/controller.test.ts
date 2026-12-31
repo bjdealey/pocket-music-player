@@ -277,6 +277,38 @@ describe('the page and the app’s music', () => {
   });
 });
 
+describe('the lock screen', () => {
+  const details = (n: number) => ({ title: `Title ${n}`, artist: 'Artist', album: 'Album' });
+
+  test('has the invented song’s details, also in the background', async () => {
+    const { phone, post, appState } = setUp();
+    post(play(1));
+    await settle();
+    expect(phone.lockScreen).toEqual([details(0)]);
+    appState('background');
+    phone.finish();
+    expect(phone.lockScreen.at(-1)).toEqual(details(1));
+  });
+
+  test('what was done there reaches the page on coming back, with its last seq', async () => {
+    const { phone, page, post, appState } = setUp();
+    post(play(1));
+    await settle();
+    appState('background');
+    page.take();
+    phone.systemNext();
+    phone.systemPause();
+    appState('active');
+    expect(page.last()).toMatchObject({
+      type: 'status',
+      seq: 1,
+      index: 1,
+      id: 'demo:1',
+      playing: false,
+    });
+  });
+});
+
 describe('the screen and the page come and go', () => {
   test('the music goes on without a page, and a new page hears of it', async () => {
     const { phone, controller, page, post, disconnect } = setUp();

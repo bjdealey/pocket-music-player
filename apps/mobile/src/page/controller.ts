@@ -67,6 +67,7 @@ export function createController(parts: Parts): Controller {
         (id) => songs().source(id),
         parts.playlist(),
         (ids) => songs().hold(ids),
+        (id) => songs().details(id),
       );
       // Whatever the page does: it sleeps while the phone is locked.
       player.subscribe(createPlaceKeeper(documents));
