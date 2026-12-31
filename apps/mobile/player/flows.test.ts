@@ -49,6 +49,18 @@ const stepsOf = (text: string) =>
     .map((step) => step.trim())
     .filter(Boolean);
 
+/** A step that names no time: Maestro looks 17 seconds for what isn't there. */
+const otherStep = 20_000;
+
+/** The longest these steps may take. A `retry` may run its own steps again, each time in full. */
+const longestOf = (steps: string[]): number =>
+  steps.reduce((sum, step) => {
+    const retry = /^- retry:\n {4}maxRetries: (\d+)\n {4}commands:\n/.exec(step);
+    if (!retry) return sum + Number(/^ +timeout: (\d+)$/m.exec(step)?.[1] ?? otherStep);
+    const own = step.slice(retry[0].length).replace(/^ {6}/gm, '');
+    return sum + (1 + Number(retry[1])) * longestOf(stepsOf(`---\n${own}`));
+  }, 0);
+
 describe('the smoke flows', () => {
   test('have no problem', () => {
     expect(flows.map(({ name, problems, unsure }) => ({ name, problems, unsure }))).toEqual(
@@ -63,13 +75,8 @@ describe('the smoke flows', () => {
   test('each end within the time the preview gives them', () => {
     const given = /const FLOW_MINUTES = (\d+);/.exec(readFileSync(script, 'utf8'))?.[1];
     expect(given).toBeDefined();
-    /** A step that names no time: Maestro looks 17 seconds for what isn't there. */
-    const otherStep = 20_000;
     for (const { name, text } of flows) {
-      const longest = stepsOf(text).reduce(
-        (sum, step) => sum + Number(/^ +timeout: (\d+)$/m.exec(step)?.[1] ?? otherStep),
-        0,
-      );
+      const longest = longestOf(stepsOf(text));
       expect({ name, within: longest <= Number(given) * 60_000 }).toEqual({ name, within: true });
     }
   });
@@ -125,21 +132,37 @@ function says(buttons: string[]): string[] {
 
 describe('"Your music"', () => {
   // On a busy simulator, the first tap after a launch can be lost: iOS cancels it (#145).
-  const opens = '- tapOn:\n    id: open-music';
   const settles = '- waitForAnimationToEnd:\n    timeout: 15000';
+  // A still screen doesn't always save the tap, so it is made once more if nothing opened (#148).
+  const opens = [
+    '- retry:',
+    '    maxRetries: 1',
+    '    commands:',
+    '      - tapOn:',
+    '          id: open-music',
+    '      - assertVisible:',
+    '          id: music',
+  ].join('\n');
+  // The preview counts a screen only for a step outside the `retry`.
+  const shown = '- assertVisible:\n    id: music';
 
-  test('is tapped once the screen has settled, the same way in every flow that opens it', () => {
-    const before = flows.flatMap(({ name, text }) => {
+  test('is tapped once the screen has settled, and once more if it stayed shut', () => {
+    const taps = flows.flatMap(({ name, text }) => {
       const steps = stepsOf(text);
-      return steps.flatMap((step, at) => (step === opens ? [{ name, step: steps[at - 1] }] : []));
+      return steps.flatMap((step, at) =>
+        step.includes('id: open-music')
+          ? [{ name, before: steps[at - 1], step, after: steps[at + 1] }]
+          : [],
+      );
     });
-    expect(before.map(({ name }) => name).sort()).toEqual([
-      'adding.yaml',
-      'music.yaml',
-      'play.yaml',
-      'player-failed.yaml',
-    ]);
-    expect(before).toEqual(before.map(({ name }) => ({ name, step: settles })));
+    expect(taps.sort((a, b) => a.name.localeCompare(b.name))).toEqual(
+      ['adding.yaml', 'music.yaml', 'play.yaml', 'player-failed.yaml'].map((name) => ({
+        name,
+        before: settles,
+        step: opens,
+        after: shown,
+      })),
+    );
   });
 });
 
