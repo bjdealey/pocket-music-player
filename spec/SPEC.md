@@ -174,7 +174,7 @@ export function windowOf(list: readonly SongId[], index: number): QueueWindow {
 - **Smoke flows** (Maestro, on both systems for each push to `develop`): start to `player-ready`, turn on "Show buttons" in "Your music", start a song with them, and see it named as playing.
 - **By hand on a phone, before inviting testers:** a list in `docs/device-check.md`: locked phone for 30 minutes,
   headphone buttons, a call, noises over music, adding 100 files, and the feel of the wheel.
-- **Preview builds only** (those GitHub makes for the smoke flows, never those for testers): "Add files" takes files that the app made itself, since a flow can't use the system's picker, and "Your music" has a row that rehearses a failed start.
+- **Preview builds only** (those GitHub makes for the smoke flows, never those for testers): "Add files" takes files that the app made itself, since a flow can't use the system's picker, and "Your music" has a row that rehearses a failed start. On Android the page draws the 3D model with less: one pixel for each CSS pixel and no antialiasing, since GitHub's emulator has no graphics chip. What the page shows, says and can be touched stays the same.
 - New logic is tested first. Each bug gets a failing test first.
 
 ## Boundaries

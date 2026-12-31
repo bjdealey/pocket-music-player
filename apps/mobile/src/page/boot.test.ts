@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import type { FromApp, PageSong, SongId } from '@pocket-music-player/shared';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Platform } from 'react-native';
 import { withData } from './boot';
 
 const mockFromModule = jest.fn<(asset: unknown) => unknown>();
@@ -138,5 +139,71 @@ describe('withData', () => {
         ([, , code = '']) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`,
       ),
     );
+  });
+});
+
+describe('the page that a build draws', () => {
+  const environment = process.env.EXPO_PUBLIC_ENVIRONMENT;
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (environment === undefined) delete process.env.EXPO_PUBLIC_ENVIRONMENT;
+    else process.env.EXPO_PUBLIC_ENVIRONMENT = environment;
+  });
+
+  /** What Android's emulator on GitHub draws, without a graphics chip, and what it draws instead. */
+  const LIGHTER = [
+    ["getContext('webgl', { antialias: true })", "getContext('webgl', { antialias: false })"],
+    ['Math.round(size * devicePixelRatio * finer)', 'Math.round(size)'],
+  ] as const;
+
+  // A song may be named as the code is: the data is no place to change.
+  const site = LIGHTER.map(([full]) => full).join(' ');
+  const fromApp: FromApp = {
+    library: { own: false, songs: [], recent: [], available: '' },
+    site,
+    saved: null,
+    place: null,
+    now: null,
+  };
+
+  function pageOf(os: 'android' | 'ios', name: string | undefined) {
+    jest.replaceProperty(Platform, 'OS', os);
+    if (name === undefined) delete process.env.EXPO_PUBLIC_ENVIRONMENT;
+    else process.env.EXPO_PUBLIC_ENVIRONMENT = name;
+    return withData(built, fromApp);
+  }
+
+  /** The page without the block of the app's data, and the block. */
+  function apart(page: string) {
+    const [block = ''] =
+      /<script type="application\/json" id="from-app">.*?<\/script>\n/s.exec(page) ?? [];
+    return { block, rest: page.replace(block, () => '') };
+  }
+
+  test.each([
+    ['a production build on Android', 'android', 'production'],
+    ['a build that names no environment, on Android', 'android', undefined],
+    ['a production build on iOS', 'ios', 'production'],
+    ['a preview build on iOS', 'ios', 'preview'],
+  ] as const)('is the page as it was built, in %s', (_, os, name) => {
+    expect(apart(pageOf(os, name)).rest).toBe(built);
+  });
+
+  test('has what is drawn with less once each, as it is built', () => {
+    for (const [full] of LIGHTER) expect(built.split(full)).toHaveLength(2);
+  });
+
+  test('has fewer pixels and no antialiasing, in a preview build on Android', () => {
+    const { rest } = apart(pageOf('android', 'preview'));
+    const expected = LIGHTER.reduce((page, [full, light]) => page.replace(full, light), built);
+    expect(rest).not.toBe(built);
+    expect(rest).toBe(expected);
+  });
+
+  test("leaves the app's data as it is, in a preview build on Android", () => {
+    const { block } = apart(pageOf('android', 'preview'));
+    expect(block).toBe(apart(pageOf('ios', 'production')).block);
+    expect(block).toContain(LIGHTER[0][0]);
   });
 });
