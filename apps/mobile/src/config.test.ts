@@ -87,6 +87,11 @@ describe('Android', () => {
 describe('iOS', () => {
   const infoPlist = () => config._internal.modResults.ios.infoPlist;
 
+  // The player's Fill Screen hides the status bar by an option of its screen.
+  test('each screen has its say about the status bar', () => {
+    expect(infoPlist().UIViewControllerBasedStatusBarAppearance).toBe(true);
+  });
+
   test('the only thing in the background is audio', () => {
     expect(infoPlist().UIBackgroundModes).toEqual(['audio']);
   });

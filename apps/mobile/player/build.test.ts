@@ -110,6 +110,7 @@ describe('the modules in the page', () => {
       'own-songs.js',
       'saved.js',
       'syncing.js',
+      'asks.js',
     ];
     expect(Object.keys(modules).sort()).toEqual([...siteModules, ...added].sort());
   });

@@ -100,7 +100,7 @@ export default [
   {
     file: 'index.html',
     find: '<script type="module">',
-    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';\n  import { watch } from './playing.js';\n  import { takeNow } from './following.js';\n  import { keepSaved, restore } from './saved.js';",
+    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';\n  import { watch } from './playing.js';\n  import { takeNow } from './following.js';\n  import { keepSaved, restore } from './saved.js';\n  import { copyValues, openYourMusic, tellSize } from './asks.js';",
     why: 'the app is heard, and told the invented songs, what plays and what is to be kept, by modules of ours, made anew at each start',
   },
   {
@@ -118,8 +118,8 @@ export default [
   {
     file: 'index.html',
     find: 'turnTo(before?.view.yaw ?? 0, before?.view.pitch ?? 0);\n  render();\n  paintScreen();',
-    put: 'turnTo(before?.view.yaw ?? 0, before?.view.pitch ?? 0);\n  render();\n  paintScreen();\n  globalThis.page.ready();',
-    why: 'the app is told that the software runs, before the model is drawn',
+    put: 'turnTo(before?.view.yaw ?? 0, before?.view.pitch ?? 0);\n  render();\n  paintScreen();\n  globalThis.page.ready();\n  tellSize(isFull());',
+    why: 'the app is told that the software runs, before the model is drawn, and the size that it starts in',
   },
   {
     file: 'index.html',
@@ -190,6 +190,41 @@ export default [
     why: 'a saved row of the main menu is put back only where the menu still offers it',
   },
 
+  // What the player asks of the app (asks.js).
+  {
+    file: 'index.html',
+    find: 'if (request?.copy) copyValues(current(ipod));',
+    put: 'if (request?.yourMusic) openYourMusic();\n    if (request?.copy) copyValues(current(ipod));',
+    why: 'the app opens "Your music" when its row is chosen',
+  },
+  {
+    file: 'index.html',
+    find: `  async function copyValues(screen) {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(tuning, null, 2));
+      screen.said = { copy: 'Copied' };
+    } catch {
+      screen.said = { copy: 'Blocked' };
+    }
+  }
+
+`,
+    put: '',
+    why: 'the app has the clipboard: the values are copied by asks.js',
+  },
+  {
+    file: 'index.html',
+    find: `        document.documentElement.requestFullscreen?.().catch(() => {}); // iPhones do not offer it
+      } else if (document.fullscreenElement) document.exitFullscreen();
+      changeSize();
+`,
+    put: `      }
+      changeSize();
+      tellSize(isFull());
+`,
+    why: 'the app fills the screen, by hiding its bar: a web view would answer in its own way. It is told each change of size',
+  },
+
   // The clicks of the wheel are felt, also with the Clicker off, when the site counts none.
   {
     file: 'ipod.js',
@@ -245,8 +280,8 @@ export default [
   {
     file: 'ipod.js',
     find: "      ...(ipod.simulator.spotify ? [link('spotify')] : []),\n",
-    put: '',
-    why: 'no menu row for Spotify',
+    put: "      { label: 'Your Music', request: 'yourMusic' },\n",
+    why: "in place of the row for Spotify, the one that opens the app's screen of one's own songs",
   },
   { file: 'ipod.js', find: SPOTIFY_PAGE, put: '', why: 'no page for Spotify' },
   {
