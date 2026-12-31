@@ -2,12 +2,13 @@
 // it the app's own buttons, when they are wanted, and the way to "Your music". In Fill Screen the way
 // is gone, and the page has the rest of the screen. The web view's limits are a security boundary: the
 // page is all it shows, and every message is checked. A page that ends or doesn't start is replaced by
-// a new one, in a web view of its own (page/watch.ts).
+// a new one, in a web view of its own (page/watch.ts). When that one fails too, the screen says so
+// (PlayerFailed.tsx).
 import { readFromPage, type ToPage } from '@pocket-music-player/shared';
 import { setStringAsync } from 'expo-clipboard';
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AccessibilityInfo,
   BackHandler,
@@ -23,11 +24,13 @@ import { createBack } from '../page/back';
 import { readPage, withData } from '../page/boot';
 import { controller } from '../page/controller';
 import { hearScript } from '../page/json';
+import { failsAsRehearsed, onRehearsal } from '../page/rehearsal';
 import { createSensors, type Sensors } from '../page/sensors';
 import { createWatch, FIRST_PAGE, type Watch, type Watched } from '../page/watch';
 import { reportProblem, tagPlayer } from '../report';
 import { Buttons } from './Buttons';
 import { COLORS } from './colors';
+import { PlayerFailed } from './PlayerFailed';
 
 /** Gives the page an origin of its own. Nothing is loaded from it: .invalid names no host. */
 const BASE_URL = 'https://player.invalid/';
@@ -69,8 +72,8 @@ export function Player() {
   const [loaded, setLoaded] = useState<{ page: number; html: string } | null>(null);
   const [ready, setReady] = useState(false);
   const [full, setFull] = useState(false);
-  /** The switch "Show buttons", as it was kept. */
-  const [switchedOn, setSwitchedOn] = useState(false);
+  /** The switch "Show buttons" of "Your music", which lies over this screen. */
+  const switchedOn = useSyncExternalStore(controller.switches.subscribe, controller.showsButtons);
   const screenReader = useScreenReader();
   const buttons = screenReader || switchedOn;
   const dropped = useRef(0);
@@ -87,7 +90,11 @@ export function Player() {
       setFull(false);
     });
     watch.current = started;
-    return () => started.stop();
+    const unheard = onRehearsal(started.restart);
+    return () => {
+      unheard();
+      started.stop();
+    };
   }, []);
 
   useEffect(() => {
@@ -96,8 +103,8 @@ export function Player() {
     // page is given them as they are by then. The error is not passed on: its text could name a file.
     Promise.all([readPage(), controller.fromApp()]).then(
       ([text, fromApp]) => {
-        // Known once what was kept is read.
-        setSwitchedOn(controller.showsButtons());
+        // A rehearsed start fails before there is a web view.
+        if (watch.current?.has(watched) && failsAsRehearsed()) return watch.current.lost(watched);
         setLoaded({ page: watched, html: withData(text, fromApp) });
         watch.current?.loading(watched);
       },
@@ -170,6 +177,17 @@ export function Player() {
       sensors.current?.hear(message);
       back.hear(message);
     }
+  }
+
+  if (watched === 'failed') {
+    return (
+      <>
+        <StatusBar style="auto" />
+        {/* The player may have filled the screen. */}
+        <Stack.Screen options={{ statusBarHidden: false }} />
+        <PlayerFailed onTryAgain={() => watch.current?.restart()} onYourMusic={openMusic} />
+      </>
+    );
   }
 
   return (

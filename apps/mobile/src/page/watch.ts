@@ -1,6 +1,6 @@
 // Watches over the player's page (spec/SPEC.md, R1.9): one whose process ends, or that doesn't
-// start, is loaded once more. It only says which page to load. The music is the app's, and goes on
-// whatever becomes of the page (controller.ts).
+// start, is loaded once more, and after that only when asked to. It only says which page to load.
+// The music is the app's, and goes on whatever becomes of the page (controller.ts).
 import { AppState } from 'react-native';
 
 /**
@@ -23,6 +23,8 @@ export type Watch = {
   ready(page: number): void;
   /** Its process has ended, or it has said that it can't start. */
   lost(page: number): void;
+  /** A new page in any case, with the count set back: for "Try again". */
+  restart(): void;
   /** For a screen that goes. */
   stop(): void;
 };
@@ -78,6 +80,13 @@ export function createWatch(tell: (next: Watched) => void): Watch {
     tell('away');
   }
 
+  function restart(): void {
+    end();
+    again = false;
+    owed = false;
+    next();
+  }
+
   const app = AppState.addEventListener('change', (state) => {
     const front = state === 'active';
     if (front === inFront) return;
@@ -102,6 +111,7 @@ export function createWatch(tell: (next: Watched) => void): Watch {
       again = false;
     },
     lost,
+    restart,
     stop() {
       end();
       page = null;

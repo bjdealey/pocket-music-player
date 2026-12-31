@@ -1,0 +1,33 @@
+# screens: player-failed
+appId: 'com.bjdealey.pocketmusicplayer'
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: player-ready
+    timeout: 60000
+- tapOn:
+    id: open-music
+- assertVisible:
+    id: music
+# A preview build ends "Your music" with a row that makes the next two starts of the player fail.
+- scrollUntilVisible:
+    element:
+      id: rehearse-failed-start
+    direction: DOWN
+- tapOn:
+    id: rehearse-failed-start
+- extendedWaitUntil:
+    visible:
+      id: player-failed
+    timeout: 60000
+- takeScreenshot: player-failed
+- tapOn:
+    id: try-again
+- extendedWaitUntil:
+    visible:
+      id: player-ready
+    timeout: 60000

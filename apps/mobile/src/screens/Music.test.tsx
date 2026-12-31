@@ -1,11 +1,16 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import type { SongId, StoredSong } from '@pocket-music-player/shared';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { impactAsync } from 'expo-haptics';
+import { router } from 'expo-router';
 import { createElement } from 'react';
-import { useColorScheme } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
 import { disk } from '../library/fakeFiles';
 import { type AddResult, library } from '../library/library';
 import { pickFiles } from '../library/pick';
+import type { Controller } from '../page/controller';
+import { createFeel } from '../playback/feel';
+import { failsAsRehearsed } from '../page/rehearsal';
 import { closeAdding } from './Adding';
 import { contrast } from './contrast';
 import { Music } from './Music';
@@ -13,6 +18,18 @@ import { Music } from './Music';
 let mockSongs: readonly StoredSong[] = [];
 let mockRead = true;
 const mockListeners = new Set<() => void>();
+/** The app's one, made anew for each test, and again where a test starts the app again. */
+let mockController: Controller;
+jest.mock('../page/controller', () => ({
+  get controller() {
+    return mockController;
+  },
+}));
+jest.mock('expo-audio', () => ({ createAudioPlaylist: jest.fn(), setAudioModeAsync: jest.fn() }));
+jest.mock('expo-haptics', () => ({
+  ...(jest.requireActual('expo-haptics') as object),
+  impactAsync: jest.fn(async () => {}),
+}));
 jest.mock('expo-file-system', () => jest.requireActual('../library/fakeFiles'));
 jest.mock('../library/pick', () => ({ pickFiles: jest.fn() }));
 jest.mock('../report', () => ({ reportProblem: jest.fn() }));
@@ -33,8 +50,29 @@ jest.mock('../library/library', () => ({
   },
 }));
 
+const makeNoise = jest.fn();
+
+/** The app's side as at a start of the app, with the real taps and switches. */
+function startApp() {
+  const { createController } =
+    jest.requireActual<typeof import('../page/controller')>('../page/controller');
+  let time = 0;
+  mockController = createController({
+    playlist: () => {
+      throw new Error('No music in these tests');
+    },
+    askToNotify: async () => {},
+    library,
+    noises: { load: async () => {}, make: makeNoise },
+    // Each look at the clock finds it further on, so that no click comes too soon.
+    feel: createFeel(() => (time += 100)),
+  });
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.spyOn(AppState, 'addEventListener');
+  startApp();
   mockSongs = [];
   mockRead = true;
   mockListeners.clear();
@@ -346,6 +384,18 @@ describe('for everyone', () => {
     expect(flat(back.props.style).minWidth).toBeGreaterThanOrEqual(48);
     expect(searchField().props.accessibilityRole).toBe('search');
     expect(flat(searchField().props.style).minHeight).toBeGreaterThanOrEqual(48);
+    const switches = screen.getAllByRole('switch');
+    expect(switches).toHaveLength(2);
+    for (const { props } of switches) {
+      expect(flat(props.style).minHeight).toBeGreaterThanOrEqual(48);
+    }
+  });
+
+  test('a switch’s name wraps beside it at the largest text', async () => {
+    await show();
+    for (const name of ['Show buttons', 'Feel clicks']) {
+      expect(flat(screen.getByText(name).props.style).flexShrink).toBe(1);
+    }
   });
 
   test('text can grow, and nothing is cut off', async () => {
@@ -384,5 +434,153 @@ describe('for everyone', () => {
     jest.mocked(useColorScheme).mockReturnValue('dark');
     await show();
     expect(flat(screen.getByTestId('music').props.style).backgroundColor).not.toBe(light);
+  });
+});
+
+/** For every read and save to be done, and the screen to show it. */
+const settle = () => act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+
+describe('the switches', () => {
+  const buttons = () => screen.getByRole('switch', { name: 'Show buttons' });
+  const feel = () => screen.getByRole('switch', { name: 'Feel clicks' });
+  const checked = () => [buttons(), feel()].map((it) => it.props.accessibilityState.checked);
+  /** The system's own switches, which a finger can also hit. */
+  const native = () => screen.container.queryAll(({ type }) => type === 'RCTSwitch');
+
+  async function open() {
+    await show();
+    await settle();
+  }
+
+  const onDisk = () => JSON.parse(disk.files.get('player.json') ?? 'null') as unknown;
+
+  /** A click of the wheel, as the page tells of it. */
+  const click = () =>
+    mockController.hear({ type: 'noise', name: 'click', heard: true, felt: true });
+
+  async function restart() {
+    await act(() => screen.unmount());
+    startApp();
+    await open();
+  }
+
+  test('are two, each with its role, name and state: "Show buttons" off, "Feel clicks" on', async () => {
+    await open();
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    expect(checked()).toEqual([false, true]);
+    expect(buttons()).toBe(screen.getByTestId('show-buttons'));
+    expect(feel()).toBe(screen.getByTestId('feel-clicks'));
+    expect(native().map((it) => it.props.value)).toEqual([false, true]);
+  });
+
+  test('are read out as one each, without the system’s switch beside it', async () => {
+    await open();
+    expect(native()).toHaveLength(2);
+    for (const it of native()) {
+      expect(it.props.accessible).toBe(false);
+      expect(it.props.importantForAccessibility).toBe('no-hide-descendants');
+    }
+  });
+
+  test('are turned by a touch of the row, and by the system’s switch', async () => {
+    await open();
+    await fireEvent.press(buttons());
+    expect(checked()).toEqual([true, true]);
+    await fireEvent(native()[1]!, 'valueChange', false);
+    expect(checked()).toEqual([true, false]);
+    await fireEvent.press(buttons());
+    expect(checked()).toEqual([false, false]);
+  });
+
+  test('tell the player at once that the buttons show', async () => {
+    await open();
+    const hear = jest.fn();
+    mockController.switches.subscribe(hear);
+    await fireEvent.press(buttons());
+    expect(hear).toHaveBeenCalled();
+    expect(mockController.showsButtons()).toBe(true);
+  });
+
+  test('are saved in player.json, and are the same after a restart', async () => {
+    await open();
+    await fireEvent.press(buttons());
+    await fireEvent.press(feel());
+    await settle();
+    expect(onDisk()).toMatchObject({ version: 1, feel: false, buttons: true });
+    await restart();
+    expect(checked()).toEqual([true, false]);
+  });
+
+  test('"Feel clicks" turns all taps off and on again, and the sounds stay', async () => {
+    await open();
+    click();
+    expect(impactAsync).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(feel());
+    click();
+    mockController.hear({ type: 'noise', name: 'hold', heard: true, felt: true });
+    expect(impactAsync).toHaveBeenCalledTimes(1);
+    expect(makeNoise.mock.calls).toEqual([['click'], ['click'], ['hold']]);
+
+    await fireEvent.press(feel());
+    click();
+    expect(impactAsync).toHaveBeenCalledTimes(2);
+  });
+
+  test('"Feel clicks" off holds from the start of a page, before this screen is opened', async () => {
+    disk.files.set(
+      'player.json',
+      JSON.stringify({ version: 1, site: null, player: null, feel: false, buttons: false }),
+    );
+    await mockController.fromApp();
+    click();
+    expect(impactAsync).not.toHaveBeenCalled();
+    expect(makeNoise).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the row "Rehearse a failed start"', () => {
+  const environment = process.env.EXPO_PUBLIC_ENVIRONMENT;
+  const setEnvironment = (name: string | undefined) => {
+    if (name === undefined) delete process.env.EXPO_PUBLIC_ENVIRONMENT;
+    else process.env.EXPO_PUBLIC_ENVIRONMENT = name;
+  };
+  afterEach(() => setEnvironment(environment));
+
+  const row = () => screen.queryByRole('button', { name: 'Rehearse a failed start' });
+
+  test.each([undefined, '', 'development', 'production', 'Preview'])(
+    'is not in a build whose environment is %p',
+    async (name) => {
+      setEnvironment(name);
+      await show([song()]);
+      expect(row()).toBeNull();
+      expect(screen.queryByText(/rehearse/i)).toBeNull();
+    },
+  );
+
+  test('ends the screen of a preview build, and is 48 high and wide', async () => {
+    setEnvironment('preview');
+    await show([song()]);
+    expect(row()).toBe(screen.getByTestId('rehearse-failed-start'));
+    expect(flat(row()?.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flat(row()?.props.style).minWidth).toBeGreaterThanOrEqual(48);
+    const texts = screen.container.queryAll(({ type }) => type === 'Text');
+    expect(texts.at(-1)?.props.children).toBe('Rehearse a failed start');
+  });
+
+  test('makes the next two starts fail, and goes to the player', async () => {
+    setEnvironment('preview');
+    const dismiss = jest.spyOn(router, 'dismissTo').mockImplementation(() => {});
+    await show();
+    expect(failsAsRehearsed()).toBe(false);
+    await fireEvent.press(screen.getByTestId('rehearse-failed-start'));
+    expect([failsAsRehearsed(), failsAsRehearsed(), failsAsRehearsed()]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(dismiss.mock.calls).toEqual([['/']]);
+    dismiss.mockRestore();
   });
 });

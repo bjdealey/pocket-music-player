@@ -1,4 +1,5 @@
-// "Your music": the listener's songs, with search, and the space they take (spec R3.10).
+// "Your music": the listener's songs, with search, and the space they take (spec R3.10), and the
+// app's two switches.
 import { sortKey, type StoredSong } from '@pocket-music-player/shared';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -14,10 +15,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { library } from '../library/library';
 import { sizeText } from '../library/size';
+import { canRehearse, rehearseFailedStart } from '../page/rehearsal';
 import { About, BuildEnds } from './About';
 import { Adding, ADDING_FAILED, addMusic, closeCutShort, useAdding, useCutShort } from './Adding';
 import { Button } from './Button';
 import { COLORS } from './colors';
+import { Switches } from './Switches';
 
 /** Without case and accents, for search. */
 const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
@@ -40,6 +43,12 @@ function spaceText(songs: readonly StoredSong[]): string {
 
 // The player lies under this screen, unless the app was opened at this route.
 const close = () => router.dismissTo('/');
+
+/** Of a preview build: the player fails to start, and is shown. */
+function rehearse() {
+  rehearseFailedStart();
+  close();
+}
 
 export function Music() {
   const songs = useSyncExternalStore(library.subscribe, library.songs);
@@ -88,6 +97,7 @@ export function Music() {
         testID="add-files"
       />
       {step === 'failed' && <Text style={text}>{ADDING_FAILED}</Text>}
+      <Switches />
       {own && (
         <>
           <Text style={subtle}>{spaceText(songs)}</Text>
@@ -127,7 +137,20 @@ export function Music() {
           data={found}
           keyExtractor={({ song }) => song.id}
           ListHeaderComponent={header}
-          ListFooterComponent={<About />}
+          ListFooterComponent={
+            <>
+              <About />
+              {canRehearse() && (
+                <View style={styles.rehearsal}>
+                  <Button
+                    label="Rehearse a failed start"
+                    onPress={rehearse}
+                    testID="rehearse-failed-start"
+                  />
+                </View>
+              )}
+            </>
+          }
           ListEmptyComponent={
             own ? (
               <Text style={[subtle, styles.note]}>No songs found</Text>
@@ -179,5 +202,6 @@ const styles = StyleSheet.create({
   },
   note: { paddingHorizontal: 16 },
   cutShort: { gap: 8 },
+  rehearsal: { paddingHorizontal: 16, paddingBottom: 16 },
   row: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
 });
