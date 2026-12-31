@@ -60,6 +60,61 @@ const SPOTIFY_PAGE = `  spotify: {
   },
 `;
 
+// The site's tilt, by the events of a browser. Android's web view sends them too.
+const TILT_EVENTS = `  if (window.DeviceOrientationEvent && navigator.maxTouchPoints && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    simulator.tilt = saved.tilt ?? true;
+    addEventListener('deviceorientation', (event) => {
+      if (event.beta === null) return;
+      const now = tilting.follow(event, screen.orientation?.angle ?? 0);
+      const next = simulator.tilt ? now : { yaw: 0, pitch: 0 };
+      if (next.yaw === tilt.yaw && next.pitch === tilt.pitch) return;
+      tilt = next;
+      aim();
+    }, { signal });
+  }
+`;
+
+// The same by the app's messages. There is no Tilt until the first one comes, or one was kept.
+const TILT_MESSAGES = `  kept.tiltBy = null;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    simulator.tilt = saved.tilt ?? null;
+    kept.tiltBy = ({ alpha, beta, gamma, at }) => {
+      if (simulator.tilt === null) act(() => { simulator.tilt = true; });
+      const now = tilting.follow({ alpha, beta, gamma, timeStamp: at }, screen.orientation?.angle ?? 0);
+      const next = simulator.tilt ? now : { yaw: 0, pitch: 0 };
+      if (next.yaw === tilt.yaw && next.pitch === tilt.pitch) return;
+      tilt = next;
+      aim();
+    };
+  }
+`;
+
+// What iPhones ask of a page before they tell it of a tilt.
+const TILT_PERMISSION = `  // iPhones and iPads ask first, and only right after a touch.
+  let isTiltAsked = false;
+  if (window.DeviceOrientationEvent?.requestPermission) addEventListener('touchend', async () => {
+    const ask = simulator.tilt && !isTiltAsked;
+    isTiltAsked = Boolean(simulator.tilt); // switching it off and on asks again
+    if (!ask) return;
+    const answer = await DeviceOrientationEvent.requestPermission().catch(() => 'unanswered');
+    if (answer === 'denied') act(() => { simulator.tilt = false; });
+    if (answer === 'unanswered') isTiltAsked = false;
+  }, { capture: true, signal });
+`;
+
+// The battery of a browser, which Android's web view has and the iPhone's hasn't.
+const BROWSER_BATTERY = `  // Safari and Firefox do not offer this.
+  navigator.getBattery?.().then((battery) => {
+    const update = () => act(() => {
+      ipod.battery = { level: battery.level, charging: battery.charging };
+    });
+    battery.addEventListener('levelchange', update, { signal });
+    battery.addEventListener('chargingchange', update, { signal });
+    if (!signal.aborted) update();
+  }).catch(() => {});
+
+`;
+
 /**
  * @typedef {object} Edit
  * @property {string} file a file of the site's root: index.html or a module
@@ -189,6 +244,22 @@ export default [
     put: 'export const menuChoices = (version) =>',
     why: 'a saved row of the main menu is put back only where the menu still offers it',
   },
+
+  // The phone's sensors are the app's to read.
+  {
+    file: 'index.html',
+    find: TILT_EVENTS,
+    put: TILT_MESSAGES,
+    why: "the model turns by the app's `motion`, at its time, and not by the web view's events",
+  },
+  {
+    file: 'index.html',
+    find: '    const chosen = { [versionKeyOf(SHOWN)]: ipod.version,',
+    put: '    if ((!simulator.tilt || isStill()) && (tilt.yaw || tilt.pitch)) {\n      tilt = { yaw: 0, pitch: 0 };\n      aim();\n    }\n    const chosen = { [versionKeyOf(SHOWN)]: ipod.version,',
+    why: 'the app sends no tilt once Tilt is off or less motion is asked for, so the model is put square without one',
+  },
+  { file: 'index.html', find: TILT_PERMISSION, put: '', why: 'nothing asks for a permission' },
+  { file: 'index.html', find: BROWSER_BATTERY, put: '', why: 'the battery comes from the app' },
 
   // What the player asks of the app (asks.js).
   {

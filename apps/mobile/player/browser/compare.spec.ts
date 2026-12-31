@@ -1,7 +1,7 @@
 // Each model in each of its colors: the built page's picture is the site's own, in the same browser.
 import type { Page } from '@playwright/test';
 import { colorKeyOf, MODELS } from '../../../../generation.js';
-import { expect, open, test } from './open';
+import { expect, type InPage, open, test } from './open';
 import { colorsOf, openSite } from './site';
 
 /** How many of 255 one channel of a pixel may be apart before the pixel differs. */
@@ -88,7 +88,7 @@ function differing(page: Page, one: string, other: string, skip: Box | null = nu
   );
 }
 
-/** The same battery for both, half full, so that it is seen. WebKit has none of its own. */
+/** The site's battery: half full, so that it is seen. WebKit has none of its own. */
 function battery() {
   const half = Object.assign(new EventTarget(), { level: 0.5, charging: false });
   const { navigator } = globalThis as unknown as { navigator: object };
@@ -147,6 +147,11 @@ for (const model of MODELS) {
         return ((await import(address)) as { COLOR: string }).COLOR;
       });
       expect(shown).toBe(color);
+      // The same for the page, which has its battery from the app.
+      await page.evaluate(() => {
+        const inPage = globalThis as unknown as InPage;
+        inPage.hear({ v: 1, type: 'battery', level: 0.5, charging: false });
+      });
 
       // The screen follows the battery and wakes, in steps as short as the page's clock takes.
       for (let step = 0; step < 3; step++) await context.clock.fastForward(200);

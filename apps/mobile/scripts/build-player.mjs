@@ -34,6 +34,7 @@ const OWN = [
   'host.js',
   'invented.js',
   'own-songs.js',
+  'phone.js',
   'playing.js',
   'saved.js',
   'sound.js',

@@ -31,6 +31,12 @@ jest.mock('../page/controller', () => ({
     hear: (message: unknown) => mockHear(message),
   },
 }));
+/** The phone's sensors, which have their own tests in page/sensors.test.ts. */
+const mockSensors = { hear: jest.fn(), stop: jest.fn() };
+const mockCreateSensors = jest.fn<(run: (script: string) => void) => typeof mockSensors>();
+jest.mock('../page/sensors', () => ({
+  createSensors: (run: (script: string) => void) => mockCreateSensors(run),
+}));
 /** The props of the web view as the screen last rendered it. */
 const mockWebView = jest.fn<(props: WebViewProps) => void>();
 /** What the screen has the web view run. */
@@ -55,6 +61,7 @@ beforeEach(() => {
   jest.mocked(readPage).mockResolvedValue(PAGE);
   jest.mocked(useColorScheme).mockReturnValue('light');
   mockConnect.mockReturnValue(mockDisconnect);
+  mockCreateSensors.mockReturnValue(mockSensors);
   jest.mocked(setStringAsync).mockResolvedValue(true);
 });
 
@@ -371,6 +378,25 @@ describe('the app’s music', () => {
     expect(mockDisconnect).not.toHaveBeenCalled();
     await view.unmount();
     expect(mockDisconnect).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the phone’s sensors', () => {
+  test('get each good message of the page, and no bad one', async () => {
+    await show();
+    await post('not JSON');
+    await post(message('ready'));
+    expect(mockSensors.hear.mock.calls).toEqual([[{ type: 'ready' }]]);
+  });
+
+  test('can have the page run a script, and stop with the screen', async () => {
+    const view = await show();
+    expect(mockCreateSensors).toHaveBeenCalledTimes(1);
+    mockCreateSensors.mock.calls[0]?.[0]('globalThis.hear?.(2);true;');
+    expect(mockInject.mock.calls).toEqual([['globalThis.hear?.(2);true;']]);
+    expect(mockSensors.stop).not.toHaveBeenCalled();
+    await view.unmount();
+    expect(mockSensors.stop).toHaveBeenCalledTimes(1);
   });
 });
 
