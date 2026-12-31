@@ -241,7 +241,7 @@ describe('hear', () => {
         '{"v":1,"type":"turn","rows":8}',
         null,
         undefined,
-        { v: 1, type: 'battery', level: 0.5, charging: false }, // nothing takes it yet
+        { v: 1, type: 'volume', steps: 1 }, // nothing takes it yet
         { v: 1, type: 'turn', rows: -1 },
       ]) globalThis.hear(message);
       return taken;

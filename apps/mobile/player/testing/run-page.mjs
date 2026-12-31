@@ -103,9 +103,17 @@ const drawing = (canvas) => ({
  * @param {unknown} [options.fromApp] what the app puts into the page. A string goes in as it is.
  * @param {string} [options.stored] what localStorage already holds as `ipod-1g`
  * @param {boolean} [options.webView] whether there is a ReactNativeWebView to send to
+ * @param {boolean} [options.reducedMotion] whether the system asks for less motion
  * @param {Record<string, string>} [options.modules] other code for some of the page's modules
  */
-export async function openPage({ out, fromApp, stored, webView = false, modules: changed = {} }) {
+export async function openPage({
+  out,
+  fromApp,
+  stored,
+  webView = false,
+  reducedMotion = false,
+  modules: changed = {},
+}) {
   let html = readFileSync(out, 'utf8');
   if (fromApp !== undefined) {
     const json = typeof fromApp === 'string' ? fromApp : JSON.stringify(fromApp);
@@ -220,7 +228,7 @@ export async function openPage({ out, fromApp, stored, webView = false, modules:
     devicePixelRatio: 2,
     scrollX: 0,
     scrollY: 0,
-    matchMedia: () => ({ matches: false }),
+    matchMedia: (query) => ({ matches: reducedMotion && query.includes('reduced-motion') }),
     getComputedStyle: () => ({ filter: 'none' }),
     addEventListener: listen,
     dispatchEvent: dispatch,

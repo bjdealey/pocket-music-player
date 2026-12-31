@@ -29,6 +29,8 @@ type Settings = {
 export type InPage = {
   /** What the page would send the app: page.js keeps it here where there is no app. */
   posted?: { type: string }[];
+  /** The app's way to the page. */
+  hear(message: object): void;
   /** The running player, which host.js takes its messages to. */
   host: {
     act(change: () => void): void;
