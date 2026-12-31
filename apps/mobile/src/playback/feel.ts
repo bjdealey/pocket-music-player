@@ -8,6 +8,7 @@ import {
   performAndroidHapticsAsync,
 } from 'expo-haptics';
 import { Platform } from 'react-native';
+import { reportProblem } from '../report';
 
 /** The page's message. What is felt doesn't depend on `heard`: Clicker "Off" clicks are felt. */
 type Noise = Pick<Extract<FromPage, { type: 'noise' }>, 'name' | 'heard' | 'felt'>;
@@ -41,6 +42,8 @@ export function createFeel(now: () => number = () => performance.now()): Feel {
   function send(click: boolean): void {
     if (!on || none) return;
     void give(click).catch(() => {
+      // A tap that was already on its way can fail too: one report says it.
+      if (!none) reportProblem({ code: 'haptics-failed', format: 'other' });
       none = true;
     });
   }
