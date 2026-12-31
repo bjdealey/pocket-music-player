@@ -11,6 +11,15 @@ export type FakePlaylist = Playlist & {
   readonly lockScreen: readonly (Details | null)[];
   /** While true the song isn't ready: nothing sounds, whatever was asked. */
   loading: boolean;
+  /** The addresses of songs that never get ready, and say nothing of it. */
+  readonly never: Set<string>;
+  /**
+   * The current song gives an error, as Android tells it. From then on the phone's player plays
+   * nothing, until it is made anew.
+   */
+  fail(): void;
+  /** The length the phone has of each song. */
+  duration: number;
   /** Seeks finish at once, unless this is true. Then `seeked` finishes the oldest, or all. */
   slowSeeks: boolean;
   seeked(count?: number): Promise<void>;
@@ -45,10 +54,12 @@ export function fakePlaylist(): FakePlaylist {
   let asked = false;
   let volume = 1;
   let repeatOne = false;
+  let dead = false;
 
-  const report = ({ ended = false }: Partial<PlaylistChange> = {}) => {
-    for (const hear of listeners) hear({ ended });
+  const report = ({ ended = false, failed }: Partial<PlaylistChange> = {}) => {
+    for (const hear of listeners) hear({ ended, ...(failed !== undefined && { failed }) });
   };
+  const notReady = () => fake.loading || dead || fake.never.has(sources[index]?.uri ?? '');
 
   const goTo = (at: number) => {
     if (at < 0 || at >= sources.length) return;
@@ -63,6 +74,21 @@ export function fakePlaylist(): FakePlaylist {
     lockScreen,
     loading: false,
     slowSeeks: false,
+    never: new Set<string>(),
+    duration: DURATION,
+    fail() {
+      dead = true;
+      report({ failed: index });
+    },
+    reset() {
+      calls.push('reset');
+      sources.length = 0;
+      index = 0;
+      seconds = 0;
+      asked = false;
+      dead = false;
+      repeatOne = false;
+    },
     get volume() {
       return volume;
     },
@@ -134,9 +160,9 @@ export function fakePlaylist(): FakePlaylist {
       return {
         index,
         seconds,
-        duration: fake.loading || sources.length === 0 ? 0 : DURATION,
-        playing: asked && !fake.loading,
-        loading: fake.loading,
+        duration: notReady() || sources.length === 0 ? 0 : fake.duration,
+        playing: asked && !notReady(),
+        loading: notReady(),
       };
     },
     subscribe(hear) {

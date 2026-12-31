@@ -6,6 +6,7 @@ import { fakePlaylist } from './fakePlaylist';
 import { createPlayer, type PlayerStatus } from './player';
 
 jest.mock('expo-audio', () => ({ createAudioPlaylist: jest.fn(), setAudioModeAsync: jest.fn() }));
+jest.mock('../report', () => ({ reportProblem: jest.fn() }));
 
 const NOW = 1_800_000_000_000;
 const MINUTE = 60_000;
