@@ -48,8 +48,8 @@ export function Player() {
   const colors = COLORS[useColorScheme() === 'dark' ? 'dark' : 'light'];
 
   useEffect(() => {
-    // The page starts with the library in it, so it waits for both. The error is not passed on:
-    // its text could name a file.
+    // The page starts with the library and what was kept in it, so it waits for all. The error is
+    // not passed on: its text could name a file.
     Promise.all([readPage(), controller.fromApp()]).then(
       ([text, fromApp]) => setPage(withData(text, fromApp)),
       () => reportProblem({ code: 'read-failed', format: 'other' }),
