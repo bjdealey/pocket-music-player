@@ -54,7 +54,14 @@ async function setUp(songs: StoredSong[]) {
   const controller = createController({
     playlist: fakePlaylist,
     askToNotify: async () => {},
-    library: { start: async () => {}, songs: () => songs, subscribe: () => () => {} },
+    library: {
+      start: async () => {},
+      songs: () => songs,
+      subscribe: () => () => {},
+      markUnplayable: async () => {},
+      markPlayable: async () => {},
+      correctSeconds: async () => {},
+    },
     noises: { load: async () => {}, make: () => {} },
     feel: { tap: () => {}, setOn: () => {} },
   });

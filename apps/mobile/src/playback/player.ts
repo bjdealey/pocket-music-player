@@ -10,13 +10,28 @@ import {
   windowOf,
   type WindowSize,
 } from '@pocket-music-player/shared';
+import { reportProblem } from '../report';
 import { createLockScreen } from './lockScreen';
-import type { Details, Playlist, Source } from './playlist';
+import type { Details, Playlist, PlaylistState, Source } from './playlist';
 
 export type Start = { seconds: number; playing: boolean; repeat: Repeat };
 /** `playing` is what is wanted: true too while a song loads. */
 export type PlayerStatus = Status & { ended: boolean };
 type Queue = { source: readonly SongId[]; list: readonly SongId[] };
+
+/** What the Player tells the library of the songs it has tried. */
+export type Marks = {
+  markUnplayable(id: SongId): Promise<void>;
+  markPlayable(id: SongId): Promise<void>;
+  /** The length that the phone's player has. */
+  correctSeconds(id: SongId, seconds: number): Promise<void>;
+};
+
+const NO_MARKS: Marks = {
+  markUnplayable: async () => {},
+  markPlayable: async () => {},
+  correctSeconds: async () => {},
+};
 
 export type Player = {
   play(seq: number, queue: Queue, index: number, at: Start): void;
@@ -34,6 +49,18 @@ export type Player = {
   setSleep(at: number | null): void;
   subscribe(hear: (status: PlayerStatus) => void): () => void;
 };
+
+/** How long a song may keep the music waiting before it is skipped, in ms (spec R4.7). */
+const PATIENCE = 10_000;
+/**
+ * The most that one look adds to that time. While the app is held up, as by a call, nothing looks,
+ * and that time doesn't count.
+ */
+const LOOK = 1000;
+
+const KINDS = ['mp3', 'm4a', 'flac', 'wav'] as const;
+/** For Sentry: the kind of file alone, never its name. */
+const kindOf = (uri: string) => KINDS.find((kind) => uri.endsWith(`.${kind}`)) ?? 'other';
 
 /** What the phone gets for a song without a source, so that the songs after it keep their places. */
 const MISSING: Source = { uri: 'file:///missing' };
@@ -56,12 +83,14 @@ const atFront = ({ window }: Held, index: number) => index === 0 && window.start
 /**
  * `lookup` gives a song's source. An invented song's file is made by it, and `hold` is told which
  * songs' files must stay, before it is asked for others. `detailsOf` gives what the lock screen shows.
+ * `marks` hears which songs can and can't be played.
  */
 export function createPlayer(
   lookup: (id: SongId) => Source | undefined,
   playlist: Playlist,
   hold: (ids: readonly SongId[]) => void = () => {},
   detailsOf: (id: SongId) => Details | undefined = () => undefined,
+  marks: Marks = NO_MARKS,
 ): Player {
   const lockScreen = createLockScreen(detailsOf, playlist);
   const listeners = new Set<(status: PlayerStatus) => void>();
@@ -80,6 +109,20 @@ export function createPlayer(
   let sleepAt: number | null = null;
   /** The Sleep Timer's time has come, and the music was paused for it. */
   let slept = false;
+  /** The phone's player was made anew and is empty, so the window has to be made anew too. */
+  let empty = false;
+  /** How long the current song has been waited for, in ms, and when that was last looked at. */
+  let waited = 0;
+  let lookedAt: number | null = null;
+  let nextLook: ReturnType<typeof setTimeout> | undefined;
+  /** The queue's places that couldn't be played since a song did or the listener chose one. */
+  const tried = new Set<number>();
+  /** The first songs that couldn't be played, for the one report of them. */
+  let failures: { format: ReturnType<typeof kindOf>; count: number } | undefined;
+  let reported = false;
+  /** The current song has played in this turn of it, and this length of it was told. */
+  let played = false;
+  let told = 0;
 
   // Once nothing is held, `now` gives a new page no seq to start above, so any one is taken.
   const isNewer = (next: number) => !held || ended || next > seq;
@@ -98,6 +141,36 @@ export function createPlayer(
     if (ended) lockScreen.hide();
     else lockScreen.show(status.id);
     for (const hear of listeners) hear(status);
+    watch();
+  }
+
+  /**
+   * Sees how long the current song has kept the music waiting, and skips it after 10 seconds. It looks
+   * again by itself, and at each status: in the background there may be no timers.
+   */
+  function watch(): void {
+    clearTimeout(nextLook);
+    const now = Date.now();
+    if (lookedAt !== null) waited += Math.min(now - lookedAt, LOOK);
+    lookedAt = null;
+    // Paused, also by an interruption, the song is not waited for, and its time starts anew.
+    const state = held && wanted && !empty ? playlist.state() : null;
+    if (!held || !state?.loading) {
+      waited = 0;
+      return;
+    }
+    const left = PATIENCE - waited;
+    // Not while the phone is on a song that it has yet to tell of.
+    if (left <= 0 && state.index === current) return skip(held);
+    lookedAt = now;
+    nextLook = setTimeout(watch, left > 0 ? Math.min(left, LOOK) : LOOK);
+  }
+
+  /** Once a session, so that a library of broken files makes one event. */
+  function report(): void {
+    if (!failures || reported) return;
+    reported = true;
+    reportProblem({ code: 'song-unplayable', format: failures.format }, failures.count);
   }
 
   function setTimer(at: number | null): void {
@@ -122,6 +195,10 @@ export function createPlayer(
     seeking = null;
     seconds = 0;
     duration = 0;
+    waited = 0;
+    lookedAt = null;
+    played = false;
+    told = 0;
   }
 
   /** Within one window, the same index is the same song. */
@@ -165,6 +242,7 @@ export function createPlayer(
     // Invented songs only up to the current one: `fit` adds those after it, once it plays.
     queue.window = windowOf(queue.list, index, size && { ...size, after: 0 });
     playlist.clear();
+    empty = false;
     // The list is new, so what was known is of another song, even at the same index.
     begin(index - queue.window.start);
     ready(queue);
@@ -205,10 +283,12 @@ export function createPlayer(
     repeat = at.repeat;
     wanted = at.playing;
     ended = false;
+    // What the listener chooses is tried, whatever couldn't be played before.
+    tried.clear();
     // Before going elsewhere, so that nothing of it is heard.
     if (!at.playing) playlist.pause();
     playlist.setRepeatOne(repeat === 'one');
-    if (target === undefined || atFront(queue, target)) {
+    if (target === undefined || empty || atFront(queue, target)) {
       makeAnew(queue, index);
     } else {
       // The phone may have gone on before it could say so, so it is asked where it is. A list that has
@@ -230,6 +310,8 @@ export function createPlayer(
     wanted = false;
     lockScreen.hide();
     playlist.clear();
+    report();
+    watch();
   }
 
   /**
@@ -243,11 +325,75 @@ export function createPlayer(
     fit(queue);
   }
 
+  /** The phone's player may play nothing more, so another takes its place. */
+  function replace(): void {
+    playlist.reset();
+    playlist.setRepeatOne(repeat === 'one');
+    empty = true;
+  }
+
+  /**
+   * The current song can't be played: it is marked, and the queue goes on. After one round in which
+   * no song could, or at the queue's end, the music stops.
+   */
+  function skip(queue: Held): void {
+    const index = placeOf(queue);
+    const id = queue.list[index] as SongId;
+    void marks.markUnplayable(id);
+    if (!reported) {
+      failures ??= { format: kindOf(sourceOf(id).uri), count: 0 };
+      failures.count++;
+    }
+    tried.add(index);
+    replace();
+    // Repeat One too goes on to the next song, and round.
+    const after = index + 1;
+    const next = after === queue.list.length && repeat !== 'off' ? 0 : after;
+    if (next === queue.list.length || tried.size === queue.list.length) {
+      wanted = false;
+      ended = true;
+      seconds = 0;
+      report();
+    } else {
+      // A Sleep Timer that ran out meanwhile still holds.
+      sleep();
+      makeAnew(queue, next);
+      if (wanted) playlist.play();
+      fit(queue);
+    }
+    tell(queue);
+  }
+
+  /** The current song is loaded: the library learns its length, and once it sounds, that it plays. */
+  function learn(queue: Held, state: PlaylistState): void {
+    const id = queue.list[placeOf(queue)] as SongId;
+    if (state.duration > 0 && state.duration !== told) {
+      told = state.duration;
+      void marks.correctSeconds(id, told);
+    }
+    if (!state.playing || played) return;
+    played = true;
+    tried.clear();
+    report();
+    void marks.markPlayable(id);
+  }
+
   // The phone went on by itself: to the next song, to a pause or to the end.
   playlist.subscribe((change) => {
-    if (!held) return;
+    if (!held || empty) return;
     const state = playlist.state();
-    if (state.index >= 0 && state.index < held.window.songs.length && state.index !== current) {
+    const inList = state.index >= 0 && state.index < held.window.songs.length;
+    if (change.failed !== undefined) {
+      // After the end, a new list is made for whatever comes next.
+      if (ended) return replace();
+      if (inList) select(state.index);
+      if (change.failed === current) return skip(held);
+      // The song that failed has been left already. The present one goes on, on a new player.
+      replace();
+      renew(held, seconds, wanted);
+      return tell(held);
+    }
+    if (inList && state.index !== current) {
       select(state.index);
       // "Previous" has brought the phone to the list's front.
       if (!ended && atFront(held, current)) {
@@ -273,6 +419,7 @@ export function createPlayer(
       wanted = state.playing;
       duration = state.duration;
       if (seeking === null) seconds = state.seconds;
+      if (state.index === current) learn(held, state);
     }
     // Music that plays after the timer paused it was started again since: that timer is over.
     if (slept && wanted) setTimer(null);

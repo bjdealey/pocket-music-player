@@ -312,3 +312,99 @@ describe('progress and Cancel', () => {
     expect(result.cancelled).toBe(false);
   });
 });
+
+describe('a song that can’t be played', () => {
+  const inFile = () => stored().songs.find(({ id }) => id === OLD.id);
+
+  test('is marked in library.json, and subscribers hear of it', async () => {
+    storedBefore();
+    const { library } = watched();
+    const heard: (true | undefined)[] = [];
+    library.subscribe(() => heard.push(library.songs()[0]?.unplayable));
+
+    await library.markUnplayable(OLD.id);
+
+    expect(inFile()).toEqual({ ...OLD, unplayable: true });
+    expect(library.songs()).toEqual([{ ...OLD, unplayable: true }]);
+    expect(heard.at(-1)).toBe(true);
+  });
+
+  test('loses the mark when it plays', async () => {
+    storedBefore();
+    const { library } = watched();
+    await library.markUnplayable(OLD.id);
+
+    await library.markPlayable(OLD.id);
+
+    expect(inFile()).toEqual(OLD);
+    expect(inFile()).not.toHaveProperty('unplayable');
+  });
+
+  test('is written once, however often it is said', async () => {
+    storedBefore();
+    const { library, saves } = watched();
+
+    await library.markPlayable(OLD.id);
+    await library.markUnplayable(OLD.id);
+    await library.markUnplayable(OLD.id);
+
+    expect(saves).toEqual([[1, false]]);
+  });
+
+  test('that the library does not have changes nothing', async () => {
+    storedBefore();
+    const { library, saves } = watched();
+
+    await library.markUnplayable('demo:1' as SongId);
+    await library.markPlayable('demo:1' as SongId);
+
+    expect(saves).toEqual([]);
+  });
+
+  test('marked while files are added leaves it said that adding goes on', async () => {
+    storedBefore();
+    const { library, saves } = watched();
+    let marking: Promise<void> | undefined;
+
+    await library.add(picked(2), {
+      signal: never(),
+      onProgress: (done) => {
+        if (done === 1) marking = library.markUnplayable(OLD.id);
+      },
+    });
+    await marking;
+
+    expect(saves).toEqual([
+      [1, true],
+      [2, true],
+      [3, false],
+    ]);
+    expect(inFile()?.unplayable).toBe(true);
+  });
+});
+
+describe('the length that the phone’s player has of a song', () => {
+  const seconds = () => stored().songs[0]?.seconds;
+
+  test('corrects the song’s when they differ by more than a second', async () => {
+    storedBefore();
+    const { library } = watched();
+
+    await library.correctSeconds(OLD.id, 61.5);
+
+    expect(seconds()).toBe(61.5);
+    expect(library.songs()[0]?.seconds).toBe(61.5);
+  });
+
+  test('leaves it when they differ by a second or less, or is no length', async () => {
+    storedBefore();
+    const { library, saves } = watched();
+
+    for (const length of [61, 59, 60.5, 0, Number.NaN, Infinity]) {
+      await library.correctSeconds(OLD.id, length);
+    }
+
+    expect(saves).toEqual([]);
+    expect(seconds()).toBe(60);
+  });
+});

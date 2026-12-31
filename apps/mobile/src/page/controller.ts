@@ -12,7 +12,7 @@ import { createInvented, type Invented } from '../playback/invented';
 import { createNoises, type Noises } from '../playback/noises';
 import { askToNotify } from '../playback/notify';
 import { createPlaceKeeper } from '../playback/place';
-import { createPlayer, type Player, type PlayerStatus } from '../playback/player';
+import { createPlayer, type Marks, type Player, type PlayerStatus } from '../playback/player';
 import { createPlaylist, type Playlist } from '../playback/playlist';
 import { coverData } from './covers';
 import { hearScript } from './json';
@@ -37,8 +37,8 @@ type Parts = {
   playlist: () => Playlist;
   /** Asked once, before the first song plays. Music plays however it ends. */
   askToNotify: () => Promise<void>;
-  /** The listener's own songs. */
-  library: Songs;
+  /** The listener's own songs, and where the Player marks those that can't be played. */
+  library: Songs & Marks;
   noises: Noises;
   feel: Feel;
 };
@@ -80,6 +80,7 @@ export function createController(parts: Parts): Controller {
         parts.playlist(),
         (ids) => songs().hold(ids),
         (id) => (isInvented(id) ? songs().details(id) : own.details(id)),
+        parts.library,
       );
       // Whatever the page does: it sleeps while the phone is locked.
       player.subscribe(createPlaceKeeper(documents));
