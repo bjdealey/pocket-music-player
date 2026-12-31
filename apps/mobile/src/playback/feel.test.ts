@@ -7,6 +7,7 @@ import {
   performAndroidHapticsAsync,
 } from 'expo-haptics';
 import { Platform } from 'react-native';
+import { reportProblem } from '../report';
 import { createFeel } from './feel';
 
 jest.mock('expo-haptics', () => ({
@@ -14,6 +15,7 @@ jest.mock('expo-haptics', () => ({
   impactAsync: jest.fn(),
   performAndroidHapticsAsync: jest.fn(),
 }));
+jest.mock('../report', () => ({ reportProblem: jest.fn() }));
 
 /** When each tap was given, and which. */
 let taps: { at: number; kind: string }[] = [];
@@ -21,6 +23,7 @@ let taps: { at: number; kind: string }[] = [];
 beforeEach(() => {
   jest.useFakeTimers({ now: 0 });
   taps = [];
+  jest.mocked(reportProblem).mockClear();
   const note = async (kind: string) => {
     taps.push({ at: Date.now(), kind });
   };
@@ -147,5 +150,38 @@ describe('tap', () => {
     feel.tap(due('click'));
     await jest.advanceTimersByTimeAsync(100);
     expect(impactAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test('that fails is reported, with a code and no text of the error', async () => {
+    jest.mocked(impactAsync).mockRejectedValue(new Error('UnavailabilityError'));
+    setUp().tap(due('click'));
+    await jest.advanceTimersByTimeAsync(0);
+    expect(jest.mocked(reportProblem).mock.calls).toEqual([
+      [{ code: 'haptics-failed', format: 'other' }],
+    ]);
+  });
+
+  test('that fails after another one did is not reported again', async () => {
+    const fail: (() => void)[] = [];
+    jest.mocked(impactAsync).mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          fail.push(() => reject(new Error('UnavailabilityError')));
+        }),
+    );
+    const feel = setUp();
+    feel.tap(due('click'));
+    jest.advanceTimersByTime(50);
+    feel.tap(due('click'));
+    fail.forEach((reject) => reject());
+    await jest.advanceTimersByTimeAsync(0);
+    expect(impactAsync).toHaveBeenCalledTimes(2);
+    expect(reportProblem).toHaveBeenCalledTimes(1);
+  });
+
+  test('that is given is not reported', async () => {
+    setUp().tap(due('click'));
+    await jest.advanceTimersByTimeAsync(0);
+    expect(reportProblem).not.toHaveBeenCalled();
   });
 });
