@@ -155,13 +155,14 @@ describe('"Your music"', () => {
           : [],
       );
     });
-    expect(taps.sort((a, b) => a.name.localeCompare(b.name))).toEqual(
-      ['adding.yaml', 'music.yaml', 'play.yaml', 'player-failed.yaml'].map((name) => ({
-        name,
-        before: settles,
-        step: opens,
-        after: shown,
-      })),
+    expect(taps.map(({ name }) => name).sort()).toEqual([
+      'adding.yaml',
+      'music.yaml',
+      'play.yaml',
+      'player-failed.yaml',
+    ]);
+    expect(taps).toEqual(
+      taps.map(({ name }) => ({ name, before: settles, step: opens, after: shown })),
     );
   });
 });
