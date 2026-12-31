@@ -406,6 +406,27 @@ describe('what is dropped', () => {
     player.play(1, queue, 1, at(0, false));
     expect(player.now()?.status).toMatchObject({ seq: 1, index: 1 });
   });
+
+  // A page that was made again, and given nothing of the music, numbers from the start.
+  test('is not a new page’s first queue, which has seq 1', () => {
+    const { player, queue } = setUp(3);
+    player.play(9, queue, 0, at());
+    player.play(1, queue, 1, at());
+    expect(player.now()?.status).toMatchObject({ seq: 1, index: 1 });
+    player.move(2, 2, song(2), at());
+    expect(player.now()?.status).toMatchObject({ seq: 2, index: 2 });
+  });
+});
+
+describe('the Sleep Timer’s time', () => {
+  test('is kept for a page that starts again, until there is none', () => {
+    const { player, queue } = setUp(3);
+    player.setSleep(1_900_000_000_000);
+    player.play(1, queue, 0, at());
+    expect(player.now()?.sleepAt).toBe(1_900_000_000_000);
+    player.setSleep(null);
+    expect(player.now()?.sleepAt).toBeNull();
+  });
 });
 
 describe('stop', () => {
