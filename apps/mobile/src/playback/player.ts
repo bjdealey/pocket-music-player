@@ -10,7 +10,8 @@ import {
   windowOf,
   type WindowSize,
 } from '@pocket-music-player/shared';
-import type { Playlist, Source } from './playlist';
+import { createLockScreen } from './lockScreen';
+import type { Details, Playlist, Source } from './playlist';
 
 export type Start = { seconds: number; playing: boolean; repeat: Repeat };
 /** `playing` is what is wanted: true too while a song loads. */
@@ -45,14 +46,22 @@ const sizeOf = (list: readonly SongId[]) => (list[0]?.startsWith('demo:') ? INVE
 type Held = { source: SongId[]; list: SongId[]; window: QueueWindow };
 
 /**
+ * At the front of the phone's list with songs of the queue before it: "previous" on the lock screen or
+ * on headphones would stop there, so the window is made anew.
+ */
+const atFront = ({ window }: Held, index: number) => index === 0 && window.start > 0;
+
+/**
  * `lookup` gives a song's source. An invented song's file is made by it, and `hold` is told which
- * songs' files must stay, before it is asked for others.
+ * songs' files must stay, before it is asked for others. `detailsOf` gives what the lock screen shows.
  */
 export function createPlayer(
   lookup: (id: SongId) => Source | undefined,
   playlist: Playlist,
   hold: (ids: readonly SongId[]) => void = () => {},
+  detailsOf: (id: SongId) => Details | undefined = () => undefined,
 ): Player {
+  const lockScreen = createLockScreen(detailsOf, playlist);
   const listeners = new Set<(status: PlayerStatus) => void>();
   let held: Held | null = null;
   /** The window's index of the current song. */
@@ -83,6 +92,9 @@ export function createPlayer(
 
   function tell(queue: Held): void {
     const status = { ...statusOf(queue), ended };
+    // Before the listeners, and also in the background: the lock screen is what shows then.
+    if (ended) lockScreen.hide();
+    else lockScreen.show(status.id);
     for (const hear of listeners) hear(status);
   }
 
@@ -194,7 +206,7 @@ export function createPlayer(
     // Before going elsewhere, so that nothing of it is heard.
     if (!at.playing) playlist.pause();
     playlist.setRepeatOne(repeat === 'one');
-    if (target === undefined) {
+    if (target === undefined || atFront(queue, target)) {
       makeAnew(queue, index);
     } else {
       // The phone may have gone on before it could say so, so it is asked where it is. A list that has
@@ -209,13 +221,29 @@ export function createPlayer(
     tell(queue);
   }
 
+  /**
+   * A new window for the same song, at the same place in it, playing or not. It is no act of the
+   * page's or the listener's on the music, so it changes nothing else.
+   */
+  function renew(queue: Held, at: number, playing: boolean): void {
+    makeAnew(queue, placeOf(queue));
+    seek(at);
+    if (playing) playlist.play();
+    fit(queue);
+  }
+
   // The phone went on by itself: to the next song, to a pause or to the end.
   playlist.subscribe((change) => {
     if (!held) return;
     const state = playlist.state();
     if (state.index >= 0 && state.index < held.window.songs.length && state.index !== current) {
       select(state.index);
-      fit(held);
+      // "Previous" has brought the phone to the list's front.
+      if (!ended && atFront(held, current)) {
+        renew(held, state.seconds, state.loading ? wanted : state.playing);
+      } else {
+        fit(held);
+      }
     }
     // After the end only the system can start it again.
     if (ended && !state.playing) return;
@@ -260,6 +288,7 @@ export function createPlayer(
       seeking = null;
       ended = false;
       wanted = false;
+      lockScreen.hide();
       playlist.clear();
     },
     now() {

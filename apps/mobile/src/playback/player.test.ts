@@ -605,7 +605,7 @@ describe('setLoudness', () => {
 
 describe('the playlist of expo-audio', () => {
   const native = () => {
-    let hear: ((status: object) => void) | undefined;
+    const listeners = new Map<string, (status: object) => void>();
     const made = {
       currentStatus: {
         currentIndex: 2,
@@ -624,11 +624,11 @@ describe('the playlist of expo-audio', () => {
       seekTo: jest.fn<(seconds: number) => Promise<void>>().mockResolvedValue(),
       play: jest.fn(),
       pause: jest.fn(),
-      addListener: jest.fn((_event: string, listener: (status: object) => void) => {
-        hear = listener;
-        return { remove: () => (hear = undefined) };
+      addListener: jest.fn((event: string, listener: (status: object) => void) => {
+        listeners.set(event, listener);
+        return { remove: () => listeners.delete(event) };
       }),
-      emit: (status: object) => hear?.(status),
+      emit: (status: object) => listeners.get('playlistStatusUpdate')?.(status),
     };
     jest.mocked(createAudioPlaylist).mockReturnValue(made as never);
     return made;

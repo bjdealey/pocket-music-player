@@ -187,6 +187,24 @@ describe('the covers', () => {
     expect(invented.cover(demo(9))).toBeUndefined();
   });
 
+  test('are in a song’s details, with its title, artist and album', async () => {
+    const invented = createInvented();
+    await invented.take([inventedSong(0), inventedSong(2)], { 'Album 0': btoa('one') });
+    expect(invented.details(demo(0))).toEqual({
+      title: 'Title 0',
+      artist: 'Artist',
+      album: 'Album 0',
+      cover: invented.cover(demo(0)),
+    });
+    expect(invented.details(demo(2))).toEqual({
+      title: 'Title 2',
+      artist: 'Artist',
+      album: 'Album 2',
+    });
+    expect(invented.details(demo(9))).toBeUndefined();
+    expect(wavs()).toEqual([]);
+  });
+
   test('are left out when they can’t be written, and the songs still play', async () => {
     const invented = createInvented();
     disk.room = 2;
