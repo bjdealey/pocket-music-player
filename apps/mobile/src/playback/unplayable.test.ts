@@ -319,7 +319,7 @@ describe('when no song of the queue can be played', () => {
   );
 
   test('a round is counted anew after a song has played', () => {
-    const { phone, player, queue, last, marked } = setUp(3, [1, 2]);
+    const { phone, player, queue, last, current, marked } = setUp(3, [1, 2]);
     player.play(1, queue, 0, at(0, true, 'all'));
     phone.report();
 
@@ -331,6 +331,15 @@ describe('when no song of the queue can be played', () => {
 
     expect(marked()).toHaveLength(6);
     expect(last()).toMatchObject({ index: 0, playing: true, ended: false });
+
+    // Now it is song 0 that can't be played, and song 1 can: the earlier rounds don't count.
+    phone.never.delete(uri(1));
+    phone.fail();
+    phone.report();
+
+    expect(marked()).toHaveLength(7);
+    expect(current()).toBe(uri(1));
+    expect(last()).toMatchObject({ index: 1, playing: true, ended: false });
   });
 
   test('a queue of one song stops', () => {
@@ -506,11 +515,37 @@ describe('the playlist of expo-audio', () => {
     expect(old?.release).toHaveBeenCalledTimes(1);
   });
 
-  test('keeps only one old one, however many songs in a row can’t be played', () => {
+  // A new player has the controls only once it has reached Android's service, which takes a moment.
+  test('keeps the one that got the lock screen last until a later one has a song ready', () => {
+    const { all, playlist } = made();
+    playlist.showOnLockScreen(details);
+    playlist.reset();
+
+    // The next song can't be played either.
+    playlist.reset();
+
+    const [first, second, third] = all;
+    expect(second?.setActiveForLockScreen).toHaveBeenCalled();
+    expect(second?.destroy).not.toHaveBeenCalled();
+    // The second may have failed before it could take the controls over from the first.
+    expect(first?.destroy).not.toHaveBeenCalled();
+
+    third?.emit(READY);
+
+    expect(first?.destroy).toHaveBeenCalledTimes(1);
+    expect(second?.destroy).toHaveBeenCalledTimes(1);
+    expect(third?.destroy).not.toHaveBeenCalled();
+  });
+
+  test('keeps only two old ones, however many songs in a row can’t be played', () => {
     const { all, playlist } = made();
     for (let tries = 0; tries < 4; tries++) playlist.reset();
     expect(all).toHaveLength(5);
-    expect(all.map((one) => one.release.mock.calls.length)).toEqual([0, 1, 1, 1, 0]);
+    expect(all.map((one) => one.release.mock.calls.length)).toEqual([1, 1, 0, 0, 0]);
+
+    all[4]?.emit(READY);
+
+    expect(all.map((one) => one.release.mock.calls.length)).toEqual([1, 1, 1, 1, 0]);
   });
 
   test('lets the old one go with the lock screen’s controls', () => {

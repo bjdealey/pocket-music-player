@@ -98,10 +98,11 @@ export function createPlaylist(): Playlist {
   /** What the lock screen's controls show, while they are up. */
   let shown: AudioMetadata | null = null;
   /**
-   * The player from before `reset`, kept until this one has a song ready: Android takes the controls
-   * down with the player that has them.
+   * The players from before the last resets, kept until this one has a song ready: Android takes the
+   * controls down with the player that has them. A new player has them only once it has reached the
+   * controls' service, and it may be replaced before that. So two are kept, the older one first.
    */
-  let old: Native | null = null;
+  const old: Native[] = [];
 
   /** Gives up the phone's player for good. */
   function release(player: Native): void {
@@ -110,8 +111,7 @@ export function createPlaylist(): Playlist {
   }
 
   function retire(): void {
-    if (old) release(old);
-    old = null;
+    for (const player of old.splice(0)) release(player);
   }
 
   const tell = (change: PlaylistChange) => {
@@ -149,9 +149,9 @@ export function createPlaylist(): Playlist {
       const { volume } = before;
       unlisten();
       before.clear();
-      // Of several that never had a song ready, only the first may still have the controls.
-      if (old) release(before);
-      else old = before;
+      // Of several that never had a song ready, the latest ones may have the controls.
+      old.push(before);
+      if (old.length > 2) release(old.shift() as Native);
       native = make();
       native.volume = volume;
       unlisten = listen(native);
