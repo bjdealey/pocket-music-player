@@ -643,6 +643,12 @@ describe('a page that ends or doesn’t start', () => {
     sleepAt: null,
   };
   const given = () => (webView().source as { html: string }).html;
+  /** What was sent to Sentry: each report's text and level. */
+  const reported = () =>
+    jest
+      .mocked(Sentry.captureMessage)
+      .mock.calls.map(([text, how]) => [text, (how as { level: string }).level]);
+  const LOST = ['Page failed (lost)', 'warning'];
 
   beforeEach(() => {
     AppState.currentState = 'active';
@@ -658,6 +664,7 @@ describe('a page that ends or doesn’t start', () => {
       expect(view()).not.toBe(first);
       expect(mockFromApp).toHaveBeenCalledTimes(2);
       expect(given()).toBe(withData(PAGE, { ...FROM_APP, now: NOW }));
+      expect(reported()).toEqual([LOST]);
     },
   );
 
@@ -678,6 +685,7 @@ describe('a page that ends or doesn’t start', () => {
     const first = view();
     await post(message('failed', { reason: 'script' }));
     expect(view()).not.toBe(first);
+    expect(reported()).toEqual([['Page failed (script)', 'error'], LOST]);
   });
 
   test('one without 3D graphics stays', async () => {
@@ -687,6 +695,7 @@ describe('a page that ends or doesn’t start', () => {
     await post(message('failed', { reason: 'graphics' }));
     expect(view()).toBe(first);
     expect(mockFromApp).toHaveBeenCalledTimes(1);
+    expect(reported()).toEqual([['Page failed (graphics)', 'error']]);
   });
 
   test('20 seconds without ready load it again', async () => {
@@ -717,6 +726,7 @@ describe('a page that ends or doesn’t start', () => {
     expect(noView()).toBeNull();
     expect(mockFromApp).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('button', { name: 'Your music' })).toBeTruthy();
+    expect(reported()).toEqual([LOST, ['Page failed (gave-up)', 'error']]);
   });
 
   test('a page that says ready sets the count back', async () => {
@@ -785,6 +795,7 @@ describe('a page that ends or doesn’t start', () => {
     expect(mockHear).not.toHaveBeenCalled();
     expect(mockSensors.hear).not.toHaveBeenCalled();
     expect(Sentry.setTag).not.toHaveBeenCalled();
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
     // The new page still has its 20 seconds, and no more.
     await pass(20_000);
     expect(noView()).toBeNull();

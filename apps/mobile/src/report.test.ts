@@ -71,6 +71,16 @@ test('reports a failed page by its reason alone', () => {
   ]);
 });
 
+test('reports a lost page as a warning, and the giving up on it as an error', () => {
+  reportPageFailed('lost');
+  reportPageFailed('gave-up');
+
+  expect(jest.mocked(Sentry.captureMessage).mock.calls).toEqual([
+    ['Page failed (lost)', { level: 'warning', fingerprint: ['page-failed', 'lost'] }],
+    ['Page failed (gave-up)', { level: 'error', fingerprint: ['page-failed', 'gave-up'] }],
+  ]);
+});
+
 test('reports no text given as the reason of a failed page', () => {
   reportPageFailed('My Song' as 'script');
 

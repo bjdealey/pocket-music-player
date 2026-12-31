@@ -2,7 +2,10 @@
 // sent to the background and brought back.
 import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { AppState, type AppStateStatus } from 'react-native';
+import { reportPageFailed } from '../report';
 import { createWatch, FIRST_PAGE, type Watched } from './watch';
+
+jest.mock('../report', () => ({ reportPageFailed: jest.fn() }));
 
 const remove = jest.fn();
 let listener: (state: AppStateStatus) => void;
@@ -225,6 +228,56 @@ describe('a page before', () => {
     watch.lost(1);
     expect(watch.has(1)).toBe(false);
     expect(watch.has(2)).toBe(false);
+  });
+});
+
+describe('what is reported', () => {
+  const reported = () => jest.mocked(reportPageFailed).mock.calls.map(([reason]) => reason);
+
+  test('the first loss, and then that the watch gives up', () => {
+    const { watch } = start();
+    watch.lost(1);
+    expect(reported()).toEqual(['lost']);
+    watch.lost(2);
+    expect(reported()).toEqual(['lost', 'gave-up']);
+  });
+
+  test('a page that doesn’t start in time, as one that ends', () => {
+    const { watch } = start();
+    watch.loading(1);
+    pass(20);
+    watch.loading(2);
+    pass(20);
+    expect(reported()).toEqual(['lost', 'gave-up']);
+  });
+
+  test('a loss in the background once, when it happens', () => {
+    const { watch } = start();
+    leave();
+    watch.lost(1);
+    expect(reported()).toEqual(['lost']);
+    comeBack();
+    expect(reported()).toEqual(['lost']);
+  });
+
+  test('a loss as the first again, once a page has started or after a restart', () => {
+    const { watch } = start();
+    watch.lost(1);
+    watch.ready(2);
+    watch.lost(2);
+    watch.lost(3);
+    watch.restart();
+    watch.lost(4);
+    expect(reported()).toEqual(['lost', 'lost', 'gave-up', 'lost']);
+  });
+
+  test('nothing of a page before, or once stopped', () => {
+    const { watch } = start();
+    watch.lost(1);
+    watch.lost(1);
+    watch.stop();
+    watch.lost(2);
+    expect(reported()).toEqual(['lost']);
   });
 });
 

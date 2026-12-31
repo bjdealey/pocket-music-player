@@ -1,7 +1,9 @@
 // Watches over the player's page (spec/SPEC.md, R1.9): one whose process ends, or that doesn't
-// start, is loaded once more, and after that only when asked to. It only says which page to load.
-// The music is the app's, and goes on whatever becomes of the page (controller.ts).
+// start, is loaded once more, and after that only when asked to. It says which page to load, and
+// reports each one that is lost. The music is the app's, and goes on whatever becomes of the page
+// (controller.ts).
 import { AppState } from 'react-native';
+import { reportPageFailed } from '../report';
 
 /**
  * The number of the page to load, each with its own, or `away` while one that was lost in the
@@ -73,7 +75,11 @@ export function createWatch(tell: (next: Watched) => void): Watch {
     if (which !== page) return;
     end();
     page = null;
-    if (again) return tell('failed');
+    if (again) {
+      reportPageFailed('gave-up');
+      return tell('failed');
+    }
+    reportPageFailed('lost');
     again = true;
     if (inFront) return next();
     owed = true;
