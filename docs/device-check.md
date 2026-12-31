@@ -48,6 +48,9 @@ head -c 50000 good.m4a > broken.m4a
 
 For listening checks, also copy a few albums of real music, with covers.
 
+The app skips a file that it already has, as "Already in your music". So where a check adds
+`hundred/` again, remove all the songs first: "Your music", then "Remove all".
+
 ## Checks
 
 D1 to D6 are the limits of `CONSTRAINTS.md`, "Checked on a phone".
@@ -114,9 +117,9 @@ Result:
 2. While it runs, leave the screen (Android: Back; iPhone: swipe from the left edge) and use the
    player: turn, choose a song, listen. Go back to "Your music".
 3. Don't touch the phone for a minute.
-4. Add more files and switch to another app halfway, then come back.
-5. Add more files and close the app halfway, then open it.
-6. Add more files and tap Cancel halfway.
+4. Remove all the songs. Add `hundred/` again, switch to another app halfway, then come back.
+5. Remove all the songs. Add `hundred/`, close the app halfway, then open it.
+6. Remove all the songs. Add `hundred/` and tap Cancel halfway.
 
 Expected: 100 files within 5 minutes, and the player stays usable. The screen stays awake while
 adding. Adding may pause in the background and goes on when you come back. After the app was closed,
@@ -312,7 +315,8 @@ Result:
 1. "Add files", and choose several MP3, M4A, FLAC and WAV files at once, from the phone and from a
    cloud folder. Choose one other kind of file too, and one file that is already added.
 2. Open the picker and leave it without a choice.
-3. Note the app's size in the phone's storage settings before and after adding `hundred/`.
+3. Remove all the songs. Note the app's size in the phone's storage settings, add `hundred/`, and
+   note the size again.
 
 Expected: the music is added with its title, artist and cover. The others are listed with the
 reason. The originals stay. The app's size grows by about the size of the files, not twice that.
@@ -336,14 +340,16 @@ Result:
 
 ### D21. A full phone
 
-1. Fill the phone until it has less than about 100 MB free (record long videos). Note the number.
-2. "Add files", and choose ten files of `hundred/` (80 MB). Then try all of them.
-3. Play music, change the volume, close the app and open it.
+1. Remove all the songs, then add a few that are not from `hundred/`.
+2. Fill the phone until it has less than about 100 MB free (record long videos). Note the number.
+3. "Add files", and choose ten files of `hundred/` (80 MB). Then try all of them.
+4. Play music, change the volume, close the app and open it.
 
 Expected: the app adds files only while 50 MB stay free, and lists the others as "Not enough space
-on the phone". On iPhone the picker copies first, so none may be added, and with all 100 it may say
-that the files couldn't be added. Nothing half-copied is left: the free space shrinks only by the
-files that were added. What was there plays, and settings are kept.
+on the phone". At the second try, files added at the first are listed as "Already in your music". On
+iPhone the picker copies first, so none may be added, and with all 100 it may say that the files
+couldn't be added. Nothing half-copied is left: the free space shrinks only by the files that were
+added. What was there plays, and settings are kept.
 
 Result:
 
