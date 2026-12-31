@@ -113,9 +113,8 @@ async function bodyOf(page: Page) {
 /** Drags the body by so many pixels, and holds still before lifting, so that it doesn't run on. */
 async function dragBody(page: Page, finger: Finger, across: number, down: number) {
   const [x, y] = await bodyOf(page);
-  const places = [0, 0.25, 0.5, 0.75, 1, 1].map(
-    (part) => [x + across * part, y + down * part] as const,
-  );
+  // Few moves, since the model is drawn anew after each.
+  const places = [0, 0.5, 1, 1].map((part) => [x + across * part, y + down * part] as const);
   await drag(page, finger, places, 100);
 }
 
@@ -168,6 +167,7 @@ test('dragging the body turns it, and two taps bring back the front', async ({ p
 });
 
 test('Hold stops the wheel', async ({ page }) => {
+  test.slow(); // the body is turned there and back twice, and drawn all the way
   await start(page, 1);
   const finger = await fingerOn(page);
   const hold = page.locator('#hold');
@@ -195,6 +195,7 @@ test('Hold stops the wheel', async ({ page }) => {
 });
 
 test('a tap on the port puts the cable in, and pulling takes it out', async ({ page }) => {
+  test.slow(); // a cord swings until it hangs still, and every frame of that is drawn
   await start(page, 1);
   const finger = await fingerOn(page);
   const port = page.locator('.port[data-plug=cable]');
