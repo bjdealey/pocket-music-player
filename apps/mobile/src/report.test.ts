@@ -23,6 +23,12 @@ test('reports a problem with its code and the kind of file', () => {
   ]);
 });
 
+test('reports a permission question that could not be put', () => {
+  reportProblem({ code: 'permission-failed', format: 'other' });
+
+  expect(sent()).toContain('Problem permission-failed (other)');
+});
+
 test('reports how many with a problem, and takes nothing but a count for it', () => {
   reportProblem({ code: 'song-unplayable', format: 'flac' }, 3);
   reportProblem({ code: 'song-unplayable', format: 'flac' }, 'My Song' as unknown as number);

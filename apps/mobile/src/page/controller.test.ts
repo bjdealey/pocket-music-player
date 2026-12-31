@@ -15,6 +15,7 @@ import { fakePlaylist } from '../playback/fakePlaylist';
 import type { Feel } from '../playback/feel';
 import type { Noises } from '../playback/noises';
 import type { Marks, Player } from '../playback/player';
+import { reportProblem } from '../report';
 import { createController } from './controller';
 
 jest.mock('expo-file-system', () => jest.requireActual('../library/fakeFiles'));
@@ -36,6 +37,7 @@ jest.mock('../playback/player', () => {
 beforeEach(() => {
   disk.reset();
   mockPlayers.length = 0;
+  jest.mocked(reportProblem).mockClear();
   jest.mocked(AppState.addEventListener).mockClear();
 });
 
@@ -497,13 +499,26 @@ describe('the notification permission', () => {
     expect(ask).toHaveBeenCalledTimes(1);
   });
 
-  test('music plays all the same when it can’t be had', async () => {
+  test('music plays all the same when it can’t be had, and that is reported by a code', async () => {
     const { ask, fail } = question();
     const { phone, post } = setUp({ ask });
     post(play(1));
     fail();
     await settle();
     expect(phone.state().playing).toBe(true);
+    // Nothing but the code: the error's own text is not passed on.
+    expect(jest.mocked(reportProblem).mock.calls).toEqual([
+      [{ code: 'permission-failed', format: 'other' }],
+    ]);
+  });
+
+  test('that is answered has nothing to report', async () => {
+    const { ask, answer } = question();
+    const { post } = setUp({ ask });
+    post(play(1));
+    answer();
+    await settle();
+    expect(reportProblem).not.toHaveBeenCalled();
   });
 
   test('isn’t asked for by a queue that is only held, but before it plays', async () => {
