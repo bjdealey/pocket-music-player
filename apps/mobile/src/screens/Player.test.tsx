@@ -431,11 +431,14 @@ describe('Android’s Back', () => {
     const router = await app();
     await post(message('ready'));
     await back();
-    await post(message('yourMusic'));
+    // By the app's own way there: a message of the page would itself end the waiting.
+    await act(() => fireEvent.press(screen.getByTestId('open-music')));
+    expect(router.getPathname()).toBe('/music');
+    await pass(5_000);
+    expect(exitApp).not.toHaveBeenCalled();
     mockInject.mockClear();
     await back();
     expect(router.getPathname()).toBe('/');
-    await pass(5_000);
     expect(sent()).toEqual([]);
     expect(exitApp).not.toHaveBeenCalled();
     // On the player again, it is the player's.
