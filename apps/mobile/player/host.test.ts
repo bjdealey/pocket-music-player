@@ -182,10 +182,13 @@ describe('the data from the app', () => {
     expect(got).toBe(site);
   });
 
-  test('removes settings that the app does not have', () => {
-    const got = open(CLASSES, { fromApp: fromApp(null), stored: '{"model":5}' });
-    expect(got.model).toBe('');
-    expect(JSON.parse(got.stored ?? '{}').model).toBeUndefined();
+  // The app stores nothing until it keeps the player: what the web view kept is all there is.
+  test("keeps the web view's own settings while the app stores none", () => {
+    const got = open(CLASSES, { fromApp: fromApp(null), stored: '{"model":"nano4"}' });
+    expect(got.model).toBe('dock fifth sixth nano4');
+    expect(JSON.parse(got.stored).model).toBe('nano4');
+    expect(got.fromApp).toEqual(fromApp(null));
+    expect(got.posted[0]).toEqual(ready);
   });
 
   test('is not needed: without it the page runs as the site does', () => {
