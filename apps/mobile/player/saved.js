@@ -100,6 +100,8 @@ export function keepSaved() {
   const { page } = globalThis;
   // What the app holds, or what a new listener starts with, is no news.
   page.saved ??= JSON.stringify(saveOf());
+  // But the app takes Tilt for on until it hears otherwise, and would read the sensor for nothing.
+  if (globalThis.host.ipod.simulator.tilt === false) saveNow();
 
   // A change of model makes this module anew: its look takes the place of the one before.
   clearTimeout(page.saveTimer);

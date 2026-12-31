@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { readPage } from '../page/boot';
 import { controller } from '../page/controller';
+import { createSensors, type Sensors } from '../page/sensors';
 import { reportProblem, tagPlayer } from '../report';
 import { COLORS } from './colors';
 
@@ -43,6 +44,14 @@ export function Player() {
   // The music lives outside the screen. It only needs a way to the page.
   useEffect(() => controller.connect((script) => web.current?.injectJavaScript(script)), []);
 
+  // The phone's tilt and battery are read for as long as there is a screen to show them.
+  const sensors = useRef<Sensors>(null);
+  useEffect(() => {
+    const started = createSensors((script) => web.current?.injectJavaScript(script));
+    sensors.current = started;
+    return () => started.stop();
+  }, []);
+
   function hear({ nativeEvent }: WebViewMessageEvent) {
     const message = readFromPage(nativeEvent.data);
     if (!message) {
@@ -52,6 +61,7 @@ export function Player() {
     } else {
       if (message.type === 'ready') setReady(true);
       controller.hear(message);
+      sensors.current?.hear(message);
     }
   }
 

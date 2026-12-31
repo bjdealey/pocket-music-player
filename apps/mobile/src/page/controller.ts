@@ -10,7 +10,7 @@ import { askToNotify } from '../playback/notify';
 import { createPlaceKeeper } from '../playback/place';
 import { createPlayer, type Player, type PlayerStatus } from '../playback/player';
 import { createPlaylist, type Playlist } from '../playback/playlist';
-import { scriptJson } from './json';
+import { hearScript } from './json';
 
 /** The page's messages that are for the Player. */
 type Command = Extract<FromPage, { type: 'play' | 'move' | 'stop' | 'loudness' | 'sleep' }>;
@@ -48,8 +48,7 @@ export function createController(parts: Parts): Controller {
   const songs = () => (invented ??= createInvented());
 
   function post(message: ToPage): void {
-    // The page makes `hear` when it starts.
-    page?.(`globalThis.hear?.(${scriptJson({ v: 1, ...message })});true;`);
+    page?.(hearScript(message));
   }
 
   function tell({ ended, ...status }: PlayerStatus): void {
