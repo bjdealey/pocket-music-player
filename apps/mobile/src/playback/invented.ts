@@ -10,7 +10,7 @@ import {
 } from '@pocket-music-player/shared';
 import { Directory, File, Paths } from 'expo-file-system';
 import { reportProblem } from '../report';
-import type { Source } from './playlist';
+import type { Details, Source } from './playlist';
 
 const MOST_FILES = 6;
 const FOLDER = 'invented';
@@ -30,6 +30,8 @@ export type Invented = {
   hold(ids: readonly SongId[]): void;
   /** The file of the song's cover, for the lock screen. */
   cover(id: SongId): string | undefined;
+  /** What the lock screen shows of the song. None for a song that isn't known. */
+  details(id: SongId): Details | undefined;
 };
 
 const folder = () => new Directory(Paths.cache, FOLDER);
@@ -95,6 +97,11 @@ export function createInvented(): Invented {
     }
   }
 
+  const coverOf = (id: SongId) => {
+    const song = songs.get(id);
+    return song && covers.get(song.album);
+  };
+
   return {
     async take(list, pictures) {
       songs.clear();
@@ -130,9 +137,13 @@ export function createInvented(): Invented {
     hold(ids) {
       held = new Set(ids.slice(0, MOST_FILES - 1));
     },
-    cover(id) {
+    cover: coverOf,
+    details(id) {
       const song = songs.get(id);
-      return song && covers.get(song.album);
+      if (!song) return undefined;
+      const { title, artist, album } = song;
+      const cover = coverOf(id);
+      return { title, artist, album, ...(cover && { cover }) };
     },
   };
 }
