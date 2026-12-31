@@ -17,7 +17,7 @@ import { createPlaylist, type Playlist } from '../playback/playlist';
 import { coverData } from './covers';
 import { hearScript } from './json';
 import { createShelf, type Songs } from './library';
-import { createSaved } from './saved';
+import { createSaved, type Switches } from './saved';
 
 /** The page's messages that are for the Player. */
 type Command = Extract<FromPage, { type: 'play' | 'move' | 'stop' | 'loudness' | 'sleep' }>;
@@ -31,7 +31,9 @@ export type Controller = {
   fromApp(): Promise<FromApp>;
   /** A message of the page. Those that are for the screen are left alone. */
   hear(message: FromPage): void;
-  /** Whether "Show buttons" is on, once `fromApp` has read what was kept. */
+  /** The switches of "Your music". */
+  switches: Switches;
+  /** Whether "Show buttons" is on, as `switches` has it. */
   showsButtons(): boolean;
 };
 
@@ -60,6 +62,8 @@ export function createController(parts: Parts): Controller {
   const waiting: Command[] = [];
   let last: PlayerStatus | undefined;
   const kept = createSaved(documents);
+  // What is felt follows the listener's switch, from the first time it is read.
+  kept.switches.subscribe(() => parts.feel.setOn(kept.switches.get().feel));
   /**
    * Whether the page was given the library. One that wasn't has left out of what it was given all
    * that is of the listener's own songs, so its `save` must not be written over that.
@@ -174,6 +178,7 @@ export function createController(parts: Parts): Controller {
   });
 
   return {
+    switches: kept.switches,
     showsButtons: kept.showsButtons,
     connect(run) {
       page = run;

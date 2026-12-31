@@ -7,7 +7,7 @@ import { readFromPage, type ToPage } from '@pocket-music-player/shared';
 import { setStringAsync } from 'expo-clipboard';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
@@ -60,8 +60,8 @@ export function Player() {
   const [loaded, setLoaded] = useState<{ page: number; html: string } | null>(null);
   const [ready, setReady] = useState(false);
   const [full, setFull] = useState(false);
-  /** The switch "Show buttons", as it was kept. */
-  const [switchedOn, setSwitchedOn] = useState(false);
+  /** The switch "Show buttons" of "Your music", which lies over this screen. */
+  const switchedOn = useSyncExternalStore(controller.switches.subscribe, controller.showsButtons);
   const screenReader = useScreenReader();
   const buttons = screenReader || switchedOn;
   const dropped = useRef(0);
@@ -87,8 +87,6 @@ export function Player() {
     // page is given them as they are by then. The error is not passed on: its text could name a file.
     Promise.all([readPage(), controller.fromApp()]).then(
       ([text, fromApp]) => {
-        // Known once what was kept is read.
-        setSwitchedOn(controller.showsButtons());
         setLoaded({ page: watched, html: withData(text, fromApp) });
         watch.current?.loading(watched);
       },

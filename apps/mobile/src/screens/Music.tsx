@@ -1,4 +1,5 @@
-// "Your music": the listener's songs, with search, and the space they take (spec R3.10).
+// "Your music": the listener's songs, with search, and the space they take (spec R3.10), and the
+// app's two switches.
 import { sortKey, type StoredSong } from '@pocket-music-player/shared';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -18,6 +19,7 @@ import { About, BuildEnds } from './About';
 import { Adding, ADDING_FAILED, addMusic, closeCutShort, useAdding, useCutShort } from './Adding';
 import { Button } from './Button';
 import { COLORS } from './colors';
+import { Switches } from './Switches';
 
 /** Without case and accents, for search. */
 const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
@@ -88,6 +90,7 @@ export function Music() {
         testID="add-files"
       />
       {step === 'failed' && <Text style={text}>{ADDING_FAILED}</Text>}
+      <Switches />
       {own && (
         <>
           <Text style={subtle}>{spaceText(songs)}</Text>

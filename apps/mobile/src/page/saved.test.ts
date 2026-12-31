@@ -225,3 +225,126 @@ describe('a player.json that can’t be read', () => {
     expect(disk.files.get('player.json')).toBe('broken');
   });
 });
+
+describe('the switches of "Your music"', () => {
+  const file = (more: object = {}) =>
+    JSON.stringify({
+      version: 1,
+      site: SITE,
+      player: player(),
+      feel: true,
+      buttons: false,
+      ...more,
+    });
+
+  const switches = (at: ReturnType<typeof start>) => at.saved.switches.get();
+
+  test('start with the buttons off and what is felt on', () => {
+    expect(switches(start())).toEqual({ feel: true, buttons: false });
+  });
+
+  test('are written to player.json when set, with what the page saved', async () => {
+    const at = start();
+    await at.saved.read();
+    at.saved.keep(SITE, player());
+    at.saved.switches.set({ buttons: true });
+    // At once, before anything is written.
+    expect(switches(at)).toEqual({ feel: true, buttons: true });
+    expect(at.saved.showsButtons()).toBe(true);
+    await settle();
+    expect(onDisk()).toEqual({
+      version: 1,
+      site: SITE,
+      player: player(),
+      feel: true,
+      buttons: true,
+    });
+  });
+
+  test('are the same after a restart', async () => {
+    const first = start();
+    await first.saved.read();
+    first.saved.switches.set({ buttons: true });
+    first.saved.switches.set({ feel: false });
+    await settle();
+
+    const next = start();
+    next.saved.switches.load();
+    await settle();
+    expect(switches(next)).toEqual({ feel: false, buttons: true });
+  });
+
+  test('are kept when the page saves after one was set', async () => {
+    const at = start();
+    await at.saved.read();
+    at.saved.switches.set({ feel: false });
+    at.saved.keep(SITE, player({ volume: 3 }));
+    await settle();
+    expect(onDisk()).toMatchObject({ player: { volume: 3 }, feel: false, buttons: false });
+  });
+
+  test('set before the file was read write over nothing that it holds', async () => {
+    disk.files.set('player.json', file({ buttons: true }));
+    const at = start();
+    at.saved.switches.set({ feel: false });
+    await settle();
+    expect(onDisk()).toEqual({
+      version: 1,
+      site: SITE,
+      player: player(),
+      feel: false,
+      buttons: true,
+    });
+    expect(switches(at)).toEqual({ feel: false, buttons: true });
+  });
+
+  test('tell those who listen when read and when set, until they stop', async () => {
+    disk.files.set('player.json', file({ feel: false }));
+    const at = start();
+    const heard: object[] = [];
+    const stop = at.saved.switches.subscribe(() => heard.push(switches(at)));
+    at.saved.switches.load();
+    await settle();
+    at.saved.switches.set({ buttons: true });
+    stop();
+    at.saved.switches.set({ buttons: false });
+    expect(heard).toEqual([
+      { feel: false, buttons: false },
+      { feel: false, buttons: true },
+    ]);
+  });
+
+  test('are the same object until one changes', async () => {
+    const at = start();
+    await at.saved.read();
+    const before = switches(at);
+    await at.saved.read();
+    at.saved.switches.load();
+    await settle();
+    expect(switches(at)).toBe(before);
+  });
+
+  test('are not put back by a later read when they could not be written', async () => {
+    disk.files.set('player.json', file());
+    const at = start();
+    await at.saved.read();
+    disk.room = 0;
+    at.saved.switches.set({ buttons: true });
+    await settle();
+    await at.saved.read();
+    expect(switches(at)).toEqual({ feel: true, buttons: true });
+    expect(jest.mocked(reportProblem).mock.calls).toEqual([
+      [{ code: 'write-failed', format: 'json' }],
+    ]);
+  });
+
+  test('set after a player.json that can’t be read leave the player new', async () => {
+    disk.files.set('player.json', 'broken');
+    const first = start();
+    await first.saved.read();
+    first.saved.switches.set({ buttons: true });
+    await settle();
+    // Not null: the page would keep what its web view has.
+    expect(await start().saved.read()).toEqual({ site: '{}', ...NOTHING });
+  });
+});
