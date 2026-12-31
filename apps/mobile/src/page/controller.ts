@@ -4,8 +4,10 @@
 // is made again.
 import type { FromPage, SongId, ToPage } from '@pocket-music-player/shared';
 import { AppState } from 'react-native';
+import { documents } from '../library/documents';
 import { createInvented, type Invented } from '../playback/invented';
 import { askToNotify } from '../playback/notify';
+import { createPlaceKeeper } from '../playback/place';
 import { createPlayer, type Player, type PlayerStatus } from '../playback/player';
 import { createPlaylist, type Playlist } from '../playback/playlist';
 import { scriptJson } from './json';
@@ -62,6 +64,8 @@ export function createController(parts: Parts): Controller {
         parts.playlist(),
         (ids) => songs().hold(ids),
       );
+      // Whatever the page does: it sleeps while the phone is locked.
+      player.subscribe(createPlaceKeeper(documents));
       player.subscribe((status) => {
         last = status;
         tell(status);
