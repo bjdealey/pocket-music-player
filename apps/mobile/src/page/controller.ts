@@ -1,11 +1,13 @@
-// The app's side of the player's page as far as the music goes (spec/interfaces.md, "The bridge" and
-// "Who decides"): what the page's messages ask for is done by the Player, and what the app plays is
-// told to the page. It lives outside the screens, so that the music goes on when a screen or the page
-// is made again.
+// The app's side of the player's page as far as sound goes (spec/interfaces.md, "The bridge" and
+// "Who decides"): what the page's messages ask of the music is done by the Player, and what the app
+// plays is told to the page. The page's noises are made and felt here too. It lives outside the
+// screens, so that the music goes on when a screen or the page is made again.
 import type { FromPage, SongId, ToPage } from '@pocket-music-player/shared';
 import { AppState } from 'react-native';
 import { documents } from '../library/documents';
+import { createFeel, type Feel } from '../playback/feel';
 import { createInvented, type Invented } from '../playback/invented';
+import { createNoises, type Noises } from '../playback/noises';
 import { askToNotify } from '../playback/notify';
 import { createPlaceKeeper } from '../playback/place';
 import { createPlayer, type Player, type PlayerStatus } from '../playback/player';
@@ -20,7 +22,7 @@ type Run = (script: string) => void;
 export type Controller = {
   /** Sends to this page from now on, until the function given back is called. */
   connect(run: Run): () => void;
-  /** A message of the page. Those that aren't about the music are left alone. */
+  /** A message of the page. Those that aren't about sound are left alone. */
   hear(message: FromPage): void;
 };
 
@@ -29,6 +31,8 @@ type Parts = {
   playlist: () => Playlist;
   /** Asked once, before the first song plays. Music plays however it ends. */
   askToNotify: () => Promise<void>;
+  noises: Noises;
+  feel: Feel;
 };
 
 const isInvented = (id: SongId) => id.startsWith('demo:');
@@ -155,6 +159,13 @@ export function createController(parts: Parts): Controller {
         case 'sleep':
           waiting.push(message);
           break;
+        case 'noises':
+          void parts.noises.load(message.model, message.wavs);
+          return;
+        case 'noise':
+          if (message.heard) parts.noises.make(message.name);
+          parts.feel.tap(message); // it leaves out what is not to be felt
+          return;
         default:
           return;
       }
@@ -164,4 +175,9 @@ export function createController(parts: Parts): Controller {
 }
 
 /** The app's one, so that there is one Player. */
-export const controller = createController({ playlist: createPlaylist, askToNotify });
+export const controller = createController({
+  playlist: createPlaylist,
+  askToNotify,
+  noises: createNoises(),
+  feel: createFeel(),
+});
