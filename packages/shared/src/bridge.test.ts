@@ -310,6 +310,7 @@ const badToPage: Bad<ToPage> = {
   ],
   press: [
     ['an unknown button', { ...toPage.press, button: 'hold' }],
+    ['a number for Back', { ...toPage.press, back: 1 }],
     ['no direction', { type: 'press', button: 'menu' }],
   ],
   turn: [
@@ -470,6 +471,11 @@ describe('readToPage', () => {
         expect(readToPage(given(changed as object))).toBeNull();
       }
     }
+  });
+
+  it('reads a press that says it is Android’s Back', () => {
+    const message = { ...toPage.press, back: true };
+    expect(readToPage(given(message))).toEqual(message);
   });
 
   it('reads a cover that is not there, and a PNG', () => {

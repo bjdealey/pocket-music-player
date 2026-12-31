@@ -7,11 +7,27 @@ import { DEGREES_PER_COUNT } from './wheel.js';
 /** The points of one press of a volume button. */
 const VOLUME_STEP = 5;
 
-/** A button goes down and comes up with the finger, as one of the model's does. */
-export function press({ button, down }) {
-  const { host } = globalThis;
-  if (down) host.down(button);
-  else host.up(button);
+/**
+ * Whether the main menu shows, with nothing on it that Menu would end: a player that is off, a cable
+ * or a ringing alarm. Hold doesn't count: Back leaves the app with it on too.
+ */
+const atHome = (ipod) =>
+  ipod.on &&
+  !ipod.booting &&
+  ipod.stack.length === 1 &&
+  !cableMessage(ipod) &&
+  !(ipod.ringing > 0 && !ipod.locked);
+
+/**
+ * A button goes down and comes up with the finger, as one of the model's does. Android's Back is a
+ * press of Menu that says so: on the main menu it presses nothing and tells the app, which leaves
+ * (spec R1.8). The button was not down, so its coming up does nothing.
+ */
+export function press({ button, down, back }) {
+  const { host, page } = globalThis;
+  if (!down) host.up(button);
+  else if (back && atHome(host.ipod)) page.post({ type: 'atHome' });
+  else host.down(button);
 }
 
 /** Turns the wheel by whole rows, clockwise for more than none, as the arrow keys do. */
