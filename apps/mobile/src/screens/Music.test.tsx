@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import type { SongId, StoredSong } from '@pocket-music-player/shared';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { impactAsync } from 'expo-haptics';
+import { router } from 'expo-router';
 import { createElement } from 'react';
 import { AppState, useColorScheme } from 'react-native';
 import { disk } from '../library/fakeFiles';
@@ -9,6 +10,7 @@ import { type AddResult, library } from '../library/library';
 import { pickFiles } from '../library/pick';
 import type { Controller } from '../page/controller';
 import { createFeel } from '../playback/feel';
+import { failsAsRehearsed } from '../page/rehearsal';
 import { closeAdding } from './Adding';
 import { contrast } from './contrast';
 import { Music } from './Music';
@@ -534,5 +536,51 @@ describe('the switches', () => {
     click();
     expect(impactAsync).not.toHaveBeenCalled();
     expect(makeNoise).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the row "Rehearse a failed start"', () => {
+  const environment = process.env.EXPO_PUBLIC_ENVIRONMENT;
+  const setEnvironment = (name: string | undefined) => {
+    if (name === undefined) delete process.env.EXPO_PUBLIC_ENVIRONMENT;
+    else process.env.EXPO_PUBLIC_ENVIRONMENT = name;
+  };
+  afterEach(() => setEnvironment(environment));
+
+  const row = () => screen.queryByRole('button', { name: 'Rehearse a failed start' });
+
+  test.each([undefined, '', 'development', 'production', 'Preview'])(
+    'is not in a build whose environment is %p',
+    async (name) => {
+      setEnvironment(name);
+      await show([song()]);
+      expect(row()).toBeNull();
+      expect(screen.queryByText(/rehearse/i)).toBeNull();
+    },
+  );
+
+  test('ends the screen of a preview build, and is 48 high and wide', async () => {
+    setEnvironment('preview');
+    await show([song()]);
+    expect(row()).toBe(screen.getByTestId('rehearse-failed-start'));
+    expect(flat(row()?.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flat(row()?.props.style).minWidth).toBeGreaterThanOrEqual(48);
+    const texts = screen.container.queryAll(({ type }) => type === 'Text');
+    expect(texts.at(-1)?.props.children).toBe('Rehearse a failed start');
+  });
+
+  test('makes the next two starts fail, and goes to the player', async () => {
+    setEnvironment('preview');
+    const dismiss = jest.spyOn(router, 'dismissTo').mockImplementation(() => {});
+    await show();
+    expect(failsAsRehearsed()).toBe(false);
+    await fireEvent.press(screen.getByTestId('rehearse-failed-start'));
+    expect([failsAsRehearsed(), failsAsRehearsed(), failsAsRehearsed()]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(dismiss.mock.calls).toEqual([['/']]);
+    dismiss.mockRestore();
   });
 });
