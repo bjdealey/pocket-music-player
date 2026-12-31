@@ -103,7 +103,8 @@ describe('globalThis.host', () => {
         kept: host.kept === first.kept,
         hear: globalThis.hear === heard,
         screens: host.ipod.stack.length,
-        posted: globalThis.posted,
+        // The noises of the presses and the models' sounds are sound.test.ts's.
+        posted: globalThis.posted.filter(({ type }) => !type.startsWith('noise')),
       };
     `);
     expect(got).toEqual({

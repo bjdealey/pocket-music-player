@@ -471,17 +471,20 @@ describe('active', () => {
     const got = run<{ away: string[]; back: string[] }>(`
       active(false);
       const types = () => globalThis.posted.map(({ type }) => type);
-      // The covers of the invented songs are painted while the app is away.
+      // The noises are made and the covers of the invented songs painted while the app is away.
       // The page's own timers don't keep the process alive: \`until\` does.
       const start = Date.now();
       await page.until(() => Date.now() - start > 1500);
       const away = types();
       active(true);
-      await page.until(() => types().includes('invented'));
+      await page.until(() => ['invented', 'noises'].every((type) => types().includes(type)));
       return { away, back: types() };
     `);
     expect(got.away).not.toContain('invented');
-    expect(got.back).toEqual([...got.away, 'invented']);
+    expect(got.away).not.toContain('noises');
+    expect(got.back.slice(0, got.away.length)).toEqual(got.away);
+    // Whichever of the two is ready first.
+    expect(got.back.slice(got.away.length).sort()).toEqual(['invented', 'noises']);
   });
 
   test("true: the page's time waits for a status, and then goes on", () => {

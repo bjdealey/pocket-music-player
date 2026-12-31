@@ -169,6 +169,7 @@ describe('the modules in the page', () => {
       `
         const { site, built } = JSON.parse(process.argv[1]);
         Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => null, setItem() {} } });
+        globalThis.page = { post() {} }; // page.js makes it before any module runs
         const names = ['afresh.js', 'brands.js', 'sound.js', 'spotify.js'];
         const load = (folder, name) => import(new URL(name, folder));
         const exportsOf = async (folder) =>
