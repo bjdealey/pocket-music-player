@@ -2,15 +2,17 @@
 // "Who decides"): what the page's messages ask for is done by the Player, and what the app plays is
 // told to the page. It lives outside the screens, so that the music goes on when a screen or the page
 // is made again.
-import type { FromPage, SongId, ToPage } from '@pocket-music-player/shared';
+import type { FromApp, FromPage, SongId, ToPage } from '@pocket-music-player/shared';
 import { AppState } from 'react-native';
 import { documents } from '../library/documents';
+import { library } from '../library/library';
 import { createInvented, type Invented } from '../playback/invented';
 import { askToNotify } from '../playback/notify';
 import { createPlaceKeeper } from '../playback/place';
 import { createPlayer, type Player, type PlayerStatus } from '../playback/player';
 import { createPlaylist, type Playlist } from '../playback/playlist';
 import { scriptJson } from './json';
+import { createShelf, type Songs } from './library';
 
 /** The page's messages that are for the Player. */
 type Command = Extract<FromPage, { type: 'play' | 'move' | 'stop' | 'loudness' | 'sleep' }>;
@@ -20,6 +22,8 @@ type Run = (script: string) => void;
 export type Controller = {
   /** Sends to this page from now on, until the function given back is called. */
   connect(run: Run): () => void;
+  /** What a page is given before it starts, once the library is read. */
+  fromApp(): Promise<FromApp>;
   /** A message of the page. Those that aren't about the music are left alone. */
   hear(message: FromPage): void;
 };
@@ -29,6 +33,8 @@ type Parts = {
   playlist: () => Playlist;
   /** Asked once, before the first song plays. Music plays however it ends. */
   askToNotify: () => Promise<void>;
+  /** The listener's own songs. */
+  library: Songs;
 };
 
 const isInvented = (id: SongId) => id.startsWith('demo:');
@@ -46,6 +52,11 @@ export function createController(parts: Parts): Controller {
   let last: PlayerStatus | undefined;
 
   const songs = () => (invented ??= createInvented());
+  const own = createShelf(
+    parts.library,
+    (next) => post({ type: 'library', library: next }),
+    silence,
+  );
 
   function post(message: ToPage): void {
     // The page makes `hear` when it starts.
@@ -60,7 +71,7 @@ export function createController(parts: Parts): Controller {
   function music(): Player {
     if (!player) {
       player = createPlayer(
-        (id) => songs().source(id),
+        (id) => (isInvented(id) ? songs().source(id) : own.source(id)),
         parts.playlist(),
         (ids) => songs().hold(ids),
       );
@@ -119,6 +130,18 @@ export function createController(parts: Parts): Controller {
     }
   }
 
+  /**
+   * The first own song is there, or the last one is gone: what plays or is held is of the other
+   * kind, so it stops, and what still waits to be played is not (spec R3.9).
+   */
+  function silence(): void {
+    const stays = waiting.filter(({ type }) => type === 'loudness' || type === 'sleep');
+    waiting.splice(0, waiting.length, ...stays);
+    last = undefined;
+    player?.drop();
+    drain();
+  }
+
   AppState.addEventListener('change', (state) => {
     const front = state === 'active';
     if (front === inFront) return;
@@ -141,8 +164,14 @@ export function createController(parts: Parts): Controller {
         if (page === run) page = undefined;
       };
     },
+    async fromApp() {
+      return { library: await own.give(), site: null, saved: null, place: null, now: null };
+    },
     hear(message) {
       switch (message.type) {
+        case 'ready':
+          own.ready();
+          return;
         case 'invented':
           // The songs are there at once; only their covers take a while.
           void songs().take(message.songs, message.covers);
@@ -164,4 +193,4 @@ export function createController(parts: Parts): Controller {
 }
 
 /** The app's one, so that there is one Player. */
-export const controller = createController({ playlist: createPlaylist, askToNotify });
+export const controller = createController({ playlist: createPlaylist, askToNotify, library });

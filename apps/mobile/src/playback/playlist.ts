@@ -3,7 +3,15 @@
 import { createAudioPlaylist, setAudioModeAsync } from 'expo-audio';
 import { reportProblem } from '../report';
 
-export type Source = { uri: string };
+/** What plays. Only `uri` is needed to play; the rest tells of the song, as far as it is known. */
+export type Source = {
+  uri: string;
+  title?: string;
+  artist?: string;
+  album?: string;
+  /** The file of the cover. */
+  cover?: string;
+};
 
 export type PlaylistState = {
   /** The list's index of the current song. */

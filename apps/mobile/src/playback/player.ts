@@ -21,6 +21,8 @@ export type Player = {
   play(seq: number, queue: Queue, index: number, at: Start): void;
   move(seq: number, index: number, id: SongId, at: Start): void;
   stop(seq: number): void;
+  /** Gives up the queue, whatever its `seq`: its songs are gone (spec R3.9). */
+  drop(): void;
   /** For a page that starts while something plays: `FromApp['now']`. */
   now(): { status: Status; list: SongId[]; source: SongId[]; sleepAt: number | null } | null;
   setLoudness(value: number): void;
@@ -186,6 +188,13 @@ export function createPlayer(
     tell(queue);
   }
 
+  function drop(): void {
+    held = null;
+    seeking = null;
+    ended = false;
+    playlist.clear();
+  }
+
   // The phone went on by itself: to the next song, to a pause or to the end.
   playlist.subscribe((change) => {
     if (!held) return;
@@ -228,11 +237,10 @@ export function createPlayer(
       go(held, next, index, at, inWindow(held, index));
     },
     stop(next) {
-      if (!held || !isNewer(next)) return;
-      held = null;
-      seeking = null;
-      ended = false;
-      playlist.clear();
+      if (held && isNewer(next)) drop();
+    },
+    drop() {
+      if (held) drop();
     },
     now() {
       if (!held || ended) return null;

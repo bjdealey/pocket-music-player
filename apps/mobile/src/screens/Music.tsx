@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { library } from '../library/library';
+import { sizeText } from '../library/size';
 import { COLORS } from './colors';
 
 /** Without case and accents, for search. */
@@ -27,19 +28,6 @@ function rowsOf(songs: readonly StoredSong[]) {
       return { song, artist, looked, key: sortKey(song.title) };
     })
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-}
-
-/** In the decimal units that both systems use for storage. */
-function sizeText(bytes: number): string {
-  const units = ['KB', 'MB', 'GB'];
-  let size = bytes / 1000;
-  let unit = 0;
-  // From 999.95 on, one decimal would round to 1000.0.
-  while (size >= 999.95 && unit < units.length - 1) {
-    size /= 1000;
-    unit += 1;
-  }
-  return `${size.toFixed(1)} ${units[unit]}`;
 }
 
 function spaceText(songs: readonly StoredSong[]): string {
