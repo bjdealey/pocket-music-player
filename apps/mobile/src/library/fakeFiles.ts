@@ -162,6 +162,11 @@ export class File {
     return this.content();
   }
 
+  async base64(): Promise<string> {
+    step('read', this.key);
+    return Buffer.from(this.content(), 'latin1').toString('base64');
+  }
+
   async digest(algorithm: 'SHA-256'): Promise<string> {
     step('read', this.key);
     const hash = createHash(algorithm.replace('-', '').toLowerCase());

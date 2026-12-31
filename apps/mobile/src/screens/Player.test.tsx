@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
-import type { FromApp } from '@pocket-music-player/shared';
+import type { FromApp, SongId } from '@pocket-music-player/shared';
 import * as Sentry from '@sentry/react-native';
 import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import { setStringAsync } from 'expo-clipboard';
 import { renderRouter } from 'expo-router/testing-library';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { Linking, useColorScheme } from 'react-native';
+import { AppState, type AppStateStatus, Linking, useColorScheme } from 'react-native';
 import type { WebViewProps } from 'react-native-webview';
 import { readPage, withData } from '../page/boot';
 import { contrast } from './contrast';
@@ -30,11 +30,15 @@ const mockConnect = jest.fn<(run: (script: string) => void) => () => void>();
 const mockDisconnect = jest.fn();
 const mockHear = jest.fn();
 const mockFromApp = jest.fn<() => Promise<FromApp>>();
+const mockSwitches = { feel: true, buttons: false };
 jest.mock('../page/controller', () => ({
   controller: {
     fromApp: () => mockFromApp(),
     connect: (run: (script: string) => void) => mockConnect(run),
     hear: (message: unknown) => mockHear(message),
+    // "Your music", which some tests here open, reads them too.
+    switches: { subscribe: () => () => {}, get: () => mockSwitches, load: () => {} },
+    showsButtons: () => false,
   },
 }));
 /** The phone's sensors, which have their own tests in page/sensors.test.ts. */
@@ -506,5 +510,181 @@ describe('the web view’s limits', () => {
   test('the system’s text size doesn’t change the player’s screen', async () => {
     await show();
     expect(webView().textZoom).toBe(100);
+  });
+});
+
+describe('a page that ends or doesn’t start', () => {
+  const view = () => screen.getByTestId('web-view', { includeHiddenElements: true });
+  const noView = () => screen.queryByTestId('web-view', { includeHiddenElements: true });
+  /** The web view's process ends, as iOS tells it or as Android does. */
+  const end = (how: 'onContentProcessDidTerminate' | 'onRenderProcessGone') =>
+    act(() => webView()[how]?.({ nativeEvent: {} } as never));
+  const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  /** The system tells every listener of the app's state, the screen's among them. */
+  const goTo = (state: AppStateStatus) =>
+    act(() => {
+      for (const [, hear] of jest.mocked(AppState.addEventListener).mock.calls) hear(state);
+    });
+  /** What the app's music gives a page that starts while it plays. */
+  const SONG = 'demo:0' as SongId;
+  const NOW: FromApp['now'] = {
+    status: {
+      seq: 7,
+      index: 0,
+      id: SONG,
+      seconds: 42,
+      duration: 180,
+      playing: true,
+    },
+    list: [SONG],
+    source: [SONG],
+    sleepAt: null,
+  };
+  const given = () => (webView().source as { html: string }).html;
+
+  beforeEach(() => {
+    AppState.currentState = 'active';
+  });
+
+  test.each(['onContentProcessDidTerminate', 'onRenderProcessGone'] as const)(
+    'on %s a new page is loaded, and given the music as it is',
+    async (how) => {
+      await show();
+      const first = view();
+      mockFromApp.mockResolvedValue({ ...FROM_APP, now: NOW });
+      await end(how);
+      expect(view()).not.toBe(first);
+      expect(mockFromApp).toHaveBeenCalledTimes(2);
+      expect(given()).toBe(withData(PAGE, { ...FROM_APP, now: NOW }));
+    },
+  );
+
+  test('the app’s music is asked nothing, and reaches the new page', async () => {
+    await show();
+    await post(message('ready'));
+    mockHear.mockClear();
+    await end('onRenderProcessGone');
+    expect(mockHear).not.toHaveBeenCalled();
+    expect(mockDisconnect).not.toHaveBeenCalled();
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+    mockConnect.mock.calls[0]?.[0]('globalThis.hear?.(3);true;');
+    expect(mockInject.mock.calls).toEqual([['globalThis.hear?.(3);true;']]);
+  });
+
+  test('a page that says it can’t start for its script is loaded again', async () => {
+    await show();
+    const first = view();
+    await post(message('failed', { reason: 'script' }));
+    expect(view()).not.toBe(first);
+  });
+
+  test('one without 3D graphics stays', async () => {
+    await show();
+    await post(message('ready'));
+    const first = view();
+    await post(message('failed', { reason: 'graphics' }));
+    expect(view()).toBe(first);
+    expect(mockFromApp).toHaveBeenCalledTimes(1);
+  });
+
+  test('20 seconds without ready load it again', async () => {
+    await show();
+    const first = view();
+    await pass(19_000);
+    expect(view()).toBe(first);
+    await pass(1_000);
+    expect(view()).not.toBe(first);
+  });
+
+  test('a page that has said ready is left as it is', async () => {
+    await show();
+    await post(message('ready'));
+    const first = view();
+    await pass(60_000);
+    expect(view()).toBe(first);
+  });
+
+  test('after a second failure no page is loaded, and the way to the music stays', async () => {
+    await show();
+    await end('onRenderProcessGone');
+    await pass(20_000);
+    expect(noView()).toBeNull();
+    await pass(60_000);
+    await goTo('background');
+    await goTo('active');
+    expect(noView()).toBeNull();
+    expect(mockFromApp).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: 'Your music' })).toBeTruthy();
+  });
+
+  test('a page that says ready sets the count back', async () => {
+    await show();
+    await end('onRenderProcessGone');
+    await post(message('ready'));
+    const second = view();
+    await end('onRenderProcessGone');
+    expect(view()).not.toBe(second);
+  });
+
+  test('one lost in the background is loaded when the app comes back', async () => {
+    await show();
+    await post(message('ready'));
+    await goTo('background');
+    await end('onContentProcessDidTerminate');
+    expect(noView()).toBeNull();
+    await pass(60_000);
+    expect(mockFromApp).toHaveBeenCalledTimes(1);
+    // The music has gone on meanwhile, and the new page gets it as it is by now.
+    mockFromApp.mockResolvedValue({ ...FROM_APP, now: NOW });
+    await goTo('active');
+    expect(view()).toBeTruthy();
+    expect(given()).toBe(withData(PAGE, { ...FROM_APP, now: NOW }));
+  });
+
+  test('has no player-ready until the new page says so', async () => {
+    await show();
+    await post(message('ready'));
+    await end('onRenderProcessGone');
+    expect(screen.queryByTestId('player-ready')).toBeNull();
+    await post(message('ready'));
+    expect(screen.getByTestId('player-ready')).toBeTruthy();
+  });
+
+  test('a player that filled the screen has its bar until the new page says its size', async () => {
+    await show();
+    await post(message('size', { full: true }));
+    await end('onRenderProcessGone');
+    expect(screen.getByRole('button', { name: 'Your music' })).toBeTruthy();
+    await post(message('size', { full: true }));
+    expect(screen.queryByTestId('open-music')).toBeNull();
+  });
+
+  test('messages of the page before are dropped', async () => {
+    await show();
+    const before = webView();
+    await end('onRenderProcessGone');
+    const second = view();
+    jest.clearAllMocks();
+    await act(() => {
+      for (const data of [
+        message('ready'),
+        message('size', { full: true }),
+        message('failed', { reason: 'script' }),
+        message('stop', { seq: 3 }),
+        'not JSON',
+      ]) {
+        before.onMessage?.({ nativeEvent: { data } } as never);
+      }
+      before.onRenderProcessGone?.({ nativeEvent: {} } as never);
+    });
+    expect(view()).toBe(second);
+    expect(screen.queryByTestId('player-ready')).toBeNull();
+    expect(screen.getByTestId('open-music')).toBeTruthy();
+    expect(mockHear).not.toHaveBeenCalled();
+    expect(mockSensors.hear).not.toHaveBeenCalled();
+    expect(Sentry.setTag).not.toHaveBeenCalled();
+    // The new page still has its 20 seconds, and no more.
+    await pass(20_000);
+    expect(noView()).toBeNull();
   });
 });

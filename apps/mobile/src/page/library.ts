@@ -13,7 +13,10 @@ import { sizeText } from '../library/size';
 import type { Details, Source } from '../playback/playlist';
 
 /** The app's library, as far as it is used here. */
-export type Songs = Pick<ReturnType<typeof createLibrary>, 'start' | 'songs' | 'subscribe'>;
+export type Songs = Pick<
+  ReturnType<typeof createLibrary>,
+  'start' | 'isRead' | 'songs' | 'subscribe'
+>;
 
 export type Shelf = {
   /** The file and details of an own song. None for an ID that isn't in the library. */

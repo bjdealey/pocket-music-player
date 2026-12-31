@@ -1,5 +1,5 @@
 // "Your music": the listener's songs, with search, the space they take, and removing them, one or
-// all, after a question (spec R3.10).
+// all, after a question (spec R3.10), and the app's two switches.
 import { type SongId, sortKey, type StoredSong } from '@pocket-music-player/shared';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -17,7 +17,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { library } from '../library/library';
 import { sizeText } from '../library/size';
 import { About, BuildEnds } from './About';
+import { Adding, ADDING_FAILED, addMusic, closeCutShort, useAdding, useCutShort } from './Adding';
+import { Button } from './Button';
 import { COLORS } from './colors';
+import { Switches } from './Switches';
 
 /** Without case and accents, for search. */
 const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
@@ -80,25 +83,6 @@ const askToRemoveAll = (songs: readonly StoredSong[]) =>
 
 type Colors = (typeof COLORS)['light'];
 
-function Button({ label, name, colors, onPress }: ButtonProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={name}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: colors.surface },
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text style={[styles.text, { color: colors.text }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-type ButtonProps = { label: string; name?: string; colors: Colors; onPress: () => void };
-
 const ROW_ACTIONS = [{ name: 'remove', label: 'Remove' }];
 
 /**
@@ -128,8 +112,7 @@ function SongRow({ song, artist, colors }: { song: StoredSong; artist: string; c
       </View>
       <Button
         label="Remove"
-        name={`Remove ${song.title}`}
-        colors={colors}
+        accessibilityLabel={`Remove ${song.title}`}
         onPress={() => askToRemoveSong(song)}
       />
     </View>
@@ -146,6 +129,9 @@ export function Music() {
   const wanted = fold(query.trim());
   const found = wanted ? rows.filter((row) => row.looked.some((t) => t.includes(wanted))) : rows;
   const own = songs.length > 0;
+  const { step } = useAdding();
+  const covered = step === 'adding' || step === 'done';
+  const cutShort = useCutShort();
 
   useEffect(() => {
     void library.start().then(() => setRead(library.isRead()));
@@ -161,14 +147,30 @@ export function Music() {
         Your music
       </Text>
       <BuildEnds />
+      {cutShort && (
+        <View style={styles.cutShort}>
+          <Text style={text}>
+            Adding music was cut short when the app closed. What was added before that is here.
+          </Text>
+          <Button
+            label="Close"
+            accessibilityLabel="Close the note that adding was cut short"
+            onPress={closeCutShort}
+          />
+        </View>
+      )}
+      <Button
+        label="Add files"
+        disabled={step === 'picking'}
+        onPress={() => void addMusic()}
+        testID="add-files"
+      />
+      {step === 'failed' && <Text style={text}>{ADDING_FAILED}</Text>}
+      <Switches />
       {own && (
         <>
           <Text style={subtle}>{spaceText(songs)}</Text>
-          <Button
-            label={allText(songs.length)}
-            colors={colors}
-            onPress={() => askToRemoveAll(songs)}
-          />
+          <Button label={allText(songs.length)} onPress={() => askToRemoveAll(songs)} />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -186,37 +188,45 @@ export function Music() {
   );
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} testID="music">
-      <Pressable
-        accessibilityRole="button"
-        onPress={close}
-        style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-        testID="close-music"
+    <View style={styles.fill}>
+      <SafeAreaView
+        accessibilityElementsHidden={covered}
+        importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+        style={[styles.fill, { backgroundColor: colors.background }]}
+        testID="music"
       >
-        <Text style={text}>Back to player</Text>
-      </Pressable>
-      <FlatList
-        data={found}
-        keyExtractor={({ song }) => song.id}
-        ListHeaderComponent={header}
-        ListFooterComponent={<About />}
-        ListEmptyComponent={
-          own ? (
-            <Text style={[subtle, styles.note]}>No songs found</Text>
-          ) : read ? (
-            <Text style={[text, styles.note]}>
-              You haven’t added any music yet. The invented songs play until you add some.
-            </Text>
-          ) : undefined
-        }
-        renderItem={({ item: { song, artist } }) => (
-          <SongRow song={song} artist={artist} colors={colors} />
-        )}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-      />
-    </SafeAreaView>
+        <Pressable
+          accessibilityRole="button"
+          onPress={close}
+          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+          testID="close-music"
+        >
+          <Text style={text}>Back to player</Text>
+        </Pressable>
+        <FlatList
+          data={found}
+          keyExtractor={({ song }) => song.id}
+          ListHeaderComponent={header}
+          ListFooterComponent={<About />}
+          ListEmptyComponent={
+            own ? (
+              <Text style={[subtle, styles.note]}>No songs found</Text>
+            ) : read ? (
+              <Text style={[text, styles.note]}>
+                You haven’t added any music yet. The invented songs play until you add some.
+              </Text>
+            ) : undefined
+          }
+          renderItem={({ item: { song, artist } }) => (
+            <SongRow song={song} artist={artist} colors={colors} />
+          )}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        />
+      </SafeAreaView>
+      <Adding />
+    </View>
   );
 }
 
@@ -242,6 +252,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   note: { paddingHorizontal: 16 },
+  cutShort: { gap: 8 },
   // At large text sizes the button goes under the song, so that no word is broken.
   row: {
     flexDirection: 'row',
@@ -253,13 +264,4 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   about: { flexGrow: 1, flexShrink: 1, flexBasis: 200 },
-  button: {
-    alignSelf: 'flex-start',
-    justifyContent: 'center',
-    minHeight: 48,
-    minWidth: 48,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
-  },
 });

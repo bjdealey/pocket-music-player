@@ -184,6 +184,15 @@ export function createDocuments() {
     },
 
     /**
+     * Whether a document's file could not be read: it was set aside, or is still in the way. For
+     * after a `read` that found none.
+     */
+    unreadable(name: Name): boolean {
+      const { file } = KINDS[name];
+      return at(`${file}.kept`).exists || at(file).exists;
+    },
+
+    /**
      * Deletes a `<file>.new` that a save left behind. Only while `<file>` can be read: else it may
      * be the only copy of the newest document.
      */

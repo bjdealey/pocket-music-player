@@ -591,6 +591,90 @@ describe('remove', () => {
   });
 });
 
+describe('a change to a song while others are removed', () => {
+  /** What the phone's player says of the songs as it loads and plays them. */
+  const tellOf = (library: ReturnType<typeof createLibrary>) =>
+    Promise.all([
+      library.correctSeconds(THREE[0].id, 90),
+      library.correctSeconds(THREE[1].id, 90),
+      library.markUnplayable(THREE[2].id),
+    ]);
+
+  test.each([
+    ['written', 'write'],
+    ['moved into place', 'rename'],
+  ])('that comes while library.json is %s is kept, and brings none back', async (_, moment) => {
+    const { library } = await withStored();
+    let told: Promise<unknown> | undefined;
+    disk.before = (operation, name) => {
+      if (operation === moment && name === 'library.json.new') told ??= tellOf(library);
+    };
+
+    expect(await library.remove(new Set([THREE[0].id]))).toBe(true);
+    await told;
+
+    const left = [
+      { ...THREE[1], seconds: 90 },
+      { ...THREE[2], unplayable: true },
+    ];
+    expect(told).toBeDefined();
+    expect(stored()).toMatchObject({ adding: false });
+    expect(stored().songs).toEqual(left);
+    expect(library.songs()).toEqual(left);
+    expect(filesIn('music')).toEqual(left.map(({ file }) => file));
+
+    disk.before = () => {};
+    const next = watched().library;
+    await next.start();
+    expect(next.songs()).toEqual(left);
+  });
+
+  test('that comes while a removal fails is kept, with all the songs', async () => {
+    const { library } = await withStored();
+    let told: Promise<unknown> | undefined;
+    disk.before = (operation, name) => {
+      if (operation !== 'rename' || name !== 'library.json.new' || told) return;
+      told = tellOf(library);
+      throw new Error('Refused');
+    };
+
+    expect(await library.remove(new Set([THREE[0].id]))).toBe(false);
+    await told;
+
+    const all = [
+      { ...THREE[0], seconds: 90 },
+      { ...THREE[1], seconds: 90 },
+      { ...THREE[2], unplayable: true },
+    ];
+    expect(stored().songs).toEqual(all);
+    expect(library.songs()).toEqual(all);
+  });
+
+  test('does not wait for a removal that waits for adding', async () => {
+    const { library } = await withStored();
+    let changed: Promise<void> | undefined;
+    let removing: Promise<boolean> | undefined;
+    const marks: (true | undefined)[] = [];
+
+    await library.add(picked(3), {
+      signal: never(),
+      onProgress: (done) => {
+        if (done === 1) {
+          removing = library.remove(new Set([THREE[0].id]));
+          changed = library.markUnplayable(THREE[1].id);
+        }
+        if (done === 3) marks.push(stored().songs[1]?.unplayable);
+      },
+    });
+    await Promise.all([changed, removing]);
+
+    expect(marks).toEqual([true]);
+    expect(stored()).toMatchObject({ adding: false });
+    expect(stored().songs[0]).toEqual({ ...THREE[1], unplayable: true });
+    expect(library.songs()).toHaveLength(5);
+  });
+});
+
 describe('a removed file that will not go', () => {
   test('is reported by its kind alone, and deleted at the next start', async () => {
     const { library } = await withStored();
@@ -606,5 +690,101 @@ describe('a removed file that will not go', () => {
     disk.before = () => {};
     await watched().library.start();
     expect(filesIn('music')).toEqual([THREE[1].file, THREE[2].file]);
+  });
+});
+
+describe('a song that can’t be played', () => {
+  const inFile = () => stored().songs.find(({ id }) => id === OLD.id);
+
+  test('is marked in library.json, and subscribers hear of it', async () => {
+    storedBefore();
+    const { library } = watched();
+    const heard: (true | undefined)[] = [];
+    library.subscribe(() => heard.push(library.songs()[0]?.unplayable));
+
+    await library.markUnplayable(OLD.id);
+
+    expect(inFile()).toEqual({ ...OLD, unplayable: true });
+    expect(library.songs()).toEqual([{ ...OLD, unplayable: true }]);
+    expect(heard.at(-1)).toBe(true);
+  });
+
+  test('loses the mark when it plays', async () => {
+    storedBefore();
+    const { library } = watched();
+    await library.markUnplayable(OLD.id);
+
+    await library.markPlayable(OLD.id);
+
+    expect(inFile()).toEqual(OLD);
+    expect(inFile()).not.toHaveProperty('unplayable');
+  });
+
+  test('is written once, however often it is said', async () => {
+    storedBefore();
+    const { library, saves } = watched();
+
+    await library.markPlayable(OLD.id);
+    await library.markUnplayable(OLD.id);
+    await library.markUnplayable(OLD.id);
+
+    expect(saves).toEqual([[1, false]]);
+  });
+
+  test('that the library does not have changes nothing', async () => {
+    storedBefore();
+    const { library, saves } = watched();
+
+    await library.markUnplayable('demo:1' as SongId);
+    await library.markPlayable('demo:1' as SongId);
+
+    expect(saves).toEqual([]);
+  });
+
+  test('marked while files are added leaves it said that adding goes on', async () => {
+    storedBefore();
+    const { library, saves } = watched();
+    let marking: Promise<void> | undefined;
+
+    await library.add(picked(2), {
+      signal: never(),
+      onProgress: (done) => {
+        if (done === 1) marking = library.markUnplayable(OLD.id);
+      },
+    });
+    await marking;
+
+    expect(saves).toEqual([
+      [1, true],
+      [2, true],
+      [3, false],
+    ]);
+    expect(inFile()?.unplayable).toBe(true);
+  });
+});
+
+describe('the length that the phone’s player has of a song', () => {
+  const seconds = () => stored().songs[0]?.seconds;
+
+  test('corrects the song’s when they differ by more than a second', async () => {
+    storedBefore();
+    const { library } = watched();
+
+    await library.correctSeconds(OLD.id, 61.5);
+
+    expect(seconds()).toBe(61.5);
+    expect(library.songs()[0]?.seconds).toBe(61.5);
+  });
+
+  test('leaves it when they differ by a second or less, or is no length', async () => {
+    storedBefore();
+    const { library, saves } = watched();
+
+    for (const length of [61, 59, 60.5, 0, Number.NaN, Infinity]) {
+      await library.correctSeconds(OLD.id, length);
+    }
+
+    expect(saves).toEqual([]);
+    expect(seconds()).toBe(60);
   });
 });

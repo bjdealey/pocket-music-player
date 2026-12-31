@@ -43,8 +43,9 @@ jobs:
   browsers:
     name: ${{ matrix.browser }}
     runs-on: ubuntu-latest
-    # Without a graphics chip a model takes seconds to draw.
-    timeout-minutes: 30
+    # Without a graphics chip a model takes seconds to draw, and Chromium's tests, one at a time,
+    # take more than half an hour.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

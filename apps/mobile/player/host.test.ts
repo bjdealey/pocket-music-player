@@ -83,7 +83,16 @@ describe('globalThis.host', () => {
         title: host.kept.title,
       };
     `);
-    expect(got.parts).toEqual(['act', 'down', 'ipod', 'kept', 'rotate', 'turnWheel', 'up']);
+    expect(got.parts).toEqual([
+      'act',
+      'down',
+      'ipod',
+      'kept',
+      'letGo',
+      'rotate',
+      'turnWheel',
+      'up',
+    ]);
     expect(got.opened).toEqual([1, 2]);
     expect(got.rows[1]).toBeGreaterThan(got.rows[0]);
     expect(got.turnWheel).toBe('function');
@@ -186,12 +195,20 @@ describe('the data from the app', () => {
     expect(got).toBe(site);
   });
 
-  // The app stores nothing until it keeps the player: what the web view kept is all there is.
+  // What the web view kept is all there is until the app has stored a save.
   test("keeps the web view's own settings while the app stores none", () => {
     const got = open(CLASSES, { fromApp: fromApp(null), stored: '{"model":"nano4"}' });
     expect(got.model).toBe('dock fifth sixth nano4');
     expect(JSON.parse(got.stored).model).toBe('nano4');
     expect(got.fromApp).toEqual(fromApp(null));
+    expect(got.posted[0]).toEqual(ready);
+  });
+
+  // What the app gives for a player.json that it can't read (src/page/saved.ts).
+  test("puts a new player's settings over what the web view kept", () => {
+    const got = open(CLASSES, { fromApp: fromApp('{}'), stored: '{"model":"nano4"}' });
+    expect(got.model).toBe('');
+    expect(JSON.parse(got.stored).model).not.toBe('nano4');
     expect(got.posted[0]).toEqual(ready);
   });
 

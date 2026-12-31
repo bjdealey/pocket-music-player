@@ -1,17 +1,43 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import type { SongId, StoredSong } from '@pocket-music-player/shared';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { impactAsync } from 'expo-haptics';
 import { createElement } from 'react';
-import { Alert, type AlertButton, useColorScheme } from 'react-native';
-import { library } from '../library/library';
+import { Alert, type AlertButton, AppState, useColorScheme } from 'react-native';
+import { disk } from '../library/fakeFiles';
+import { type AddResult, library } from '../library/library';
+import { pickFiles } from '../library/pick';
+import type { Controller } from '../page/controller';
+import { createFeel } from '../playback/feel';
+import { closeAdding } from './Adding';
 import { contrast } from './contrast';
 import { Music } from './Music';
 
 let mockSongs: readonly StoredSong[] = [];
 let mockRead = true;
 const mockListeners = new Set<() => void>();
+/** The app's one, made anew for each test, and again where a test starts the app again. */
+let mockController: Controller;
+jest.mock('../page/controller', () => ({
+  get controller() {
+    return mockController;
+  },
+}));
+jest.mock('expo-audio', () => ({ createAudioPlaylist: jest.fn(), setAudioModeAsync: jest.fn() }));
+jest.mock('expo-haptics', () => ({
+  ...(jest.requireActual('expo-haptics') as object),
+  impactAsync: jest.fn(async () => {}),
+}));
+jest.mock('expo-file-system', () => jest.requireActual('../library/fakeFiles'));
+jest.mock('../library/pick', () => ({ pickFiles: jest.fn() }));
+jest.mock('../report', () => ({ reportProblem: jest.fn() }));
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(async () => {}),
+  deactivateKeepAwake: jest.fn(async () => {}),
+}));
 jest.mock('../library/library', () => ({
   library: {
+    add: jest.fn(),
     start: jest.fn(),
     isRead: () => mockRead,
     remove: jest.fn(),
@@ -23,11 +49,33 @@ jest.mock('../library/library', () => ({
   },
 }));
 
+const makeNoise = jest.fn();
+
+/** The app's side as at a start of the app, with the real taps and switches. */
+function startApp() {
+  const { createController } =
+    jest.requireActual<typeof import('../page/controller')>('../page/controller');
+  let time = 0;
+  mockController = createController({
+    playlist: () => {
+      throw new Error('No music in these tests');
+    },
+    askToNotify: async () => {},
+    library,
+    noises: { load: async () => {}, make: makeNoise },
+    // Each look at the clock finds it further on, so that no click comes too soon.
+    feel: createFeel(() => (time += 100)),
+  });
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.spyOn(AppState, 'addEventListener');
+  startApp();
   mockSongs = [];
   mockRead = true;
   mockListeners.clear();
+  disk.reset();
   jest.mocked(library.start).mockResolvedValue(undefined);
   jest.mocked(library.remove).mockResolvedValue(true);
   jest.mocked(useColorScheme).mockReturnValue('light');
@@ -202,6 +250,124 @@ describe('without own songs', () => {
   });
 });
 
+const addFiles = () => screen.getByRole('button', { name: 'Add files' });
+
+const PICKED = [{ uri: 'file:///picked/a.mp3', name: 'a.mp3', bytes: 1, isCopy: true }];
+
+describe('"Add files"', () => {
+  test('is there with and without own songs, and is 48 high', async () => {
+    await show();
+    expect(addFiles()).toBe(screen.getByTestId('add-files'));
+    expect(flat(addFiles().props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flat(addFiles().props.style).minWidth).toBeGreaterThanOrEqual(48);
+    await act(() => screen.unmount());
+    await show([song()]);
+    expect(addFiles()).toBeTruthy();
+  });
+
+  test('can’t be tapped again while the picker is open', async () => {
+    let leave = () => {};
+    jest.mocked(pickFiles).mockReturnValue(
+      new Promise((resolve) => {
+        leave = () => resolve([]);
+      }),
+    );
+    await show();
+    await fireEvent.press(addFiles());
+    expect(addFiles().props.accessibilityState).toEqual({ disabled: true });
+    await act(async () => leave());
+    expect(addFiles().props.accessibilityState).toEqual({ disabled: false });
+    expect(screen.queryByTestId('adding')).toBeNull();
+  });
+
+  test('puts the adding on top, and keeps a screen reader off what is under it', async () => {
+    let end: (result: AddResult) => void = () => {};
+    jest.mocked(pickFiles).mockResolvedValue(PICKED);
+    jest.mocked(library.add).mockReturnValue(
+      new Promise((resolve) => {
+        end = resolve;
+      }),
+    );
+    await show([song()]);
+    await fireEvent.press(addFiles());
+
+    expect(screen.getByTestId('adding')).toBeTruthy();
+    const under = screen.getByTestId('music', { includeHiddenElements: true });
+    expect(under.props.accessibilityElementsHidden).toBe(true);
+    expect(under.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(screen.queryByText('a.mp3')).toBeNull();
+
+    await act(async () => end({ added: [], skipped: [], cancelled: false }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByTestId('adding')).toBeNull();
+    expect(screen.getByTestId('music').props.accessibilityElementsHidden).toBe(false);
+  });
+
+  test('says when the files can’t be had', async () => {
+    jest.mocked(pickFiles).mockRejectedValue(new Error('secret name.mp3'));
+    await show();
+    expect(screen.queryByText(/couldn’t be added/)).toBeNull();
+    await fireEvent.press(addFiles());
+    expect(screen.getByText('The files couldn’t be added. Try again.')).toBeTruthy();
+    expect(screen.queryByText(/secret/)).toBeNull();
+
+    jest.mocked(pickFiles).mockResolvedValue([]);
+    await fireEvent.press(addFiles());
+    expect(screen.queryByText(/couldn’t be added/)).toBeNull();
+    await act(() => closeAdding());
+  });
+});
+
+describe('adding that was cut short', () => {
+  const LINE = /Adding music was cut short/;
+  const cutShort = () => disk.files.set('adding-unfinished', '');
+  const close = () =>
+    screen.getByRole('button', { name: 'Close the note that adding was cut short' });
+
+  test('is said on the screen', async () => {
+    cutShort();
+    await show([song()]);
+    expect(screen.getByText(LINE)).toBeTruthy();
+    expect(flat(close().props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flat(close().props.style).minWidth).toBeGreaterThanOrEqual(48);
+  });
+
+  test('is not said otherwise', async () => {
+    await show([song()]);
+    expect(screen.queryByText(LINE)).toBeNull();
+  });
+
+  test('is said until the listener closes it, and not after', async () => {
+    cutShort();
+    await show();
+    await act(() => screen.unmount());
+    await show();
+    expect(screen.getByText(LINE)).toBeTruthy();
+
+    await fireEvent.press(close());
+
+    expect(screen.queryByText(LINE)).toBeNull();
+    expect(disk.files.has('adding-unfinished')).toBe(false);
+  });
+
+  test('is not said of the adding that goes on', async () => {
+    let end: (result: AddResult) => void = () => {};
+    jest.mocked(pickFiles).mockResolvedValue(PICKED);
+    jest.mocked(library.add).mockReturnValue(
+      new Promise((resolve) => {
+        end = resolve;
+      }),
+    );
+    await show();
+    await fireEvent.press(addFiles());
+    expect(screen.queryByText(LINE, { includeHiddenElements: true })).toBeNull();
+    await act(async () => end({ added: [], skipped: [], cancelled: false }));
+    expect(screen.queryByText(LINE, { includeHiddenElements: true })).toBeNull();
+    await act(() => closeAdding());
+  });
+});
+
 describe('for everyone', () => {
   const SONGS = () => [song({ unplayable: true }), song()];
 
@@ -219,6 +385,18 @@ describe('for everyone', () => {
     expect(flat(back.props.style).minWidth).toBeGreaterThanOrEqual(48);
     expect(searchField().props.accessibilityRole).toBe('search');
     expect(flat(searchField().props.style).minHeight).toBeGreaterThanOrEqual(48);
+    const switches = screen.getAllByRole('switch');
+    expect(switches).toHaveLength(2);
+    for (const { props } of switches) {
+      expect(flat(props.style).minHeight).toBeGreaterThanOrEqual(48);
+    }
+  });
+
+  test('a switch’s name wraps beside it at the largest text', async () => {
+    await show();
+    for (const name of ['Show buttons', 'Feel clicks']) {
+      expect(flat(screen.getByText(name).props.style).flexShrink).toBe(1);
+    }
   });
 
   test('text can grow, and nothing is cut off', async () => {
@@ -406,5 +584,107 @@ describe('“Remove all”', () => {
     await leave(...songs.map(({ id }) => id));
     expect(screen.getByText(EMPTY)).toBeTruthy();
     expect(screen.queryByText(/Remove/)).toBeNull();
+  });
+});
+
+/** For every read and save to be done, and the screen to show it. */
+const settle = () => act(() => new Promise<void>((resolve) => setImmediate(resolve)));
+
+describe('the switches', () => {
+  const buttons = () => screen.getByRole('switch', { name: 'Show buttons' });
+  const feel = () => screen.getByRole('switch', { name: 'Feel clicks' });
+  const checked = () => [buttons(), feel()].map((it) => it.props.accessibilityState.checked);
+  /** The system's own switches, which a finger can also hit. */
+  const native = () => screen.container.queryAll(({ type }) => type === 'RCTSwitch');
+
+  async function open() {
+    await show();
+    await settle();
+  }
+
+  const onDisk = () => JSON.parse(disk.files.get('player.json') ?? 'null') as unknown;
+
+  /** A click of the wheel, as the page tells of it. */
+  const click = () =>
+    mockController.hear({ type: 'noise', name: 'click', heard: true, felt: true });
+
+  async function restart() {
+    await act(() => screen.unmount());
+    startApp();
+    await open();
+  }
+
+  test('are two, each with its role, name and state: "Show buttons" off, "Feel clicks" on', async () => {
+    await open();
+    expect(screen.getAllByRole('switch')).toHaveLength(2);
+    expect(checked()).toEqual([false, true]);
+    expect(buttons()).toBe(screen.getByTestId('show-buttons'));
+    expect(feel()).toBe(screen.getByTestId('feel-clicks'));
+    expect(native().map((it) => it.props.value)).toEqual([false, true]);
+  });
+
+  test('are read out as one each, without the system’s switch beside it', async () => {
+    await open();
+    expect(native()).toHaveLength(2);
+    for (const it of native()) {
+      expect(it.props.accessible).toBe(false);
+      expect(it.props.importantForAccessibility).toBe('no-hide-descendants');
+    }
+  });
+
+  test('are turned by a touch of the row, and by the system’s switch', async () => {
+    await open();
+    await fireEvent.press(buttons());
+    expect(checked()).toEqual([true, true]);
+    await fireEvent(native()[1]!, 'valueChange', false);
+    expect(checked()).toEqual([true, false]);
+    await fireEvent.press(buttons());
+    expect(checked()).toEqual([false, false]);
+  });
+
+  test('tell the player at once that the buttons show', async () => {
+    await open();
+    const hear = jest.fn();
+    mockController.switches.subscribe(hear);
+    await fireEvent.press(buttons());
+    expect(hear).toHaveBeenCalled();
+    expect(mockController.showsButtons()).toBe(true);
+  });
+
+  test('are saved in player.json, and are the same after a restart', async () => {
+    await open();
+    await fireEvent.press(buttons());
+    await fireEvent.press(feel());
+    await settle();
+    expect(onDisk()).toMatchObject({ version: 1, feel: false, buttons: true });
+    await restart();
+    expect(checked()).toEqual([true, false]);
+  });
+
+  test('"Feel clicks" turns all taps off and on again, and the sounds stay', async () => {
+    await open();
+    click();
+    expect(impactAsync).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(feel());
+    click();
+    mockController.hear({ type: 'noise', name: 'hold', heard: true, felt: true });
+    expect(impactAsync).toHaveBeenCalledTimes(1);
+    expect(makeNoise.mock.calls).toEqual([['click'], ['click'], ['hold']]);
+
+    await fireEvent.press(feel());
+    click();
+    expect(impactAsync).toHaveBeenCalledTimes(2);
+  });
+
+  test('"Feel clicks" off holds from the start of a page, before this screen is opened', async () => {
+    disk.files.set(
+      'player.json',
+      JSON.stringify({ version: 1, site: null, player: null, feel: false, buttons: false }),
+    );
+    await mockController.fromApp();
+    click();
+    expect(impactAsync).not.toHaveBeenCalled();
+    expect(makeNoise).toHaveBeenCalledTimes(1);
   });
 });

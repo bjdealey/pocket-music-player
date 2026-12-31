@@ -28,6 +28,16 @@ export type AddOptions = { signal: AbortSignal; onProgress(done: number, all: nu
 /** After how many files library.json is written while adding. */
 const BATCH = 20;
 
+/** Gives a function that does the work given to it one piece after another. */
+function turns() {
+  let last: Promise<unknown> = Promise.resolve();
+  return <T>(work: () => Promise<T>): Promise<T> => {
+    const done = last.then(work);
+    last = done.catch(() => {});
+    return done;
+  };
+}
+
 /** The app uses one, `library`, so that the songs are in one place. */
 export function createLibrary(store: Store) {
   /** Every song in the library, those not yet stored too. Replaced, never changed in place. */
@@ -36,11 +46,19 @@ export function createLibrary(store: Store) {
   let told = all;
   const listeners = new Set<() => void>();
   let cutShort = false;
+  /** While files are added: each write of library.json then says so. */
+  let adding = false;
   /** Whether library.json and music/ have been read: until then nothing may be written over them. */
   let loading: Promise<boolean> | undefined;
   let read = false;
   let cleared = false;
-  let last: Promise<unknown> = Promise.resolve();
+  /** Adding and removing take turns. */
+  const inTurn = turns();
+  /**
+   * A change to a stored song and the saving of a removal take turns too. A change does not wait for
+   * adding.
+   */
+  const inEdit = turns();
 
   function tell(): void {
     if (told === all) return;
@@ -79,7 +97,7 @@ export function createLibrary(store: Store) {
    * False if library.json could not be written, which is reported. With `orNothing`, the next start
    * then doesn't find these songs either.
    */
-  async function save(adding: boolean, songs = all, orNothing = false): Promise<boolean> {
+  async function save(songs = all, orNothing = false): Promise<boolean> {
     const { ok } = await store.save('library', { version: 1, songs, adding }, { orNothing });
     // While adding, the songs are there all the same, and the next save has them.
     if (!ok) reportProblem({ code: 'write-failed', format: 'json' });
@@ -92,6 +110,20 @@ export function createLibrary(store: Store) {
     return { skipped: outOfRoom() ? 'noSpace' : 'cantRead' };
   }
 
+  /** Changes one stored song. `change` gives none where there is nothing to change. */
+  async function amend(id: SongId, change: (song: StoredSong) => StoredSong | null): Promise<void> {
+    // Nothing may be written over a library that isn't read.
+    if (!(await load([]))) return;
+    await inEdit(async () => {
+      const song = all.find((one) => one.id === id);
+      const next = song && change(song);
+      if (!next) return;
+      all = all.map((one) => (one === song ? next : one));
+      await save();
+      tell();
+    });
+  }
+
   async function addAll(
     files: readonly PickedFile[],
     { signal, onProgress }: AddOptions,
@@ -100,7 +132,8 @@ export function createLibrary(store: Store) {
     const result: AddResult = { added: [], skipped: [], cancelled: false };
     // No file comes into music/ before the phone has it that adding goes on: by a library.json
     // that says otherwise, the next start would delete the file.
-    const marked = loaded && (await save(true));
+    adding = true;
+    const marked = loaded && (await save());
 
     for (const [index, file] of files.entries()) {
       if (signal.aborted) {
@@ -119,39 +152,37 @@ export function createLibrary(store: Store) {
       const done = index + 1;
       onProgress(done, files.length);
       if (marked && done % BATCH === 0 && done < files.length) {
-        await save(true);
+        await save();
         tell();
       }
     }
 
-    if (loaded) await save(false);
+    adding = false;
+    if (loaded) await save();
     tell();
     return result;
   }
 
   async function removeNow(ids: ReadonlySet<SongId>): Promise<boolean> {
     if (!(await load([]))) return false;
-    const gone = all.filter(({ id }) => ids.has(id));
-    if (gone.length === 0) return true;
-    const left = all.filter(({ id }) => !ids.has(id));
-    // First: from here on a start deletes these files, and before it they are all still songs.
-    if (!(await save(false, left, true))) return false;
-    all = left;
-    // Before the files go, so that the music lets go of them.
-    tell();
-    for (const { file } of gone) {
-      const copy = new File(Paths.document, file);
-      discardFile(copy.uri, kindIn(copy.name));
-    }
-    discardUnusedCovers(all);
-    return true;
-  }
-
-  /** Adding and removing take turns. */
-  function inTurn<T>(work: () => Promise<T>): Promise<T> {
-    const done = last.then(work);
-    last = done.catch(() => {});
-    return done;
+    // No song is changed from here to the end: a save for that would still have the removed songs,
+    // and of two saves that wait only the newer one is written.
+    return inEdit(async () => {
+      const gone = all.filter(({ id }) => ids.has(id));
+      if (gone.length === 0) return true;
+      const left = all.filter(({ id }) => !ids.has(id));
+      // First: from here on a start deletes these files, and before it they are all still songs.
+      if (!(await save(left, true))) return false;
+      all = left;
+      // Before the files go, so that the music lets go of them.
+      tell();
+      for (const { file } of gone) {
+        const copy = new File(Paths.document, file);
+        discardFile(copy.uri, kindIn(copy.name));
+      }
+      discardUnusedCovers(all);
+      return true;
+    });
   }
 
   return {
@@ -189,6 +220,27 @@ export function createLibrary(store: Store) {
     remove(ids: ReadonlySet<SongId>): Promise<boolean> {
       return inTurn(() => removeNow(ids));
     },
+
+    /** For a song that couldn't be played (spec R4.7). One that isn't in the library is left. */
+    markUnplayable: (id: SongId): Promise<void> =>
+      amend(id, (song) => (song.unplayable ? null : { ...song, unplayable: true })),
+
+    /** For a song that plays: a mark that it had goes. */
+    markPlayable: (id: SongId): Promise<void> =>
+      amend(id, (song) => {
+        if (!song.unplayable) return null;
+        const unmarked = { ...song };
+        delete unmarked.unplayable;
+        return unmarked;
+      }),
+
+    /** `seconds` is the length the phone's player has. It counts from more than a second off. */
+    correctSeconds: (id: SongId, seconds: number): Promise<void> =>
+      amend(id, (song) =>
+        Number.isFinite(seconds) && seconds > 0 && Math.abs(seconds - song.seconds) > 1
+          ? { ...song, seconds }
+          : null,
+      ),
 
     subscribe(hear: () => void): () => void {
       listeners.add(hear);
