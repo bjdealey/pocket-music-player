@@ -53,6 +53,13 @@ export function idsOf(songs) {
   });
 }
 
+/** The songs of the library that is shown, by their IDs. */
+export function songsById() {
+  const { albumOrder } = library;
+  const ids = idsOf(albumOrder);
+  return new Map(albumOrder.map((song, n) => [ids[n], song]));
+}
+
 /** The message about the queue, without its number, or none if the music goes on as it did. */
 function news(before, after, { seeking, found }) {
   const was = before.queue;

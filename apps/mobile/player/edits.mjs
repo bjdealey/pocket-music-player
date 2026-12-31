@@ -100,8 +100,8 @@ export default [
   {
     file: 'index.html',
     find: '<script type="module">',
-    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';\n  import { watch } from './playing.js';\n  import { takeNow } from './following.js';",
-    why: 'the app is heard, and told the invented songs and what plays, by modules of ours, made anew at each start',
+    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';\n  import { watch } from './playing.js';\n  import { takeNow } from './following.js';\n  import { keepSaved, restore } from './saved.js';",
+    why: 'the app is heard, and told the invented songs, what plays and what is to be kept, by modules of ours, made anew at each start',
   },
   {
     file: 'library.js',
@@ -112,8 +112,8 @@ export default [
   {
     file: 'index.html',
     find: 'if (CLIENT_ID && !before) connectSpotify();',
-    put: 'globalThis.host = { ipod, act, down, up, turnWheel, rotate, kept };\n  if (!before) takeNow();',
-    why: 'the running player is handed to the bridge, where Spotify would start, and at the first start takes over what the app plays',
+    put: 'globalThis.host = { ipod, act, down, up, turnWheel, rotate, kept };\n  if (!before) {\n    restore();\n    takeNow();\n  }\n  keepSaved();',
+    why: 'the running player is handed to the bridge, where Spotify would start. At the first start it gets back what was kept, and takes over what the app plays',
   },
   {
     file: 'index.html',
@@ -175,6 +175,19 @@ export default [
     find: 'function powerOff(ipod) {',
     put: 'export function powerOff(ipod) {',
     why: 'the player is switched off when the app has paused for the Sleep Timer',
+  },
+
+  {
+    file: 'ipod.js',
+    find: 'const valuesOf = (ipod, key) =>',
+    put: 'export const valuesOf = (ipod, key) =>',
+    why: 'a saved setting is put back only where it still has that value',
+  },
+  {
+    file: 'ipod.js',
+    find: 'const menuChoices = (version) =>',
+    put: 'export const menuChoices = (version) =>',
+    why: 'a saved row of the main menu is put back only where the menu still offers it',
   },
 
   // The app has no Spotify.
