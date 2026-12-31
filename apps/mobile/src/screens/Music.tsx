@@ -15,6 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { library } from '../library/library';
 import { sizeText } from '../library/size';
 import { About, BuildEnds } from './About';
+import { Adding, addMusic, closeCutShort, useAdding, useCutShort } from './Adding';
+import { Button } from './Button';
 import { COLORS } from './colors';
 
 /** Without case and accents, for search. */
@@ -49,6 +51,9 @@ export function Music() {
   const wanted = fold(query.trim());
   const found = wanted ? rows.filter((row) => row.looked.some((t) => t.includes(wanted))) : rows;
   const own = songs.length > 0;
+  const { step } = useAdding();
+  const covered = step === 'adding' || step === 'done';
+  const cutShort = useCutShort();
 
   useEffect(() => {
     void library.start().then(() => setRead(library.isRead()));
@@ -64,6 +69,25 @@ export function Music() {
         Your music
       </Text>
       <BuildEnds />
+      {cutShort && (
+        <View style={styles.cutShort}>
+          <Text style={text}>
+            Adding music was cut short when the app closed. What was added before that is here.
+          </Text>
+          <Button
+            label="Close"
+            accessibilityLabel="Close the note that adding was cut short"
+            onPress={closeCutShort}
+          />
+        </View>
+      )}
+      <Button
+        label="Add files"
+        disabled={step === 'picking'}
+        onPress={() => void addMusic()}
+        testID="add-files"
+      />
+      {step === 'failed' && <Text style={text}>The files couldn’t be added. Try again.</Text>}
       {own && (
         <>
           <Text style={subtle}>{spaceText(songs)}</Text>
@@ -84,43 +108,51 @@ export function Music() {
   );
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} testID="music">
-      <Pressable
-        accessibilityRole="button"
-        onPress={close}
-        style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-        testID="close-music"
+    <View style={styles.fill}>
+      <SafeAreaView
+        accessibilityElementsHidden={covered}
+        importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}
+        style={[styles.fill, { backgroundColor: colors.background }]}
+        testID="music"
       >
-        <Text style={text}>Back to player</Text>
-      </Pressable>
-      <FlatList
-        data={found}
-        keyExtractor={({ song }) => song.id}
-        ListHeaderComponent={header}
-        ListFooterComponent={<About />}
-        ListEmptyComponent={
-          own ? (
-            <Text style={[subtle, styles.note]}>No songs found</Text>
-          ) : read ? (
-            <Text style={[text, styles.note]}>
-              You haven’t added any music yet. The invented songs play until you add some.
-            </Text>
-          ) : undefined
-        }
-        renderItem={({ item: { song, artist } }) => (
-          <View accessible style={styles.row} testID="song-row">
-            <Text style={text} testID="song-title">
-              {song.title}
-            </Text>
-            <Text style={subtle}>{artist}</Text>
-            {song.unplayable && <Text style={subtle}>Can&apos;t be played</Text>}
-          </View>
-        )}
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-      />
-    </SafeAreaView>
+        <Pressable
+          accessibilityRole="button"
+          onPress={close}
+          style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+          testID="close-music"
+        >
+          <Text style={text}>Back to player</Text>
+        </Pressable>
+        <FlatList
+          data={found}
+          keyExtractor={({ song }) => song.id}
+          ListHeaderComponent={header}
+          ListFooterComponent={<About />}
+          ListEmptyComponent={
+            own ? (
+              <Text style={[subtle, styles.note]}>No songs found</Text>
+            ) : read ? (
+              <Text style={[text, styles.note]}>
+                You haven’t added any music yet. The invented songs play until you add some.
+              </Text>
+            ) : undefined
+          }
+          renderItem={({ item: { song, artist } }) => (
+            <View accessible style={styles.row} testID="song-row">
+              <Text style={text} testID="song-title">
+                {song.title}
+              </Text>
+              <Text style={subtle}>{artist}</Text>
+              {song.unplayable && <Text style={subtle}>Can&apos;t be played</Text>}
+            </View>
+          )}
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+        />
+      </SafeAreaView>
+      <Adding />
+    </View>
   );
 }
 
@@ -146,5 +178,6 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   note: { paddingHorizontal: 16 },
+  cutShort: { gap: 8 },
   row: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
 });

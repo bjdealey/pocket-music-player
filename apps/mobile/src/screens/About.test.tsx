@@ -7,6 +7,10 @@ import { contrast } from './contrast';
 import { Music } from './Music';
 
 let mockSongs: readonly StoredSong[] = [];
+// The screen has "Add files" too (Adding.tsx), which these tests leave alone.
+jest.mock('expo-file-system', () => jest.requireActual('../library/fakeFiles'));
+jest.mock('../library/pick', () => ({ pickFiles: jest.fn() }));
+jest.mock('../report', () => ({ reportProblem: jest.fn() }));
 jest.mock('../library/library', () => ({
   library: {
     start: () => Promise.resolve(),
