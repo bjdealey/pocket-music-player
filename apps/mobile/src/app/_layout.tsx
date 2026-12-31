@@ -11,9 +11,15 @@ startReport();
 void library.start();
 
 const screenOptions = { title: productName };
+// The player fills the room between the system bars.
+const playerOptions = { headerShown: false };
 
 function Layout() {
-  return <Stack screenOptions={screenOptions} />;
+  return (
+    <Stack screenOptions={screenOptions}>
+      <Stack.Screen name="index" options={playerOptions} />
+    </Stack>
+  );
 }
 
 export default Sentry.wrap(Layout);

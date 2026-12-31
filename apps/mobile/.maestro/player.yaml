@@ -1,14 +1,15 @@
-# screens: home
+# screens: player
 appId: 'com.bjdealey.pocketmusicplayer'
 tags:
   - smoke
 ---
 - launchApp:
     clearState: true
+# The app has read its page, and the page's software runs.
 - extendedWaitUntil:
     visible:
-      id: home
+      id: player-ready
     timeout: 60000
 - assertVisible:
-    id: home
-- takeScreenshot: home
+    id: player
+- takeScreenshot: player
