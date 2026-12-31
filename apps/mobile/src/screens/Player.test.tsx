@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 import * as Sentry from '@sentry/react-native';
-import { act, isHiddenFromAccessibility, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  isHiddenFromAccessibility,
+  render,
+  screen,
+} from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,6 +14,7 @@ import { createElement } from 'react';
 import { Linking, useColorScheme } from 'react-native';
 import type { WebViewProps } from 'react-native-webview';
 import { readPage } from '../page/boot';
+import { contrast } from './contrast';
 import { Player } from './Player';
 
 jest.mock('../page/boot', () => ({ readPage: jest.fn() }));
@@ -18,6 +25,13 @@ jest.mock('@sentry/react-native', () => ({
   captureMessage: jest.fn(),
 }));
 jest.mock('../factory/report', () => ({ startReport: jest.fn() }));
+// The routes' layout starts the library, and the route /music lists it.
+jest.mock('../library/library', () => {
+  // As the real one: the same array until the library changes.
+  const songs: unknown[] = [];
+  const library = { start: async () => {}, isRead: () => true, subscribe: () => () => {} };
+  return { library: { ...library, songs: () => songs } };
+});
 
 /** The props of the web view as the screen last rendered it. */
 const mockWebView = jest.fn<(props: WebViewProps) => void>();
@@ -127,6 +141,55 @@ describe('the screen', () => {
     expect(screen.getByTestId('player')).toBeTruthy();
     const headers = screen.container.queryAll(({ type }) => type === 'RNSScreenStackHeaderConfig');
     expect(headers.map(({ props }) => props.hidden)).toEqual([true]);
+  });
+});
+
+describe('"Your music"', () => {
+  const button = () => screen.getByRole('button', { name: 'Your music' });
+
+  test('is a button below the player', async () => {
+    await show();
+    await post(message('ready'));
+    const [player, below] = screen.getByTestId('player').children;
+    expect(player).toContainElement(
+      screen.getByTestId('web-view', { includeHiddenElements: true }),
+    );
+    expect(below).toBe(button());
+    expect(button()).toBe(screen.getByTestId('open-music'));
+    expect(isHiddenFromAccessibility(button())).toBe(false);
+  });
+
+  test('is 48 high, and its text can grow', async () => {
+    await show();
+    expect(flat(button().props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flat(button().props.style).height).toBeUndefined();
+    expect(screen.getByText('Your music').props.numberOfLines).toBeUndefined();
+  });
+
+  test.each(['light', 'dark'] as const)('stands out in %s mode', async (scheme) => {
+    jest.mocked(useColorScheme).mockReturnValue(scheme);
+    await show();
+    const { color } = flat(screen.getByText('Your music').props.style);
+    const behind = flat(button().props.style).backgroundColor;
+    expect(contrast(color, behind)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test('opens the route /music, and the screen leads back to the player', async () => {
+    const router = await renderRouter(join(__dirname, '..', 'app'));
+    await fireEvent.press(button());
+    expect(router.getPathname()).toBe('/music');
+    expect(screen.getByTestId('music')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to player' }));
+    expect(router.getPathname()).toBe('/');
+    expect(screen.queryByTestId('music')).toBeNull();
+    expect(screen.getByTestId('player')).toBeTruthy();
+  });
+
+  test('the route /music, opened by itself, leads to the player too', async () => {
+    const router = await renderRouter(join(__dirname, '..', 'app'), { initialUrl: '/music' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to player' }));
+    expect(router.getPathname()).toBe('/');
+    expect(screen.getByTestId('player')).toBeTruthy();
   });
 });
 

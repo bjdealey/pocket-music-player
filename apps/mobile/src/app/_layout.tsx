@@ -11,13 +11,15 @@ startReport();
 void library.start();
 
 const screenOptions = { title: productName };
-// The player fills the room between the system bars.
-const playerOptions = { headerShown: false };
+// The player fills the room between the system bars. "Your music" has a way back of its own,
+// which wraps at any text size, as a system header does not.
+const ownHeader = { headerShown: false };
 
 function Layout() {
   return (
     <Stack screenOptions={screenOptions}>
-      <Stack.Screen name="index" options={playerOptions} />
+      <Stack.Screen name="index" options={ownHeader} />
+      <Stack.Screen name="music" options={ownHeader} />
     </Stack>
   );
 }
