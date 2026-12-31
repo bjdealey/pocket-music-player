@@ -6,12 +6,21 @@
 // (PlayerFailed.tsx).
 import { readFromPage, type ToPage } from '@pocket-music-player/shared';
 import { setStringAsync } from 'expo-clipboard';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  BackHandler,
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { createBack } from '../page/back';
 import { readPage, withData } from '../page/boot';
 import { controller } from '../page/controller';
 import { hearScript } from '../page/json';
@@ -120,6 +129,23 @@ export function Player() {
     web.current?.injectJavaScript(hearScript(message));
   }, []);
 
+  // Android's Back is the player's while it is in front and its page runs. Until then, on another
+  // screen and once the player can't start, it is the system's.
+  const [back] = useState(() => createBack(send));
+  useFocusEffect(
+    useCallback(() => {
+      if (!ready) return;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        back.press();
+        return true;
+      });
+      return () => {
+        subscription.remove();
+        back.stop();
+      };
+    }, [ready, back]),
+  );
+
   function hear(page: number, { nativeEvent }: WebViewMessageEvent) {
     // What a page before this one still says is dropped.
     if (!watch.current?.has(page)) return;
@@ -149,6 +175,7 @@ export function Player() {
       }
       controller.hear(message);
       sensors.current?.hear(message);
+      back.hear(message);
     }
   }
 

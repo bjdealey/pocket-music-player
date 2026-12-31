@@ -88,7 +88,8 @@ export type ToPage =
   | { type: 'active'; active: boolean }
   | { type: 'library'; library: PageLibrary }
   | { type: 'cover'; ask: number; data: string | null }
-  | { type: 'press'; button: Button; down: boolean }
+  // `back`: the press is Android's Back, which on the main menu the page answers with `atHome`.
+  | { type: 'press'; button: Button; down: boolean; back?: boolean }
   | { type: 'turn'; rows: number }
   | { type: 'volume'; steps: number }
   | { type: 'motion'; alpha: number; beta: number; gamma: number; at: number }
@@ -420,7 +421,7 @@ const TO_PAGE: Checks<ToPage> = {
     }),
   }),
   cover: object({ ask: seq, data: orNull(picture) }),
-  press: object({ button: oneOf(...BUTTONS), down: flag }),
+  press: object({ button: oneOf(...BUTTONS), down: flag, back: optional(flag) }),
   turn: object({ rows: turned }),
   volume: object({ steps: turned }),
   motion: object({ alpha: angle, beta: angle, gamma: angle, at: time }),

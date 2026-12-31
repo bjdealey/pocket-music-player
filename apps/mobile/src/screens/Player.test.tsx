@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import type { FromApp, SongId } from '@pocket-music-player/shared';
 import * as Sentry from '@sentry/react-native';
 import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
@@ -6,9 +6,10 @@ import { setStringAsync } from 'expo-clipboard';
 import { renderRouter } from 'expo-router/testing-library';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AppState, type AppStateStatus, Linking, useColorScheme } from 'react-native';
+import { AppState, type AppStateStatus, BackHandler, Linking, useColorScheme } from 'react-native';
 import type { WebViewProps } from 'react-native-webview';
 import { readPage, withData } from '../page/boot';
+import { hearScript } from '../page/json';
 import { contrast } from './contrast';
 import { Player } from './Player';
 
@@ -356,6 +357,107 @@ describe('player-ready', () => {
     expect(screen.queryByTestId('player-ready')).toBeNull();
     await post(message('ready'));
     expect(screen.getByTestId('player-ready').type).toBe('View');
+  });
+});
+
+describe('Android’s Back', () => {
+  /** Who listens for Back, in the order in which each began to. */
+  let listeners: (() => boolean | null | undefined)[];
+  let exitApp: jest.Spied<typeof BackHandler.exitApp>;
+
+  beforeEach(() => {
+    listeners = [];
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_, listener) => {
+      const heard = () => listener({} as never);
+      listeners.push(heard);
+      return { remove: () => void (listeners = listeners.filter((other) => other !== heard)) };
+    });
+    exitApp = jest.spyOn(BackHandler, 'exitApp').mockImplementation(() => {});
+    AppState.currentState = 'active';
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  /** As React Native does: the last to listen first, and if none takes it, the system's own. */
+  const back = () =>
+    act(() => {
+      if (!listeners.toReversed().some((listener) => listener())) BackHandler.exitApp();
+    });
+  const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  const app = () => renderRouter(join(__dirname, '..', 'app'));
+  /** What the page was sent. */
+  const sent = () => mockInject.mock.calls.map(([script]) => script);
+  const pressOfMenu = (down: boolean) =>
+    hearScript({ type: 'press', button: 'menu', down, back: true });
+
+  test('leaves the app as the system does until the page is ready', async () => {
+    await app();
+    await back();
+    expect(exitApp).toHaveBeenCalledTimes(1);
+    expect(sent()).toEqual([]);
+  });
+
+  test('on the player is a press of Menu, down and up', async () => {
+    await app();
+    await post(message('ready'));
+    await back();
+    expect(sent()).toEqual([pressOfMenu(true), pressOfMenu(false)]);
+    await post(message('noise', { name: 'menuDown', heard: true, felt: true }));
+    await pass(5_000);
+    expect(exitApp).not.toHaveBeenCalled();
+  });
+
+  test('on the main menu leaves the app once the page says atHome, and keeps the music', async () => {
+    await app();
+    await post(message('ready'));
+    await back();
+    expect(exitApp).not.toHaveBeenCalled();
+    await post(message('atHome'));
+    expect(exitApp).toHaveBeenCalledTimes(1);
+    expect(mockDisconnect).not.toHaveBeenCalled();
+    expect(screen.getByTestId('web-view', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  test('leaves the app when the page does not answer within a second', async () => {
+    await app();
+    await post(message('ready'));
+    await back();
+    await pass(999);
+    expect(exitApp).not.toHaveBeenCalled();
+    await pass(1);
+    expect(exitApp).toHaveBeenCalledTimes(1);
+  });
+
+  test('on another screen goes back as usual, and waits for the page no more', async () => {
+    const router = await app();
+    await post(message('ready'));
+    await back();
+    // By the app's own way there: a message of the page would itself end the waiting.
+    await act(() => fireEvent.press(screen.getByTestId('open-music')));
+    expect(router.getPathname()).toBe('/music');
+    await pass(5_000);
+    expect(exitApp).not.toHaveBeenCalled();
+    mockInject.mockClear();
+    await back();
+    expect(router.getPathname()).toBe('/');
+    expect(sent()).toEqual([]);
+    expect(exitApp).not.toHaveBeenCalled();
+    // On the player again, it is the player's.
+    await back();
+    expect(sent()).toEqual([pressOfMenu(true), pressOfMenu(false)]);
+  });
+
+  test('leaves the app as the system does once the player can’t start', async () => {
+    await app();
+    await post(message('ready'));
+    await act(() => webView().onRenderProcessGone?.({ nativeEvent: {} } as never));
+    await act(() => webView().onRenderProcessGone?.({ nativeEvent: {} } as never));
+    mockInject.mockClear();
+    await back();
+    expect(exitApp).toHaveBeenCalledTimes(1);
+    expect(sent()).toEqual([]);
   });
 });
 
