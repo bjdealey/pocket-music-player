@@ -95,8 +95,35 @@ async function settle<T>({ file, old, parse }: Kind<T>) {
   return answer(null);
 }
 
-/** Throws what the file system throws, such as for a full disk. */
-async function replace({ file, old }: Kind<unknown>, text: string): Promise<void> {
+/**
+ * For a save that may not happen later once it has failed: moves <old> back to <file>, if this save
+ * had a <file> to move there, and deletes <file>.new, which the next read would else take. Any other
+ * <old> is from longer ago, and as <file> it would pass for the newest. False if <file>.new is still
+ * what the next read would take.
+ */
+async function takeBack({ file, old }: Kind<unknown>, hadFile: boolean): Promise<boolean> {
+  try {
+    if (old && hadFile && !at(file).exists && at(old).exists) await at(old).move(at(file));
+  } catch {
+    // Without <file>, <old> is read once <file>.new is gone.
+  }
+  try {
+    const next = at(`${file}.new`);
+    if (next.exists) next.delete();
+    return true;
+  } catch {
+    // While <file> is there, it is what is read.
+    return at(file).exists;
+  }
+}
+
+/**
+ * Throws what the file system throws, such as for a full disk. With `orNothing`, what it throws for
+ * is not on the disk either. False if a step failed that could not be taken back: then the new
+ * document is saved, but only as <file>.new.
+ */
+async function replace(kind: Kind<unknown>, text: string, orNothing: boolean): Promise<boolean> {
+  const { file, old } = kind;
   const next = `${file}.new`;
   try {
     await at(next).write(text);
@@ -105,8 +132,16 @@ async function replace({ file, old }: Kind<unknown>, text: string): Promise<void
     if (at(next).exists) at(next).delete();
     throw error;
   }
-  if (old && at(file).exists) await at(file).move(at(old), { overwrite: true });
-  await at(next).move(at(file), { overwrite: true });
+  let hadFile = false;
+  try {
+    hadFile = at(file).exists;
+    if (old && hadFile) await at(file).move(at(old), { overwrite: true });
+    await at(next).move(at(file), { overwrite: true });
+    return true;
+  } catch (error) {
+    if (!orNothing || (await takeBack(kind, hadFile))) throw error;
+    return false;
+  }
 }
 
 /** The app uses one, `documents`, so that its reads and writes take turns. */
@@ -119,15 +154,16 @@ export function createDocuments() {
   }
 
   /** For each file, the save that waits and that a newer one may still take the place of. */
-  const waiting = new Map<Name, { answers: ((saved: Saved) => void)[] }>();
+  const waiting = new Map<Name, { orNothing: boolean; answers: ((saved: Saved) => void)[] }>();
   /** The documents whose folder is known to be ready for a save. */
   const ready = new Set<Name>();
 
-  async function write(name: Name, text: string): Promise<Saved> {
+  async function write(name: Name, text: string, orNothing: boolean): Promise<Saved> {
     try {
       if (!ready.has(name) && !(await settle<unknown>(KINDS[name])).safe) return { ok: false };
-      await replace(KINDS[name], text);
-      ready.add(name);
+      if (await replace(KINDS[name], text, orNothing)) ready.add(name);
+      // The next save must move <file>.new into place before it writes there again.
+      else ready.delete(name);
       return { ok: true };
     } catch {
       // It may have ended between two moves, so the next save looks at the folder again.
@@ -172,17 +208,25 @@ export function createDocuments() {
       });
     },
 
-    /** Of several saves that wait for one file only the newest is written, and answers for all. */
-    save<N extends Name>(name: N, value: Documents[N]): Promise<Saved> {
+    /**
+     * Of several saves that wait for one file only the newest is written, and answers for all.
+     * A save that answers `ok: false` may still be found by the next start, in <file>.new. With
+     * `orNothing` it is not.
+     */
+    save<N extends Name>(name: N, value: Documents[N], { orNothing = false } = {}): Promise<Saved> {
       const text = JSON.stringify(value);
       return new Promise((resolve) => {
-        const job = { answers: [...(waiting.get(name)?.answers.splice(0) ?? []), resolve] };
+        const before = waiting.get(name);
+        const job = {
+          orNothing: orNothing || !!before?.orNothing,
+          answers: [...(before?.answers.splice(0) ?? []), resolve],
+        };
         waiting.set(name, job);
         void inTurn(async () => {
           if (waiting.get(name) === job) waiting.delete(name);
           // None left: a newer save has taken them.
           if (job.answers.length === 0) return;
-          const saved = await write(name, text);
+          const saved = await write(name, text, job.orNothing);
           for (const answer of job.answers) answer(saved);
         });
       });

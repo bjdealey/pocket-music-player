@@ -1,17 +1,20 @@
 // The listener's songs (spec/interfaces.md, "Library in the app"). Adding is written down as it goes,
-// so that a start after a crash knows what to make of the files in music/ (R3.3 and start.ts).
+// and a removal before any file goes, so that a start after a crash knows what to make of the files
+// in music/ (R3.3, R3.10 and start.ts).
 import type { SongId, StoredSong } from '@pocket-music-player/shared';
+import { File, Paths } from 'expo-file-system';
 import { reportProblem } from '../report';
 import {
   addFile,
   discardCopy,
+  discardFile,
   type Outcome,
   outOfRoom,
   type PickedFile,
   type SkipReason,
 } from './add';
 import { documents } from './documents';
-import { clearPicked, putRight, type Store } from './start';
+import { clearPicked, discardUnusedCovers, kindIn, putRight, type Store } from './start';
 
 export type { PickedFile, SkipReason };
 export type AddResult = {
@@ -24,6 +27,16 @@ export type AddOptions = { signal: AbortSignal; onProgress(done: number, all: nu
 
 /** After how many files library.json is written while adding. */
 const BATCH = 20;
+
+/** Gives a function that does the work given to it one piece after another. */
+function turns() {
+  let last: Promise<unknown> = Promise.resolve();
+  return <T>(work: () => Promise<T>): Promise<T> => {
+    const done = last.then(work);
+    last = done.catch(() => {});
+    return done;
+  };
+}
 
 /** The app uses one, `library`, so that the songs are in one place. */
 export function createLibrary(store: Store) {
@@ -39,7 +52,13 @@ export function createLibrary(store: Store) {
   let loading: Promise<boolean> | undefined;
   let read = false;
   let cleared = false;
-  let last: Promise<unknown> = Promise.resolve();
+  /** Adding and removing take turns. */
+  const inTurn = turns();
+  /**
+   * A change to a stored song and the saving of a removal take turns too. A change does not wait for
+   * adding.
+   */
+  const inEdit = turns();
 
   function tell(): void {
     if (told === all) return;
@@ -74,10 +93,13 @@ export function createLibrary(store: Store) {
     return loading;
   }
 
-  /** False if library.json could not be written, which is reported. */
-  async function save(): Promise<boolean> {
-    const { ok } = await store.save('library', { version: 1, songs: all, adding });
-    // The songs are there all the same, and the next save has them.
+  /**
+   * False if library.json could not be written, which is reported. With `orNothing`, the next start
+   * then doesn't find these songs either.
+   */
+  async function save(songs = all, orNothing = false): Promise<boolean> {
+    const { ok } = await store.save('library', { version: 1, songs, adding }, { orNothing });
+    // While adding, the songs are there all the same, and the next save has them.
     if (!ok) reportProblem({ code: 'write-failed', format: 'json' });
     return ok;
   }
@@ -92,12 +114,14 @@ export function createLibrary(store: Store) {
   async function amend(id: SongId, change: (song: StoredSong) => StoredSong | null): Promise<void> {
     // Nothing may be written over a library that isn't read.
     if (!(await load([]))) return;
-    const song = all.find((one) => one.id === id);
-    const next = song && change(song);
-    if (!next) return;
-    all = all.map((one) => (one === song ? next : one));
-    await save();
-    tell();
+    await inEdit(async () => {
+      const song = all.find((one) => one.id === id);
+      const next = song && change(song);
+      if (!next) return;
+      all = all.map((one) => (one === song ? next : one));
+      await save();
+      tell();
+    });
   }
 
   async function addAll(
@@ -139,6 +163,28 @@ export function createLibrary(store: Store) {
     return result;
   }
 
+  async function removeNow(ids: ReadonlySet<SongId>): Promise<boolean> {
+    if (!(await load([]))) return false;
+    // No song is changed from here to the end: a save for that would still have the removed songs,
+    // and of two saves that wait only the newer one is written.
+    return inEdit(async () => {
+      const gone = all.filter(({ id }) => ids.has(id));
+      if (gone.length === 0) return true;
+      const left = all.filter(({ id }) => !ids.has(id));
+      // First: from here on a start deletes these files, and before it they are all still songs.
+      if (!(await save(left, true))) return false;
+      all = left;
+      // Before the files go, so that the music lets go of them.
+      tell();
+      for (const { file } of gone) {
+        const copy = new File(Paths.document, file);
+        discardFile(copy.uri, kindIn(copy.name));
+      }
+      discardUnusedCovers(all);
+      return true;
+    });
+  }
+
   return {
     /**
      * For the app's start. `add` sees to it too, should it come first. It never rejects for a file:
@@ -161,9 +207,18 @@ export function createLibrary(store: Store) {
       // Now, so that the start keeps these files' copies. Once it is this call's turn, a start that
       // has failed by then is tried again.
       void load(files);
-      const done = last.then(async () => addAll(files, options, await load(files)));
-      last = done.catch(() => {});
-      return done;
+      return inTurn(async () => addAll(files, options, await load(files)));
+    },
+
+    /**
+     * Takes these songs out: library.json is written without them, and then their files go, and the
+     * covers that no song left has. Only files of the app's own folder are deleted. It waits for
+     * the adding before it: while library.json says that adding goes on, a start takes a file that
+     * it doesn't know for a song, and would bring a removed one back. False if the library couldn't
+     * be read or written: then nothing is removed.
+     */
+    remove(ids: ReadonlySet<SongId>): Promise<boolean> {
+      return inTurn(() => removeNow(ids));
     },
 
     /** For a song that couldn't be played (spec R4.7). One that isn't in the library is left. */

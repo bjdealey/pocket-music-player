@@ -9,6 +9,7 @@ import {
   topUp,
   windowOf,
   type WindowSize,
+  without,
 } from '@pocket-music-player/shared';
 import { reportProblem } from '../report';
 import { createLockScreen } from './lockScreen';
@@ -47,6 +48,12 @@ export type Player = {
    * for a page that starts again, until the page or the system goes on with the music.
    */
   setSleep(at: number | null): void;
+  /**
+   * These songs were removed: they leave the queue. If the current one goes, the next that is left
+   * takes its place, playing or paused as before. With none left from there on, the first is held
+   * paused, or with Repeat All it goes on.
+   */
+  forget(ids: ReadonlySet<SongId>): void;
   subscribe(hear: (status: PlayerStatus) => void): () => void;
 };
 
@@ -315,14 +322,71 @@ export function createPlayer(
   }
 
   /**
-   * A new window for the same song, at the same place in it, playing or not. It is no act of the
-   * page's or the listener's on the music, so it changes nothing else.
+   * A new window around the place `index` of the queue, at `at` seconds of its song, playing or not.
+   * It is no act of the page's or the listener's on the music, so it changes nothing else.
    */
-  function renew(queue: Held, at: number, playing: boolean): void {
-    makeAnew(queue, placeOf(queue));
+  function renew(queue: Held, index: number, at: number, playing: boolean): void {
+    makeAnew(queue, index);
     seek(at);
     if (playing) playlist.play();
     fit(queue);
+  }
+
+  /** Takes the songs after the current one out of the phone's list, which plays on as it is. */
+  function cut({ list, window }: Held, ids: ReadonlySet<SongId>, index: number): void {
+    for (let i = window.songs.length - 1; i > current; i--) {
+      if (!ids.has(window.songs[i] as SongId)) continue;
+      window.songs.splice(i, 1);
+      playlist.remove(i);
+    }
+    // The current song keeps its index in the window, and its place in the queue may be a new one.
+    window.start = (((index - current) % list.length) + list.length) % list.length;
+  }
+
+  /** The places of `tried` in the queue as it is without these songs, before it is replaced. */
+  function moveTried(list: readonly SongId[], ids: ReadonlySet<SongId>): void {
+    const left = [...tried].filter((place) => !ids.has(list[place] as SongId));
+    tried.clear();
+    for (const place of left) tried.add(without(list, place, ids).index as number);
+  }
+
+  function leaveOut(queue: Held, ids: ReadonlySet<SongId>): void {
+    queue.source = queue.source.filter((id) => !ids.has(id));
+    if (!queue.list.some((id) => ids.has(id))) return;
+    // The page has given up a queue that has ended, so there is nothing to keep it for.
+    if (ended) return drop();
+
+    // The phone may have gone on before it could say so.
+    const state = playlist.state();
+    if (state.index >= 0 && state.index < queue.window.songs.length) {
+      select(state.index);
+      if (seeking === null && !state.loading) {
+        seconds = state.seconds;
+        duration = state.duration;
+      }
+    }
+
+    const place = placeOf(queue);
+    const rest = without(queue.list, place, ids);
+    if (rest.list.length === 0) return drop();
+    const went = ids.has(queue.list[place] as SongId);
+    const goneBefore = queue.window.songs.slice(0, current).some((id) => ids.has(id));
+    const wasAtFront = atFront(queue, current);
+    // With none left from here on it is the first, where the music stops but for Repeat All.
+    if (rest.index === undefined && repeat !== 'all') wanted = false;
+    const index = rest.index ?? 0;
+    moveTried(queue.list, ids);
+    queue.list = rest.list;
+
+    // Songs can't be taken out in front of the one that plays: on iPhone that starts it again from
+    // its beginning. So the list is made anew, at the same place in the song.
+    if (went || goneBefore || wasAtFront) {
+      renew(queue, index, went ? 0 : seconds, wanted);
+    } else {
+      cut(queue, ids, index);
+      fit(queue);
+    }
+    tell(queue);
   }
 
   /** The phone's player may play nothing more, so another takes its place. */
@@ -390,14 +454,14 @@ export function createPlayer(
       if (change.failed === current) return skip(held);
       // The song that failed has been left already. The present one goes on, on a new player.
       replace();
-      renew(held, seconds, wanted);
+      renew(held, placeOf(held), seconds, wanted);
       return tell(held);
     }
     if (inList && state.index !== current) {
       select(state.index);
       // "Previous" has brought the phone to the list's front.
       if (!ended && atFront(held, current)) {
-        renew(held, state.seconds, state.loading ? wanted : state.playing);
+        renew(held, placeOf(held), state.seconds, state.loading ? wanted : state.playing);
       } else {
         fit(held);
       }
@@ -462,6 +526,9 @@ export function createPlayer(
       setTimer(at);
       // With no queue there is nothing to pause.
       if (held && sleep()) tell(held);
+    },
+    forget(ids) {
+      if (held) leaveOut(held, ids);
     },
     subscribe(hear) {
       listeners.add(hear);

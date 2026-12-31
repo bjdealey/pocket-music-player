@@ -1,14 +1,16 @@
-import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import type { SongId, StoredSong } from '@pocket-music-player/shared';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { impactAsync } from 'expo-haptics';
+import { router } from 'expo-router';
 import { createElement } from 'react';
-import { AppState, useColorScheme } from 'react-native';
+import { Alert, type AlertButton, AppState, useColorScheme } from 'react-native';
 import { disk } from '../library/fakeFiles';
 import { type AddResult, library } from '../library/library';
 import { pickFiles } from '../library/pick';
 import type { Controller } from '../page/controller';
 import { createFeel } from '../playback/feel';
+import { failsAsRehearsed } from '../page/rehearsal';
 import { closeAdding } from './Adding';
 import { contrast } from './contrast';
 import { Music } from './Music';
@@ -40,6 +42,7 @@ jest.mock('../library/library', () => ({
     add: jest.fn(),
     start: jest.fn(),
     isRead: () => mockRead,
+    remove: jest.fn(),
     songs: () => mockSongs,
     subscribe: (hear: () => void) => {
       mockListeners.add(hear);
@@ -76,7 +79,9 @@ beforeEach(() => {
   mockListeners.clear();
   disk.reset();
   jest.mocked(library.start).mockResolvedValue(undefined);
+  jest.mocked(library.remove).mockResolvedValue(true);
   jest.mocked(useColorScheme).mockReturnValue('light');
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 });
 
 let made = 0;
@@ -435,6 +440,155 @@ describe('for everyone', () => {
   });
 });
 
+/** The question that was asked last, with its buttons by their texts. */
+function asked() {
+  const [title, message, buttons = [], options] = jest.mocked(Alert.alert).mock.lastCall ?? [];
+  const button = (text: string): AlertButton => {
+    const found = buttons.find((one) => one.text === text);
+    if (!found) throw new Error(`No button ${text}`);
+    return found;
+  };
+  return { title, message, texts: buttons.map(({ text }) => text), button, options };
+}
+
+const answer = (text: string) => act(async () => asked().button(text).onPress?.());
+
+const removed = () => jest.mocked(library.remove).mock.calls.map(([ids]) => [...ids]);
+
+/** The library without these songs, as the screen hears of it. */
+async function leave(...ids: SongId[]) {
+  mockSongs = mockSongs.filter((one) => !ids.includes(one.id));
+  await act(() => mockListeners.forEach((hear) => hear()));
+}
+
+const press = (name: string) => fireEvent.press(screen.getByRole('button', { name }));
+
+describe('removing a song', () => {
+  const SONGS = () => [song({ title: 'First' }), song({ title: 'Second' })];
+  const rowAction = (actionName: string) =>
+    fireEvent(screen.getAllByTestId('song-row')[1]!, 'accessibilityAction', {
+      nativeEvent: { actionName },
+    });
+
+  test('is offered by a button in each row, which is large enough to hit', async () => {
+    await show(SONGS());
+    for (const [index, title] of ['First', 'Second'].entries()) {
+      const row = screen.getAllByTestId('song-row')[index]!;
+      const button = within(row).getByRole('button', { name: `Remove ${title}` });
+      expect(flat(button.props.style).minHeight).toBeGreaterThanOrEqual(48);
+      expect(flat(button.props.style).minWidth).toBeGreaterThanOrEqual(48);
+    }
+  });
+
+  test('is an action of the row for screen readers, which hear the song alone', async () => {
+    await show([song({ title: 'Broken', artist: 'Ann', unplayable: true })]);
+    const { props } = screen.getByTestId('song-row');
+    expect(props.accessible).toBe(true);
+    expect(props.accessibilityLabel).toBe("Broken, Ann, Can't be played");
+    expect(props.accessibilityActions).toEqual([{ name: 'remove', label: 'Remove' }]);
+  });
+
+  test('asks first', async () => {
+    await show(SONGS());
+    await press('Remove Second');
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    expect(asked().title).toBe('Remove “Second”?');
+    expect(asked().message).toMatch(/copy is deleted.*not touched/);
+    expect(asked().texts).toEqual(['Cancel', 'Remove']);
+    expect(asked().button('Cancel').style).toBe('cancel');
+    expect(asked().button('Remove').style).toBe('destructive');
+    expect(removed()).toEqual([]);
+  });
+
+  test('changes nothing with Cancel, or with Android’s Back', async () => {
+    await show(SONGS());
+    await press('Remove Second');
+    await answer('Cancel');
+    expect(removed()).toEqual([]);
+    expect(titles()).toEqual(['First', 'Second']);
+    expect(asked().options).toEqual({ cancelable: true });
+  });
+
+  test('removes that song alone once it is confirmed', async () => {
+    const songs = SONGS();
+    await show(songs);
+    await press('Remove Second');
+    await answer('Remove');
+    expect(removed()).toEqual([[songs[1]!.id]]);
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+  });
+
+  test('by a screen reader’s action asks the same', async () => {
+    const songs = SONGS();
+    await show(songs);
+    await rowAction('remove');
+    expect(asked().title).toBe('Remove “Second”?');
+    expect(removed()).toEqual([]);
+    await answer('Remove');
+    expect(removed()).toEqual([[songs[1]!.id]]);
+  });
+
+  test('is not asked for by another action', async () => {
+    await show(SONGS());
+    await rowAction('activate');
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
+
+  test('that fails is said', async () => {
+    jest.mocked(library.remove).mockResolvedValue(false);
+    await show(SONGS());
+    await press('Remove First');
+    await answer('Remove');
+    expect(asked().title).toBe('Not removed');
+  });
+});
+
+describe('“Remove all”', () => {
+  const SONGS = () => ['One', 'Two', 'Three'].map((title) => song({ title }));
+
+  test('names the number of songs, and asks first', async () => {
+    await show(SONGS());
+    await press('Remove all 3 songs');
+    expect(asked().title).toBe('Remove all 3 songs?');
+    expect(asked().message).toMatch(/copies are deleted.*not touched/);
+    expect(asked().texts).toEqual(['Cancel', 'Remove']);
+    expect(removed()).toEqual([]);
+    await answer('Cancel');
+    expect(removed()).toEqual([]);
+    expect(titles()).toHaveLength(3);
+  });
+
+  test('removes every song, also those that a search hides', async () => {
+    const songs = SONGS();
+    await show(songs);
+    await search('two');
+    await press('Remove all 3 songs');
+    await answer('Remove');
+    expect(removed()).toEqual([songs.map(({ id }) => id)]);
+  });
+
+  test('speaks of one song as one', async () => {
+    await show([song()]);
+    await press('Remove all (1 song)');
+    expect(asked().title).toBe('Remove all (1 song)?');
+  });
+
+  test('is not there without songs', async () => {
+    await show();
+    expect(screen.queryByText(/Remove/)).toBeNull();
+  });
+
+  test('leaves the screen saying that the invented songs play', async () => {
+    const songs = SONGS();
+    await show(songs);
+    await press('Remove all 3 songs');
+    await answer('Remove');
+    await leave(...songs.map(({ id }) => id));
+    expect(screen.getByText(EMPTY)).toBeTruthy();
+    expect(screen.queryByText(/Remove/)).toBeNull();
+  });
+});
+
 /** For every read and save to be done, and the screen to show it. */
 const settle = () => act(() => new Promise<void>((resolve) => setImmediate(resolve)));
 
@@ -534,5 +688,51 @@ describe('the switches', () => {
     click();
     expect(impactAsync).not.toHaveBeenCalled();
     expect(makeNoise).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the row "Rehearse a failed start"', () => {
+  const environment = process.env.EXPO_PUBLIC_ENVIRONMENT;
+  const setEnvironment = (name: string | undefined) => {
+    if (name === undefined) delete process.env.EXPO_PUBLIC_ENVIRONMENT;
+    else process.env.EXPO_PUBLIC_ENVIRONMENT = name;
+  };
+  afterEach(() => setEnvironment(environment));
+
+  const row = () => screen.queryByRole('button', { name: 'Rehearse a failed start' });
+
+  test.each([undefined, '', 'development', 'production', 'Preview'])(
+    'is not in a build whose environment is %p',
+    async (name) => {
+      setEnvironment(name);
+      await show([song()]);
+      expect(row()).toBeNull();
+      expect(screen.queryByText(/rehearse/i)).toBeNull();
+    },
+  );
+
+  test('ends the screen of a preview build, and is 48 high and wide', async () => {
+    setEnvironment('preview');
+    await show([song()]);
+    expect(row()).toBe(screen.getByTestId('rehearse-failed-start'));
+    expect(flat(row()?.props.style).minHeight).toBeGreaterThanOrEqual(48);
+    expect(flat(row()?.props.style).minWidth).toBeGreaterThanOrEqual(48);
+    const texts = screen.container.queryAll(({ type }) => type === 'Text');
+    expect(texts.at(-1)?.props.children).toBe('Rehearse a failed start');
+  });
+
+  test('makes the next two starts fail, and goes to the player', async () => {
+    setEnvironment('preview');
+    const dismiss = jest.spyOn(router, 'dismissTo').mockImplementation(() => {});
+    await show();
+    expect(failsAsRehearsed()).toBe(false);
+    await fireEvent.press(screen.getByTestId('rehearse-failed-start'));
+    expect([failsAsRehearsed(), failsAsRehearsed(), failsAsRehearsed()]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(dismiss.mock.calls).toEqual([['/']]);
+    dismiss.mockRestore();
   });
 });

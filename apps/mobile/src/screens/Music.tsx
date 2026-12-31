@@ -1,9 +1,10 @@
-// "Your music": the listener's songs, with search, and the space they take (spec R3.10), and the
-// app's two switches.
-import { sortKey, type StoredSong } from '@pocket-music-player/shared';
+// "Your music": the listener's songs, with search, the space they take, and removing them, one or
+// all, after a question (spec R3.10), and the app's two switches.
+import { type SongId, sortKey, type StoredSong } from '@pocket-music-player/shared';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
+  Alert,
   FlatList,
   Pressable,
   StyleSheet,
@@ -15,6 +16,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { library } from '../library/library';
 import { sizeText } from '../library/size';
+import { canRehearse, rehearseFailedStart } from '../page/rehearsal';
 import { About, BuildEnds } from './About';
 import { Adding, ADDING_FAILED, addMusic, closeCutShort, useAdding, useCutShort } from './Adding';
 import { Button } from './Button';
@@ -42,6 +44,87 @@ function spaceText(songs: readonly StoredSong[]): string {
 
 // The player lies under this screen, unless the app was opened at this route.
 const close = () => router.dismissTo('/');
+
+async function remove(ids: ReadonlySet<SongId>) {
+  if (!(await library.remove(ids))) {
+    Alert.alert('Not removed', 'The phone could not save the change. Try again.');
+  }
+}
+
+function askToRemove(question: string, message: string, ids: ReadonlySet<SongId>) {
+  Alert.alert(
+    question,
+    message,
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Remove', style: 'destructive', onPress: () => void remove(ids) },
+    ],
+    // So that Android's Back closes it, as Cancel does.
+    { cancelable: true },
+  );
+}
+
+const askToRemoveSong = ({ id, title }: StoredSong) =>
+  askToRemove(
+    `Remove “${title}”?`,
+    'The app’s copy is deleted from this phone. The file you added it from is not touched.',
+    new Set([id]),
+  );
+
+/** How "Remove all" names the songs. */
+const allText = (count: number) =>
+  count === 1 ? 'Remove all (1 song)' : `Remove all ${count} songs`;
+
+const askToRemoveAll = (songs: readonly StoredSong[]) =>
+  askToRemove(
+    `${allText(songs.length)}?`,
+    'The app’s copies are deleted from this phone. The files you added them from are not touched.',
+    new Set(songs.map(({ id }) => id)),
+  );
+
+type Colors = (typeof COLORS)['light'];
+
+const ROW_ACTIONS = [{ name: 'remove', label: 'Remove' }];
+
+/**
+ * A screen reader takes the row for one thing, so Remove is also an action of it: the button inside
+ * can't be reached on its own on iPhone.
+ */
+function SongRow({ song, artist, colors }: { song: StoredSong; artist: string; colors: Colors }) {
+  const unplayable = song.unplayable ? "Can't be played" : undefined;
+  const subtle = [styles.text, { color: colors.subtle }];
+  return (
+    <View
+      accessible
+      accessibilityLabel={[song.title, artist, unplayable].filter(Boolean).join(', ')}
+      accessibilityActions={ROW_ACTIONS}
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === 'remove') askToRemoveSong(song);
+      }}
+      style={styles.row}
+      testID="song-row"
+    >
+      <View style={styles.about}>
+        <Text style={[styles.text, { color: colors.text }]} testID="song-title">
+          {song.title}
+        </Text>
+        <Text style={subtle}>{artist}</Text>
+        {unplayable && <Text style={subtle}>{unplayable}</Text>}
+      </View>
+      <Button
+        label="Remove"
+        accessibilityLabel={`Remove ${song.title}`}
+        onPress={() => askToRemoveSong(song)}
+      />
+    </View>
+  );
+}
+
+/** Of a preview build: the player fails to start, and is shown. */
+function rehearse() {
+  rehearseFailedStart();
+  close();
+}
 
 export function Music() {
   const songs = useSyncExternalStore(library.subscribe, library.songs);
@@ -94,6 +177,7 @@ export function Music() {
       {own && (
         <>
           <Text style={subtle}>{spaceText(songs)}</Text>
+          <Button label={allText(songs.length)} onPress={() => askToRemoveAll(songs)} />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -130,7 +214,20 @@ export function Music() {
           data={found}
           keyExtractor={({ song }) => song.id}
           ListHeaderComponent={header}
-          ListFooterComponent={<About />}
+          ListFooterComponent={
+            <>
+              <About />
+              {canRehearse() && (
+                <View style={styles.rehearsal}>
+                  <Button
+                    label="Rehearse a failed start"
+                    onPress={rehearse}
+                    testID="rehearse-failed-start"
+                  />
+                </View>
+              )}
+            </>
+          }
           ListEmptyComponent={
             own ? (
               <Text style={[subtle, styles.note]}>No songs found</Text>
@@ -141,13 +238,7 @@ export function Music() {
             ) : undefined
           }
           renderItem={({ item: { song, artist } }) => (
-            <View accessible style={styles.row} testID="song-row">
-              <Text style={text} testID="song-title">
-                {song.title}
-              </Text>
-              <Text style={subtle}>{artist}</Text>
-              {song.unplayable && <Text style={subtle}>Can&apos;t be played</Text>}
-            </View>
+            <SongRow song={song} artist={artist} colors={colors} />
           )}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
@@ -182,5 +273,16 @@ const styles = StyleSheet.create({
   },
   note: { paddingHorizontal: 16 },
   cutShort: { gap: 8 },
-  row: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
+  rehearsal: { paddingHorizontal: 16, paddingBottom: 16 },
+  // At large text sizes the button goes under the song, so that no word is broken.
+  row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    minHeight: 48,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 8,
+  },
+  about: { flexGrow: 1, flexShrink: 1, flexBasis: 200 },
 });

@@ -75,6 +75,7 @@ export function createController(parts: Parts): Controller {
     parts.library,
     (next) => post({ type: 'library', library: next }),
     silence,
+    (ids) => player?.forget(ids),
   );
 
   function post(message: ToPage): void {

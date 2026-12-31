@@ -586,6 +586,243 @@ describe('now', () => {
   });
 });
 
+describe('forget, for songs that were removed', () => {
+  const gone = (...numbers: number[]) => new Set(numbers.map(song));
+  const but = (length: number, ...numbers: number[]) =>
+    songs(length).filter((id) => !gone(...numbers).has(id));
+  const urisOf = (ids: readonly SongId[]) => ids.map(lookup);
+
+  /** A queue that plays at `index`, 30 seconds into the song, and what happens from then on. */
+  async function playing(length: number, index: number, start = at()) {
+    const set = setUp(length);
+    set.player.play(1, set.queue, index, start);
+    await set.phone.seeked();
+    set.phone.tick(30);
+    set.phone.calls.length = 0;
+    set.heard.length = 0;
+    return set;
+  }
+
+  test('takes songs ahead out of the phone’s list, and the playing one goes on', async () => {
+    const { phone, player, last, current } = await playing(12, 4);
+
+    player.forget(gone(6, 8));
+
+    // Nothing but these two is touched.
+    expect(phone.calls).toEqual(['remove 8', 'remove 6']);
+    expect(phone.sources).toEqual(urisOf(but(12, 6, 8)));
+    expect(current()).toBe(`file:///music/${song(4)}`);
+    expect(last()).toMatchObject({ seq: 1, index: 4, id: song(4), seconds: 30, playing: true });
+    expect(player.now()?.list).toEqual(but(12, 6, 8));
+    expect(player.now()?.source).toEqual(but(12, 6, 8));
+  });
+
+  test('adds what now comes into the window’s reach', async () => {
+    const { phone, player } = await playing(200, 0);
+    const ahead = Array.from({ length: 35 }, (_, n) => n + 1);
+
+    player.forget(gone(...ahead));
+
+    expect(phone.calls).not.toContain('clear');
+    // Song 0, what was left of the window, and on to 40 ahead.
+    expect(phone.sources).toEqual(urisOf(but(76, ...ahead)));
+  });
+
+  // In front of the playing song the phone's list can't be changed without a break on iPhone.
+  test('makes the list anew at the same place for a song before the playing one', async () => {
+    const { phone, player, last, current } = await playing(12, 4);
+
+    player.forget(gone(1));
+
+    expect(phone.calls).toEqual(['clear', 'skipTo 3', 'seekTo 30', 'play']);
+    expect(phone.sources).toEqual(urisOf(but(12, 1)));
+    expect(current()).toBe(`file:///music/${song(4)}`);
+    expect(last()).toMatchObject({ index: 3, id: song(4), seconds: 30, playing: true });
+  });
+
+  test('keeps a paused song paused when it makes the list anew', async () => {
+    const { phone, player, last } = await playing(12, 4);
+    phone.systemPause();
+    phone.calls.length = 0;
+
+    player.forget(gone(1));
+
+    expect(phone.calls).toEqual(['clear', 'skipTo 3', 'seekTo 30']);
+    expect(last()).toMatchObject({ id: song(4), seconds: 30, playing: false });
+  });
+
+  test('only counts again for a song before the window', async () => {
+    const { phone, player, last, current } = await playing(200, 100);
+
+    player.forget(gone(2, 3));
+
+    expect(phone.calls).toEqual([]);
+    expect(current()).toBe(`file:///music/${song(100)}`);
+    expect(last()).toMatchObject({ index: 98, id: song(100) });
+    phone.finish();
+    expect(last()).toMatchObject({ index: 99, id: song(101) });
+  });
+
+  test('plays the next one that is left when the playing one goes', async () => {
+    const { phone, player, last, current } = await playing(12, 4);
+
+    player.forget(gone(4, 5));
+
+    expect(phone.calls).toEqual(['clear', 'skipTo 4', 'seekTo 0', 'play']);
+    expect(phone.sources).toEqual(urisOf(but(12, 4, 5)));
+    expect(current()).toBe(`file:///music/${song(6)}`);
+    expect(last()).toMatchObject({ index: 4, id: song(6), seconds: 0, playing: true });
+    expect(player.now()?.list).toEqual(but(12, 4, 5));
+  });
+
+  test('holds the next one paused when the paused one goes', async () => {
+    const { phone, player, last, current } = await playing(12, 4);
+    player.move(2, 4, song(4), at(30, false));
+    phone.calls.length = 0;
+
+    player.forget(gone(4));
+
+    expect(phone.calls).not.toContain('play');
+    expect(current()).toBe(`file:///music/${song(5)}`);
+    expect(last()).toMatchObject({ seq: 2, index: 4, id: song(5), playing: false });
+  });
+
+  test('stops the music when the playing one goes and none is left after it', async () => {
+    const { phone, player, last, current } = await playing(5, 3);
+
+    player.forget(gone(3, 4));
+
+    expect(phone.calls).not.toContain('play');
+    expect(phone.state().playing).toBe(false);
+    // Held at the first song, where the page shows the queue too.
+    expect(current()).toBe(`file:///music/${song(0)}`);
+    expect(last()).toMatchObject({ index: 0, id: song(0), seconds: 0, playing: false });
+    // And the listener can go on from there.
+    player.move(2, 1, song(1), at());
+    expect(current()).toBe(`file:///music/${song(1)}`);
+    expect(phone.state().playing).toBe(true);
+  });
+
+  test('goes on with the first song that is left with Repeat All', async () => {
+    const { phone, player, last, current } = await playing(5, 4, at(0, true, 'all'));
+
+    player.forget(gone(0, 4));
+
+    expect(current()).toBe(`file:///music/${song(1)}`);
+    expect(last()).toMatchObject({ index: 0, id: song(1), playing: true });
+    expect(phone.state().playing).toBe(true);
+  });
+
+  test('takes out every round of a removed song with Repeat All', async () => {
+    const { phone, player, current } = await playing(5, 0, at(0, true, 'all'));
+
+    player.forget(gone(2));
+
+    expect(phone.calls).not.toContain('clear');
+    expect(phone.sources).not.toContainEqual(lookup(song(2)));
+    for (const number of [0, 1, 3, 4, 0, 1, 3, 4, 0]) {
+      expect(current()).toBe(`file:///music/${song(number)}`);
+      phone.finish();
+    }
+  });
+
+  test('stops all when every song of the queue goes, also the controls', async () => {
+    const { phone, player, queue } = await playing(3, 1);
+
+    player.forget(new Set(queue.list));
+
+    expect(phone.sources).toEqual([]);
+    expect(phone.state().playing).toBe(false);
+    expect(phone.lockScreen.at(-1)).toBeNull();
+    expect(player.now()).toBeNull();
+  });
+
+  test('asks the phone which song plays, should it have gone on unheard', async () => {
+    const { phone, player, last, current } = await playing(12, 4);
+    phone.finish({ unheard: true });
+
+    player.forget(gone(4));
+
+    expect(current()).toBe(`file:///music/${song(5)}`);
+    expect(last()).toMatchObject({ index: 4, id: song(5), playing: true });
+  });
+
+  // "Previous" on the lock screen would stop there, though the queue has songs before it.
+  test('makes the list anew if the phone has gone back to its front unheard', async () => {
+    const { phone, player, current } = await playing(200, 100);
+    phone.skipTo(0); // Song 90, with 10 to 89 before it in the queue.
+    phone.calls.length = 0;
+
+    player.forget(gone(150));
+
+    expect(phone.calls).toContain('clear');
+    expect(current()).toBe(`file:///music/${song(90)}`);
+    expect(phone.state().index).toBe(10);
+  });
+
+  test('keeps the place that was asked for while the phone seeks', async () => {
+    const { phone, player, last } = await playing(12, 4);
+    phone.slowSeeks = true;
+    player.move(2, 4, song(4), at(90));
+    phone.calls.length = 0;
+
+    player.forget(gone(1));
+
+    expect(phone.calls).toContain('seekTo 90');
+    expect(last()).toMatchObject({ id: song(4), seconds: 90 });
+  });
+
+  test('plays on to the end through the songs that are left, whichever one went', async () => {
+    for (let removed = 0; removed < 6; removed++) {
+      const { phone, player, last, current } = await playing(6, 2);
+
+      player.forget(gone(removed));
+
+      const left = but(6, removed);
+      for (let place = left.indexOf(song(removed === 2 ? 3 : 2)); place < left.length; place++) {
+        expect(current()).toBe(lookup(left[place]!).uri);
+        expect(last()).toMatchObject({ index: place, id: left[place] });
+        phone.finish();
+      }
+      expect(last()).toMatchObject({ index: left.length - 1, ended: true });
+    }
+  });
+
+  test('gives up a queue that had ended and held a removed song', async () => {
+    const { phone, player } = await playing(2, 1);
+    phone.finish();
+
+    player.forget(gone(0));
+
+    expect(phone.sources).toEqual([]);
+    phone.report();
+    expect(player.now()).toBeNull();
+  });
+
+  test('leaves all as it is for songs that the queue doesn’t have, or with no queue', async () => {
+    const { phone, player, heard } = await playing(5, 1);
+
+    player.forget(gone(70));
+    expect(phone.calls).toEqual([]);
+    expect(heard).toEqual([]);
+
+    player.stop(2);
+    phone.calls.length = 0;
+    player.forget(gone(1));
+    expect(phone.calls).toEqual([]);
+    expect(heard).toEqual([]);
+  });
+
+  test('takes them out of the source too, when the queue itself doesn’t have them', () => {
+    const { player, list } = setUp(4);
+    player.play(1, { source: list, list: list.slice(0, 2) }, 0, at());
+
+    player.forget(gone(3));
+
+    expect(player.now()?.source).toEqual(but(4, 3));
+  });
+});
+
 describe('setLoudness', () => {
   test('sets the playlist’s volume, from 0 to 1', () => {
     const { phone, player } = setUp();
