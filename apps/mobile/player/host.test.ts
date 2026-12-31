@@ -49,6 +49,10 @@ function open(body: string, options: Options = {}) {
 }
 
 const ready = { v: 1, type: 'ready' };
+/** What the screen says, sent from `ready` on. */
+const said = (text: string) => ({ v: 1, type: 'said', text });
+/** The main menu of a player that nothing is kept of. */
+const atStart = said('Player, Playlists');
 /** Said at each start of the software, after `ready`. */
 const size = { v: 1, type: 'size', full: false };
 const failed = (reason: string) => ({ v: 1, type: 'failed', reason });
@@ -121,8 +125,16 @@ describe('globalThis.host', () => {
       kept: true,
       hear: false,
       screens: 2,
-      // The new run says its size again.
-      posted: [ready, size, failed('graphics'), size],
+      // The new run says its screen and its size again.
+      posted: [
+        ready,
+        atStart,
+        size,
+        failed('graphics'),
+        said('Player, Music'),
+        size,
+        said('Music, Playlists'),
+      ],
     });
   });
 });
@@ -224,7 +236,7 @@ describe('the data from the app', () => {
 describe('post', () => {
   test('keeps the messages in globalThis.posted in a browser', () => {
     const got = open(POSTED);
-    expect(got).toEqual([ready, size, failed('graphics')]);
+    expect(got).toEqual([ready, atStart, size, failed('graphics')]);
     for (const message of got) expect(readFromPage(JSON.stringify(message))).not.toBeNull();
   });
 
@@ -235,6 +247,7 @@ describe('post', () => {
     expect(got.posted).toBeNull();
     expect(got.sent.map((text: string) => JSON.parse(text))).toEqual([
       ready,
+      atStart,
       size,
       failed('graphics'),
     ]);
@@ -292,7 +305,7 @@ describe('ready', () => {
     );
     expect(JSON.parse(got[0])).toEqual(ready);
     const after = got.slice(1).filter((event: string) => event !== 'drawn');
-    expect(after.map((text: string) => JSON.parse(text))).toEqual([size]);
+    expect(after.map((text: string) => JSON.parse(text))).toEqual([atStart, size]);
   });
 });
 
@@ -300,7 +313,7 @@ describe('failed', () => {
   const PRESS = 'export const createPress = () => ({ push() {}, step: (goal) => goal });';
 
   test("says 'graphics' where there are no 3D graphics, after ready", () => {
-    expect(open(POSTED)).toEqual([ready, size, failed('graphics')]);
+    expect(open(POSTED)).toEqual([ready, atStart, size, failed('graphics')]);
   });
 
   test("says 'script' when one of the site's modules fails", () => {
@@ -346,7 +359,7 @@ describe('failed', () => {
       globalThis.dispatchEvent({ type: 'error' });
       return globalThis.posted;
     `);
-    expect(got).toEqual([ready, size, failed('graphics')]);
+    expect(got).toEqual([ready, atStart, size, failed('graphics')]);
   });
 
   test("says 'script' where the site would load the page again", () => {
@@ -358,7 +371,7 @@ describe('failed', () => {
       return { posted: globalThis.posted, reloads: page.reloads };
     `);
     expect(got).toEqual({
-      posted: [ready, size, failed('graphics'), failed('script')],
+      posted: [ready, atStart, size, failed('graphics'), failed('script')],
       reloads: 0,
     });
   });

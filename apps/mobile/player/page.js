@@ -19,6 +19,8 @@
   };
 
   const said = new Set();
+  /** What the screen said last before `ready`, which the app hears first. */
+  let atStart;
   /** Messages that came up while the app was not in front. */
   const held = [];
 
@@ -32,9 +34,13 @@
 
     /**
      * To the app. A browser has none to send to, and keeps the messages for its tests. While the
-     * app is away, only `save` goes: the rest waits.
+     * app is away, only `save` goes: the rest waits. So does `said` until `ready`.
      */
     post(message) {
+      if (message.type === 'said' && !said.has('ready')) {
+        atStart = message;
+        return;
+      }
       if (page.away && message.type !== 'save') {
         held.push(message);
         return;
@@ -57,6 +63,7 @@
       said.add('ready');
       page.post({ type: 'ready' });
       page.afterReady?.();
+      if (atStart) page.post(atStart);
     },
 
     /** Said once for each reason, without the error: its text could hold a song's name. */
