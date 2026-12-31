@@ -15,7 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { library } from '../library/library';
 import { sizeText } from '../library/size';
 import { About, BuildEnds } from './About';
-import { Adding, addMusic, closeCutShort, useAdding, useCutShort } from './Adding';
+import { Adding, ADDING_FAILED, addMusic, closeCutShort, useAdding, useCutShort } from './Adding';
 import { Button } from './Button';
 import { COLORS } from './colors';
 
@@ -87,7 +87,7 @@ export function Music() {
         onPress={() => void addMusic()}
         testID="add-files"
       />
-      {step === 'failed' && <Text style={text}>The files couldn’t be added. Try again.</Text>}
+      {step === 'failed' && <Text style={text}>{ADDING_FAILED}</Text>}
       {own && (
         <>
           <Text style={subtle}>{spaceText(songs)}</Text>

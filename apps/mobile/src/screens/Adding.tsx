@@ -20,6 +20,9 @@ type State =
 
 const KEEP_AWAKE = 'adding';
 
+/** What "Your music" shows, and a screen reader hears, when the files could not be had or added. */
+export const ADDING_FAILED = 'The files couldn’t be added. Try again.';
+
 const REASONS: Record<SkipReason, string> = {
   notMusic: 'Not an MP3, M4A, FLAC or WAV file',
   alreadyThere: 'Already in your music',
@@ -121,6 +124,12 @@ async function add(files: readonly PickedFile[]): Promise<void> {
   }
 }
 
+// The line comes without the focus moving to it, so it is also said.
+function failed(): void {
+  set({ step: 'failed' });
+  AccessibilityInfo.announceForAccessibility(ADDING_FAILED);
+}
+
 /** "Add files": has them picked and adds them. Nothing while it is already at that. */
 export async function addMusic(): Promise<void> {
   if (state.step !== 'none' && state.step !== 'failed') return;
@@ -131,7 +140,7 @@ export async function addMusic(): Promise<void> {
   } catch {
     // The error's text can hold a file's name, so only a code goes on.
     reportProblem({ code: 'read-failed', format: 'other' });
-    set({ step: 'failed' });
+    failed();
     return;
   }
   if (files.length === 0) {
@@ -142,7 +151,7 @@ export async function addMusic(): Promise<void> {
     await add(files);
   } catch {
     reportProblem({ code: 'write-failed', format: 'other' });
-    set({ step: 'failed' });
+    failed();
   }
 }
 

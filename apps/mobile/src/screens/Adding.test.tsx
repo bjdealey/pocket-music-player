@@ -354,6 +354,20 @@ describe('a screen reader', () => {
     expect(announced()).toEqual(['Adding cancelled. Added 2 songs.']);
   });
 
+  test('hears that the picker failed', async () => {
+    jest.mocked(pickFiles).mockRejectedValue(new Error('secret name.mp3'));
+    await render(createElement(Adding));
+    await start();
+    expect(announced()).toEqual(['The files couldn’t be added. Try again.']);
+  });
+
+  test('hears that the adding failed part of the way', async () => {
+    await begin(25);
+    await progress(3);
+    await call!.fail();
+    expect(announced()).toEqual(['3 of 25 files, 10%', 'The files couldn’t be added. Try again.']);
+  });
+
   test('is kept to this screen', async () => {
     await begin();
     expect(screen.getByTestId('adding').props.accessibilityViewIsModal).toBe(true);
