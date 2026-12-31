@@ -116,21 +116,37 @@ type Kept = Omit<SavedPlayer, 'model' | 'version' | 'savedLists' | 'queue'> & {
   pages: string[];
 };
 
-type Start = { fromApp?: FromApp; model?: number | string };
+/** The phone's time zone, and the date and time at which its page starts. */
+type Phone = { zone: string; date: string };
+
+type Start = { fromApp?: FromApp; model?: number | string; at?: Phone };
 
 /** Starts the built page, runs `body` with the player to hand, and returns what that returns. */
-function run<T>(body: string, { fromApp, model = 5 }: Start = {}): T {
+function run<T>(body: string, { fromApp, model = 5, at }: Start = {}): T {
   const options = fromApp ? { out, fromApp } : { out, stored: JSON.stringify({ model }) };
   const ran = runNode(
     `
-      const { harness, options } = JSON.parse(process.argv[1]);
+      const { harness, options, date } = JSON.parse(process.argv[1]);
+      if (date) {
+        const Real = Date;
+        const shift = Real.parse(date) - Real.now();
+        globalThis.Date = class extends Real {
+          constructor(...parts) {
+            super(...(parts.length ? parts : [Real.now() + shift]));
+          }
+          static now() {
+            return Real.now() + shift;
+          }
+        };
+      }
       const { openPage } = await import(harness);
       const page = await openPage(options);
       ${PLAYER}
       const result = await (async () => { ${body} })();
       process.stdout.write(JSON.stringify({ result, posted: globalThis.posted ?? [] }));
     `,
-    { harness, options },
+    { harness, options, date: at?.date },
+    at && { TZ: at.zone },
   );
   expect(ran.stderr).toBe('');
   const { result, posted } = JSON.parse(ran.stdout) as { result: T; posted: unknown[] };
@@ -228,7 +244,8 @@ describe('save', () => {
         { name: 'Like it', songs: [demo(1)], seed: demo(0) },
       ],
       ratings: [[demo(0), 3]],
-      clocks: [expect.objectContaining({ city: expect.any(String) })],
+      // The first clock keeps the phone's time, and is marked so.
+      clocks: [expect.objectContaining({ city: expect.any(String), isHome: true })],
       main: ['music', 'photos', 'videos', 'extras', 'settings', 'shuffleSongs'],
       music: null,
       queue: null,
@@ -309,6 +326,7 @@ describe('save', () => {
       await sleep(1500);
       return { times, save: lastSave() };
     `);
+    expect(got.save.state.clocks).toEqual([expect.objectContaining({ isHome: true })]);
     expect(got.times).toHaveLength(2);
     expect((got.times[1] as number) - (got.times[0] as number)).toBeGreaterThan(950);
     expect(got.save.state).toMatchObject({ model: 'nano2', volume: 33 });
@@ -622,6 +640,92 @@ describe('the queue at a start without `now`', () => {
   });
 });
 
+describe('the clocks, at another time or in another zone', () => {
+  const summer: Phone = { zone: 'Europe/Berlin', date: '2026-07-10T10:00:00Z' };
+  const winter: Phone = { zone: 'Europe/Berlin', date: '2026-12-10T10:00:00Z' };
+  const away: Phone = { zone: 'America/New_York', date: '2026-12-10T10:00:00Z' };
+  // No city of the site's list is 4.5 hours ahead of London.
+  const unlisted: Phone = { zone: 'Asia/Kabul', date: '2026-07-10T10:00:00Z' };
+
+  const ALARM = { on: true, minutes: 420, sound: 'Late Drive' };
+  const SET_ALARM = `Object.assign(ipod.clocks[0].alarm, ${JSON.stringify(ALARM)});`;
+
+  /** Changes something on the player at this time and place, and returns what it saves. */
+  const saveAt = (at: Phone, change: string) =>
+    run<Save>(`host.act(() => { ${change} }); hidden(); return lastSave();`, { model: 'nano', at });
+
+  type Shown = { clocks: Save['state']['clocks']; shown: string[]; phone: string; save: Save };
+
+  /** Puts a save into a new page: its clocks, the times they show and the phone's own time. */
+  const restoreAt = (at: Phone, { site, state }: Save) =>
+    run<Shown>(
+      `
+        const { timeOn } = await page.module('cities.js');
+        const time = (date) => date.getHours() + ':' + date.getMinutes();
+        const clocks = JSON.parse(JSON.stringify(ipod.clocks));
+        const shown = ipod.clocks.map((clock) => time(timeOn(clock, ipod.now())));
+        hidden();
+        return { clocks, shown, phone: time(new Date()), save: lastSave() };
+      `,
+      { at, fromApp: given({ site, saved: state }, 'nano') },
+    );
+
+  test.each([
+    ['in winter, saved in summer', summer, winter, 'Berlin', 1],
+    ['in another zone', summer, away, 'New York', -5],
+    ["from a city that the site's list does not have", unlisted, winter, 'Berlin', 1],
+  ])('the first clock keeps the phone’s time %s', (_, then, now, city, hours) => {
+    const got = restoreAt(now, saveAt(then, SET_ALARM));
+    expect(got.clocks).toEqual([{ city, hours, isSummer: false, alarm: ALARM }]);
+    expect(got.shown).toEqual([got.phone]);
+    expect(got.save.state.clocks).toEqual([
+      { city, hours, isSummer: false, alarm: ALARM, isHome: true },
+    ]);
+  });
+
+  test('a chosen city and a hand-set Daylight Saving Time stay as saved', () => {
+    const save = saveAt(
+      summer,
+      `
+        ipod.clocks[0].isSummer = false;
+        // The phone's own city, added by hand, is a chosen one too.
+        ipod.clocks = [...ipod.clocks, { ...ipod.clocks[0], isSummer: true, alarm: { ...ipod.clocks[0].alarm } }];
+      `,
+    );
+    const chosen = [
+      expect.objectContaining({ city: 'Berlin', hours: 1, isSummer: false }),
+      expect.objectContaining({ city: 'Berlin', hours: 1, isSummer: true }),
+    ];
+    for (const clock of save.state.clocks) expect(clock).not.toHaveProperty('isHome');
+    expect(restoreAt(away, save).clocks).toEqual(chosen);
+  });
+
+  test("a first clock given another city is the listener's", () => {
+    const save = saveAt(summer, "Object.assign(ipod.clocks[0], { city: 'Tokyo', hours: 9 });");
+    expect(restoreAt(away, save).clocks).toEqual([
+      expect.objectContaining({ city: 'Tokyo', hours: 9, isSummer: true }),
+    ]);
+  });
+
+  test("a hand-set clock of the phone's own city stays, though the site's list lacks it", () => {
+    const save = saveAt(unlisted, `${SET_ALARM} ipod.clocks[0].isSummer = true;`);
+    const got = restoreAt(winter, save);
+    expect(got.clocks).toEqual([{ city: 'Kabul', hours: 4.5, isSummer: true, alarm: ALARM }]);
+    expect(got.save.state.clocks).toEqual(save.state.clocks);
+  });
+
+  test('a first clock stays the phone’s own when the zone changes while the page runs', () => {
+    const save = run<Save>(`process.env.TZ = 'America/New_York'; hidden(); return lastSave();`, {
+      model: 'nano',
+      at: summer,
+    });
+    expect(save.state.clocks).toEqual([expect.objectContaining({ city: 'Berlin', isHome: true })]);
+    expect(restoreAt(away, save).clocks).toEqual([
+      expect.objectContaining({ city: 'New York', hours: -5, isSummer: false }),
+    ]);
+  });
+});
+
 /** Changes all that is kept, as far as the model shown has it, and starts a queue. */
 const MAKE = `
   const songs = library.albumOrder;
@@ -639,6 +743,7 @@ const MAKE = `
     ipod.ratings = new Map([[b, 4], [c, 0]]);
     const alarm = (on) => ({ on, minutes: (new Date().getUTCHours() * 60 + 1200) % 1440, sound: 'Late Drive' });
     ipod.clocks = [
+      ...ipod.clocks,
       { city: 'Tokyo', hours: 9, isSummer: true, alarm: alarm(false) },
       { city: 'Lima', hours: -5, isSummer: false, alarm: { ...alarm(true), rangAt: 3 } },
     ];

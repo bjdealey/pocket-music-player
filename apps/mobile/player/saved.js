@@ -15,6 +15,34 @@ const EVERY_MS = 1000;
 
 // What of the player is kept. The site's own settings have the model, colors, sizes and tuning.
 
+const listedCities = () => Object.values(CITIES).flatMap((region) => region.map(([city]) => city));
+
+/** What of a clock the site takes from the phone for its first one. */
+const fromPhone = ({ city, hours, isSummer }) => `${city} ${hours} ${isSummer}`;
+
+/**
+ * The site's first clock keeps the phone's time until the listener chooses for it. It is known by
+ * itself and by what it was made with, as the phone's zone and summer time change while a page runs.
+ */
+function holdAsHome(clock) {
+  globalThis.page.home = clock && { clock, madeWith: fromPhone(clock) };
+}
+
+/**
+ * The clocks as they are kept, with a mark on the one that is the phone's own, and on one whose city
+ * the site's list lacks: the phone gave that city.
+ */
+function clocksOf(ipod) {
+  const { home } = globalThis.page;
+  const listed = listedCities();
+  return ipod.clocks.map((clock) => {
+    if (clock === home?.clock && fromPhone(clock) === home.madeWith) {
+      return { ...clock, isHome: true };
+    }
+    return listed.includes(clock.city) ? clock : { ...clock, isOwnCity: true };
+  });
+}
+
 function stateOf(ipod) {
   const { queue } = ipod;
   const rated = [...ipod.ratings];
@@ -34,7 +62,7 @@ function stateOf(ipod) {
       ...(seed && { seed: idsOf([seed])[0] }),
     })),
     ratings: rated.map(([, stars], n) => [ratedIds[n], stars]),
-    clocks: ipod.clocks,
+    clocks: clocksOf(ipod),
     main: ipod.main,
     music: ipod.music ?? null,
     // The place in the song is not here: it changes all the time, and the app has it.
@@ -152,10 +180,15 @@ function putRows(ipod, saved) {
 const isWithin = (value, least, most) => Number.isFinite(value) && value >= least && value <= most;
 
 /** A saved clock as the site has them, or none: its city has to be one that a clock can show. */
-function clockFrom(saved, cities, sounds) {
-  const { city, hours, isSummer, alarm } = saved ?? {};
+function clockFrom(saved, listed, sounds) {
+  const isHome = saved?.isHome === true;
+  // The phone's own clock is as the phone has it now, and keeps its alarm.
+  const { city, hours, isSummer } = (isHome ? homeClock() : saved) ?? {};
+  const { alarm } = saved ?? {};
+  const isShown = isHome || saved?.isOwnCity === true || listed.includes(city);
   const isClock =
-    cities.includes(city) &&
+    isShown &&
+    typeof city === 'string' &&
     isWithin(hours, -12, 14) &&
     typeof isSummer === 'boolean' &&
     typeof alarm?.on === 'boolean' &&
@@ -169,13 +202,18 @@ function clockFrom(saved, cities, sounds) {
 }
 
 function putClocks(ipod, saved) {
-  // The first clock can show the phone's own city, which the site's list may not have.
-  const listed = Object.values(CITIES).flat();
-  const cities = [...listed.map(([city]) => city), homeClock().city];
+  const listed = listedCities();
   const sounds = ['Beep', ...library.playlists.map(([name]) => name)];
-  const clocks = saved.clocks.flatMap((clock) => clockFrom(clock, cities, sounds));
+  let home;
+  const clocks = saved.clocks.flatMap((entry) => {
+    const found = clockFrom(entry, listed, sounds);
+    if (entry?.isHome === true) [home] = found;
+    return found;
+  });
   // None at all is the listener's choice. None that is known leaves the site's own.
-  if (clocks.length || !saved.clocks.length) ipod.clocks = clocks;
+  if (!clocks.length && saved.clocks.length) return;
+  ipod.clocks = clocks;
+  holdAsHome(home);
 }
 
 /**
@@ -204,8 +242,10 @@ function queueFrom({ source, list, index }, place, songs) {
 /** Puts on the player what the app gave back, before it takes over what the app plays. */
 export function restore() {
   const { saved, place, now } = globalThis.page.fromApp ?? {};
-  if (!saved) return;
   const { ipod, act } = globalThis.host;
+  // At a first start the site's one clock is the one it made from the phone.
+  holdAsHome(ipod.clocks[0]);
+  if (!saved) return;
   const songs = songsById();
 
   Object.assign(ipod, { volume: saved.volume, brightness: saved.brightness });
