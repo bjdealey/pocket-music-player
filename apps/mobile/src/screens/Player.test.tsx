@@ -30,11 +30,14 @@ const mockConnect = jest.fn<(run: (script: string) => void) => () => void>();
 const mockDisconnect = jest.fn();
 const mockHear = jest.fn();
 const mockFromApp = jest.fn<() => Promise<FromApp>>();
+const mockSwitches = { feel: true, buttons: false };
 jest.mock('../page/controller', () => ({
   controller: {
     fromApp: () => mockFromApp(),
     connect: (run: (script: string) => void) => mockConnect(run),
     hear: (message: unknown) => mockHear(message),
+    // "Your music", which some tests here open, reads them too.
+    switches: { subscribe: () => () => {}, get: () => mockSwitches, load: () => {} },
     showsButtons: () => false,
   },
 }));

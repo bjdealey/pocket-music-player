@@ -23,8 +23,15 @@ jest.mock('../factory/report', () => ({ startReport: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 
 const mockShowsButtons = jest.fn<() => boolean>();
+/** Whoever listens to the switches. */
+const mockHearers = new Set<() => void>();
+const mockSubscribe = (hear: () => void) => {
+  mockHearers.add(hear);
+  return () => mockHearers.delete(hear);
+};
 jest.mock('../page/controller', () => ({
   controller: {
+    switches: { subscribe: (hear: () => void) => mockSubscribe(hear) },
     fromApp: () => Promise.resolve({}),
     connect: () => () => {},
     hear: () => {},
@@ -316,6 +323,15 @@ describe('on the player', () => {
     mockShowsButtons.mockReturnValue(true);
     await show();
     expect(shown()).toBeTruthy();
+  });
+
+  test('come and go as "Show buttons" is switched, while the player is open', async () => {
+    await show();
+    for (const on of [true, false]) {
+      mockShowsButtons.mockReturnValue(on);
+      await act(() => mockHearers.forEach((hear) => hear()));
+      expect(Boolean(shown())).toBe(on);
+    }
   });
 
   test('stay in Fill Screen, clear of the system’s bar', async () => {
