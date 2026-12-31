@@ -15,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { library } from '../library/library';
 import { sizeText } from '../library/size';
+import { canRehearse, rehearseFailedStart } from '../page/rehearsal';
 import { About, BuildEnds } from './About';
 import { Adding, ADDING_FAILED, addMusic, closeCutShort, useAdding, useCutShort } from './Adding';
 import { Button } from './Button';
@@ -42,6 +43,12 @@ function spaceText(songs: readonly StoredSong[]): string {
 
 // The player lies under this screen, unless the app was opened at this route.
 const close = () => router.dismissTo('/');
+
+/** Of a preview build: the player fails to start, and is shown. */
+function rehearse() {
+  rehearseFailedStart();
+  close();
+}
 
 export function Music() {
   const songs = useSyncExternalStore(library.subscribe, library.songs);
@@ -130,7 +137,20 @@ export function Music() {
           data={found}
           keyExtractor={({ song }) => song.id}
           ListHeaderComponent={header}
-          ListFooterComponent={<About />}
+          ListFooterComponent={
+            <>
+              <About />
+              {canRehearse() && (
+                <View style={styles.rehearsal}>
+                  <Button
+                    label="Rehearse a failed start"
+                    onPress={rehearse}
+                    testID="rehearse-failed-start"
+                  />
+                </View>
+              )}
+            </>
+          }
           ListEmptyComponent={
             own ? (
               <Text style={[subtle, styles.note]}>No songs found</Text>
@@ -182,5 +202,6 @@ const styles = StyleSheet.create({
   },
   note: { paddingHorizontal: 16 },
   cutShort: { gap: 8 },
+  rehearsal: { paddingHorizontal: 16, paddingBottom: 16 },
   row: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8 },
 });

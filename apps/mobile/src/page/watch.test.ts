@@ -170,6 +170,40 @@ describe('a page lost in the background', () => {
   });
 });
 
+describe('a restart', () => {
+  test('loads a new page after the player couldn’t start, with the count set back', () => {
+    const { watch, told } = start();
+    watch.lost(1);
+    watch.lost(2);
+    watch.restart();
+    expect(told()).toEqual([2, 'failed', 3]);
+    watch.lost(3);
+    watch.lost(4);
+    expect(told()).toEqual([2, 'failed', 3, 4, 'failed']);
+  });
+
+  test('replaces a page that runs, and gives the new one its 20 seconds', () => {
+    const { watch, told } = start();
+    watch.loading(1);
+    watch.ready(1);
+    watch.restart();
+    expect(told()).toEqual([2]);
+    expect([watch.has(1), watch.has(2)]).toEqual([false, true]);
+    watch.loading(2);
+    pass(20);
+    expect(told()).toEqual([2, 3]);
+  });
+
+  test('leaves no page to be loaded when the app comes back', () => {
+    const { watch, told } = start();
+    leave();
+    watch.lost(1);
+    watch.restart();
+    comeBack();
+    expect(told()).toEqual(['away', 2]);
+  });
+});
+
 describe('a page before', () => {
   test('is not the one that is watched, and what it does changes nothing', () => {
     const { watch, told } = start();
