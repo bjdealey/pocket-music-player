@@ -1,12 +1,13 @@
 // The app's first screen: the player's page in a web view (spec/interfaces.md, "The page"), and below
-// it the way to "Your music". The web view's limits are a security boundary: the page is all it shows,
-// and every message is checked.
+// it the way to "Your music", but in Fill Screen, where the page has the whole screen. The web view's
+// limits are a security boundary: the page is all it shows, and every message is checked.
 import { readFromPage } from '@pocket-music-player/shared';
-import { router } from 'expo-router';
+import { setStringAsync } from 'expo-clipboard';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { readPage } from '../page/boot';
 import { controller } from '../page/controller';
@@ -28,9 +29,19 @@ const openNoWindow = () => {};
 // `navigate`, so that a second press opens no second screen.
 const openMusic = () => router.navigate('/music');
 
+/** In Fill Screen the page goes on under the system's bars and the notch. */
+const NO_EDGES: readonly Edge[] = [];
+
+/** For the player's Copy Values. */
+function copy(text: string) {
+  // The error is not passed on: its text could hold what was to be copied.
+  setStringAsync(text).catch(() => reportProblem({ code: 'write-failed', format: 'other' }));
+}
+
 export function Player() {
   const [page, setPage] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [full, setFull] = useState(false);
   const dropped = useRef(0);
   // Left at its default, the library's type parameter makes every prop of a web view with a ref wrong.
   const web = useRef<WebView<object>>(null);
@@ -59,15 +70,34 @@ export function Player() {
       dropped.current += 1;
       tagPlayer({ dropped: dropped.current });
     } else {
-      if (message.type === 'ready') setReady(true);
+      switch (message.type) {
+        case 'ready':
+          setReady(true);
+          break;
+        case 'size':
+          setFull(message.full);
+          break;
+        case 'yourMusic':
+          openMusic();
+          break;
+        case 'copy':
+          copy(message.text);
+      }
       controller.hear(message);
       sensors.current?.hear(message);
     }
   }
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.background }]} testID="player">
+    <SafeAreaView
+      edges={full ? NO_EDGES : undefined}
+      style={[styles.fill, { backgroundColor: colors.background }]}
+      testID="player"
+    >
       <StatusBar style="auto" />
+      {/* By the screen's own option: the system asks the screen in front, so "Your music" has a
+          status bar over a player that fills the screen. */}
+      <Stack.Screen options={{ statusBarHidden: full }} />
       {/* A screen reader can't use the wheel. It gets native buttons in the page's place. */}
       <View
         style={styles.fill}
@@ -93,18 +123,20 @@ export function Player() {
           />
         )}
       </View>
-      <Pressable
-        accessibilityRole="button"
-        onPress={openMusic}
-        style={({ pressed }) => [
-          styles.button,
-          { backgroundColor: colors.surface },
-          pressed && styles.pressed,
-        ]}
-        testID="open-music"
-      >
-        <Text style={[styles.buttonText, { color: colors.text }]}>Your music</Text>
-      </Pressable>
+      {!full && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={openMusic}
+          style={({ pressed }) => [
+            styles.button,
+            { backgroundColor: colors.surface },
+            pressed && styles.pressed,
+          ]}
+          testID="open-music"
+        >
+          <Text style={[styles.buttonText, { color: colors.text }]}>Your music</Text>
+        </Pressable>
+      )}
       {/* What the smoke flows wait for. It lies over the page and lets every touch through. */}
       {ready && <View testID="player-ready" style={styles.marker} collapsable={false} />}
     </SafeAreaView>
