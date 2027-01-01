@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Platform } from 'react-native';
-import { withData } from './boot';
+import { drawsLightly, withData } from './boot';
 
 const mockFromModule = jest.fn<(asset: unknown) => unknown>();
 jest.mock('expo-asset', () => ({
@@ -188,6 +188,17 @@ describe('the page that a build draws', () => {
     ['a preview build on iOS', 'ios', 'preview'],
   ] as const)('is the page as it was built, in %s', (_, os, name) => {
     expect(apart(pageOf(os, name)).rest).toBe(built);
+  });
+
+  test.each([
+    ['android', 'preview', true],
+    ['android', 'production', false],
+    ['android', undefined, false],
+    ['ios', 'preview', false],
+    ['ios', 'production', false],
+  ] as const)('on %s, a build for %s draws lightly: %s', (os, name, lightly) => {
+    pageOf(os, name);
+    expect(drawsLightly()).toBe(lightly);
   });
 
   test('has what is drawn with less once each, as it is built', () => {

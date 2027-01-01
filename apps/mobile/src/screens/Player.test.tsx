@@ -6,7 +6,14 @@ import { setStringAsync } from 'expo-clipboard';
 import { renderRouter } from 'expo-router/testing-library';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AppState, type AppStateStatus, BackHandler, Linking, useColorScheme } from 'react-native';
+import {
+  AppState,
+  type AppStateStatus,
+  BackHandler,
+  Linking,
+  Platform,
+  useColorScheme,
+} from 'react-native';
 import type { WebViewProps } from 'react-native-webview';
 import { readPage, withData } from '../page/boot';
 import { hearScript } from '../page/json';
@@ -327,6 +334,95 @@ describe('the player’s row "Your Music"', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Back to player' }));
     expect(router.getPathname()).toBe('/');
     expect(screen.queryByTestId('music')).toBeNull();
+  });
+});
+
+// GitHub's emulator, without a graphics chip, can take over 10 s to draw a frame that has the web
+// view, and Android then closes the app (#156).
+describe('"Your music" in front of the player', () => {
+  const environment = process.env.EXPO_PUBLIC_ENVIRONMENT;
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (environment === undefined) delete process.env.EXPO_PUBLIC_ENVIRONMENT;
+    else process.env.EXPO_PUBLIC_ENVIRONMENT = environment;
+  });
+
+  async function appOn(os: 'android' | 'ios', name: string) {
+    jest.replaceProperty(Platform, 'OS', os);
+    process.env.EXPO_PUBLIC_ENVIRONMENT = name;
+    const router = await renderRouter(join(__dirname, '..', 'app'));
+    await post(message('ready'));
+    return router;
+  }
+
+  /** What holds the web view. */
+  const model = () => screen.getByTestId('model', { includeHiddenElements: true });
+  const webViewElement = () => screen.getByTestId('web-view', { includeHiddenElements: true });
+  const button = () => screen.getByTestId('open-music', { includeHiddenElements: true });
+  const back = () => fireEvent.press(screen.getByRole('button', { name: 'Back to player' }));
+  const ways = [
+    ['the button', () => fireEvent.press(button())],
+    ['the player’s row', () => post(message('yourMusic'))],
+  ] as const;
+
+  test.each(ways)(
+    'is not drawn in a preview build on Android, opened by %s, until the player is back',
+    async (_, open) => {
+      const router = await appOn('android', 'preview');
+      const view = webViewElement();
+      expect(flat(model().props.style).opacity).toBeUndefined();
+
+      await open();
+      expect(router.getPathname()).toBe('/music');
+      expect(flat(model().props.style).opacity).toBe(0);
+      // It is the same web view, as large as before: the page is not loaded or laid out anew.
+      expect(model()).toContainElement(view);
+      expect(flat(model().props.style)).toMatchObject({ flex: 1, minHeight: '30%' });
+      expect(flat(model().props.style).display).toBeUndefined();
+
+      await back();
+      expect(router.getPathname()).toBe('/');
+      expect(flat(model().props.style).opacity).toBeUndefined();
+      expect(webViewElement()).toBe(view);
+
+      await open();
+      expect(flat(model().props.style).opacity).toBe(0);
+    },
+  );
+
+  test.each([
+    ['a production build on Android', 'android', 'production'],
+    ['a preview build on iOS', 'ios', 'preview'],
+    ['a production build on iOS', 'ios', 'production'],
+  ] as const)('is drawn as ever in %s', async (_, os, name) => {
+    const router = await appOn(os, name);
+    await fireEvent.press(button());
+    expect(router.getPathname()).toBe('/music');
+    expect(flat(model().props.style).opacity).toBeUndefined();
+  });
+
+  /** A finger comes down on the button and stays, as the start of a tap does. */
+  const touch = () =>
+    act(() => {
+      button().props.onResponderGrant({ nativeEvent: { timestamp: 0 }, persist: () => {} });
+    });
+
+  // Any change of what is on the screen has Android draw a frame, with the web view in it.
+  test('a touch on the button changes nothing in a preview build on Android', async () => {
+    await appOn('android', 'preview');
+    const before = flat(button().props.style);
+    await touch();
+    expect(flat(button().props.style)).toEqual(before);
+  });
+
+  test.each([
+    ['a production build on Android', 'android', 'production'],
+    ['a preview build on iOS', 'ios', 'preview'],
+  ] as const)('a touch on the button shows in %s', async (_, os, name) => {
+    await appOn(os, name);
+    await touch();
+    expect(flat(button().props.style).opacity).toBe(0.6);
   });
 });
 
