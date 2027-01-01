@@ -10,6 +10,7 @@ import {
 } from 'expo-battery';
 import { DeviceMotion, type DeviceMotionMeasurement } from 'expo-sensors';
 import { AccessibilityInfo, AppState } from 'react-native';
+import { type Problem, reportProblem } from '../report';
 import { hearScript } from './json';
 
 export type Sensors = {
@@ -22,6 +23,18 @@ export type Sensors = {
 /** Milliseconds from one tilt to the next: about 60 a second, as a browser tells of it. */
 const EVERY_MS = 16;
 const DEGREES = 180 / Math.PI;
+
+/** What has been reported since the app started: the battery is read again and again. */
+const reported = new Set<Problem['code']>();
+
+/** Reports a call the phone rejected, the first time alone, and goes on with `fallback`. */
+function failed<T>(code: 'battery-failed' | 'motion-failed', fallback: T): T {
+  if (!reported.has(code)) {
+    reported.add(code);
+    reportProblem({ code, format: 'other' });
+  }
+  return fallback;
+}
 
 /** Tilt as the site's settings have it: on until the listener turns it off. */
 function isTiltOn(site: string): boolean {
@@ -79,8 +92,8 @@ export function createSensors(run: (script: string) => void): Sensors {
 
   async function tellBattery(): Promise<void> {
     const [level, state] = await Promise.all([
-      getBatteryLevelAsync().catch(() => -1),
-      getBatteryStateAsync().catch(() => BatteryState.UNKNOWN),
+      getBatteryLevelAsync().catch(() => failed('battery-failed', -1)),
+      getBatteryStateAsync().catch(() => failed('battery-failed', BatteryState.UNKNOWN)),
     ]);
     // -1: the phone doesn't know, and the page keeps what it shows.
     if (level < 0 || stopped || !ready || !inFront) return;
@@ -114,7 +127,7 @@ export function createSensors(run: (script: string) => void): Sensors {
     follow();
   });
   void DeviceMotion.isAvailableAsync()
-    .catch(() => false)
+    .catch(() => failed('motion-failed', false))
     .then((available) => {
       hasSensor = available;
       follow();

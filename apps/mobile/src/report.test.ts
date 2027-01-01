@@ -35,6 +35,15 @@ test('reports a permission question that could not be put', () => {
   expect(sent()).toContain('Problem permission-failed (other)');
 });
 
+test.each(['battery-failed', 'motion-failed'] as const)(
+  'reports a sensor call that failed as %s',
+  (code) => {
+    reportProblem({ code, format: 'other' });
+
+    expect(sent()).toContain(`Problem ${code} (other)`);
+  },
+);
+
 test('reports how many with a problem, and takes nothing but a count for it', () => {
   reportProblem({ code: 'song-unplayable', format: 'flac' }, 3);
   reportProblem({ code: 'song-unplayable', format: 'flac' }, 'My Song' as unknown as number);

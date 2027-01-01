@@ -12,7 +12,10 @@ import {
 import { DeviceMotion, type DeviceMotionMeasurement } from 'expo-sensors';
 import { AccessibilityInfo, AppState, type AppStateStatus } from 'react-native';
 import { runInNewContext } from 'node:vm';
+import { reportProblem } from '../report';
 import { createSensors } from './sensors';
+
+jest.mock('../report', () => ({ reportProblem: jest.fn() }));
 
 jest.mock('expo-sensors', () => ({
   DeviceMotion: {
@@ -296,6 +299,85 @@ describe('battery', () => {
     jest.mocked(getBatteryStateAsync).mockRejectedValue(new Error('unavailable'));
     await start();
     expect(of('battery')).toEqual([{ type: 'battery', level: 0.5, charging: false }]);
+  });
+});
+
+describe('a call that fails', () => {
+  type Answers = {
+    level?: () => Promise<number>;
+    state?: () => Promise<BatteryState>;
+    available?: () => Promise<boolean>;
+  };
+
+  const rejects = () => Promise.reject(new Error('the text of /private/var/error'));
+
+  /**
+   * A start of the app: the modules are loaded anew, so nothing has been reported yet. The phone
+   * answers as given, and otherwise as one with a battery and a motion sensor.
+   */
+  function startApp({
+    level = async () => 0.5,
+    state = async () => BatteryState.UNPLUGGED,
+    available = async () => true,
+  }: Answers) {
+    let found: { create: typeof createSensors; report: typeof reportProblem } | undefined;
+    jest.isolateModules(() => {
+      const phone = jest.requireMock<typeof import('expo-battery')>('expo-battery');
+      jest.mocked(phone.getBatteryLevelAsync).mockImplementation(level);
+      jest.mocked(phone.getBatteryStateAsync).mockImplementation(state);
+      const { DeviceMotion: sensor } =
+        jest.requireMock<typeof import('expo-sensors')>('expo-sensors');
+      jest.mocked(sensor.isAvailableAsync).mockImplementation(available);
+      jest.mocked(sensor.addListener).mockReturnValue({ remove: () => {} });
+      found = {
+        create: jest.requireActual<typeof import('./sensors')>('./sensors').createSensors,
+        report: jest.requireMock<typeof import('../report')>('../report').reportProblem,
+      };
+    });
+    const { create, report } = found!;
+
+    return {
+      /** A screen with a page that starts over and over, so the battery is read each time. */
+      async screen() {
+        const sensors = create(run);
+        for (let times = 0; times < 3; times++) {
+          sensors.hear(ready);
+          await settle();
+        }
+      },
+      reports: () => jest.mocked(report).mock.calls,
+    };
+  }
+
+  test.each([
+    ['the battery’s level', { level: rejects }, 'battery-failed'],
+    ['the battery’s state', { state: rejects }, 'battery-failed'],
+    ['whether there is a motion sensor', { available: rejects }, 'motion-failed'],
+  ])('to tell %s is reported once, without its text', async (_, answers, code) => {
+    const app = startApp(answers);
+    await app.screen();
+    await app.screen();
+    expect(app.reports()).toEqual([[{ code, format: 'other' }]]);
+  });
+
+  test('is reported once for each code, whichever calls fail', async () => {
+    const app = startApp({ level: rejects, state: rejects, available: rejects });
+    await app.screen();
+    await app.screen();
+    expect(app.reports().map(([problem]) => problem.code)).toEqual(
+      expect.arrayContaining(['battery-failed', 'motion-failed']),
+    );
+    expect(app.reports()).toHaveLength(2);
+  });
+
+  test.each([
+    ['doesn’t know its battery’s level', { level: async () => -1 }],
+    ['doesn’t know its battery’s state', { state: async () => BatteryState.UNKNOWN }],
+    ['has no motion sensor', { available: async () => false }],
+  ])('is not what a phone that %s answers: nothing is reported', async (_, answers) => {
+    const app = startApp(answers);
+    await app.screen();
+    expect(app.reports()).toEqual([]);
   });
 });
 

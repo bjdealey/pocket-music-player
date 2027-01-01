@@ -14,6 +14,8 @@ const problemCodes = [
   'song-unplayable',
   'haptics-failed',
   'permission-failed',
+  'battery-failed',
+  'motion-failed',
 ] as const;
 /** Songs, covers, and what is stored. */
 const fileKinds = ['mp3', 'm4a', 'flac', 'wav', 'jpg', 'json', 'other'] as const;
