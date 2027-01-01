@@ -9,7 +9,10 @@ and 2D canvas and take most sizes from the chosen model when they load. The page
 
 ## Decision
 
-A script builds one HTML file from the site's files, with four modules replaced and a short list of edits, each of which must find its place exactly once. It runs in
+A script builds one HTML file from the site's files. It replaces three of the site's modules by the app's own of the same name (`afresh.js`, `sound.js` and
+`spotify.js`), keeping the site's `sound.js` under another name for the tunes' notes, and adds modules that the site hasn't got. It also makes the edits listed in
+`apps/mobile/player/edits.mjs`, each of which must find its place exactly once: 45 edits to 7 of the site's files on 2027-01-01. One of them replaces `loadSongs` in
+`brands.js`, which `spec/interfaces.md` counts as a fourth replaced module. The page runs in
 `react-native-webview`, offline. Modules are loaded from memory as `blob:` addresses, which is how the site itself already changes models.
 
 A trial in Chromium on 2026-12-30 drew three models, changed one into another, and ran a queue from a library of 5,000 songs.
@@ -28,3 +31,6 @@ A trial in Chromium on 2026-12-30 drew three models, changed one into another, a
 - A web view uses more memory. The system may end its process, so the app must be able to start it again: see 0003 and 0004.
 - Phones stop the page in the background, so nothing that must go on may live there.
 - Screen readers get native buttons, since the wheel means nothing to them.
+
+Corrected 2027-01-01: the Decision said "four modules replaced and a short list of edits". Verify's docs check found that the build replaces three of the site's modules
+by name, the fourth being one function changed by an edit, and that the list of edits is not short (#158).
