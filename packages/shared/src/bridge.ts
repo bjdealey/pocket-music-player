@@ -450,6 +450,7 @@ export function readFromPage(json: string): FromPage | null {
   try {
     return json.length > LIMITS.message ? null : read<FromPage>(FROM_PAGE, JSON.parse(json));
   } catch {
+    // A message that is refused. The app counts those, and tags its reports with how many.
     return null;
   }
 }
@@ -459,6 +460,7 @@ export function readToPage(value: unknown): ToPage | null {
   try {
     return read<ToPage>(TO_PAGE, value);
   } catch {
+    // A message that is refused: the page drops it (player/host.js).
     return null;
   }
 }

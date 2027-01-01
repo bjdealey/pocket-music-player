@@ -16,6 +16,10 @@ const problemCodes = [
   'permission-failed',
   'battery-failed',
   'motion-failed',
+  'awake-failed',
+  'add-failed',
+  'accessibility-failed',
+  'settings-unreadable',
 ] as const;
 /** Songs, covers, and what is stored. */
 const fileKinds = ['mp3', 'm4a', 'flac', 'wav', 'jpg', 'json', 'other'] as const;
@@ -38,9 +42,21 @@ function listed(list: readonly string[], word: unknown): string | undefined {
   return list.find((item) => item === word);
 }
 
+/** The problems sent since the app started, by code and kind of file. */
+const sent = new Set<string>();
+
+/**
+ * A problem can repeat, as for each song, and Sentry takes all of one code and kind of file for the
+ * same. So only the first is sent. With a count it is sent each time: its caller has added them up,
+ * and says when to send.
+ */
 export function reportProblem({ code, format }: Problem, count?: number): void {
   const what = listed(problemCodes, code) ?? 'unknown';
   const kind = listed(fileKinds, format) ?? 'other';
+  if (count === undefined) {
+    if (sent.has(`${what} ${kind}`)) return;
+    sent.add(`${what} ${kind}`);
+  }
   Sentry.captureMessage(`Problem ${what} (${kind})`, {
     level: 'error',
     fingerprint: ['problem', what, kind],

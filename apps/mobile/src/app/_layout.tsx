@@ -9,7 +9,8 @@ import { initSentry } from '../sentry';
 
 initSentry();
 startReport();
-// At each start, before a picker can be opened: see library/start.ts.
+// At each start, before a picker can be opened: see library/start.ts. It never rejects for a file:
+// the library reports a start that fails.
 void library.start();
 
 // The player fills the room between the system bars. "Your music" has a way back of its own,

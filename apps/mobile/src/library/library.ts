@@ -33,6 +33,7 @@ function turns() {
   let last: Promise<unknown> = Promise.resolve();
   return <T>(work: () => Promise<T>): Promise<T> => {
     const done = last.then(work);
+    // The caller has `done`, and its failure. This only lets the next turn come.
     last = done.catch(() => {});
     return done;
   };
@@ -206,6 +207,7 @@ export function createLibrary(store: Store) {
     add(files: readonly PickedFile[], options: AddOptions): Promise<AddResult> {
       // Now, so that the start keeps these files' copies. Once it is this call's turn, a start that
       // has failed by then is tried again.
+      // Never rejects: a start that fails is reported, and answers false.
       void load(files);
       return inTurn(async () => addAll(files, options, await load(files)));
     },

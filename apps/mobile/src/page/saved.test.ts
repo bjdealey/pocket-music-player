@@ -348,3 +348,31 @@ describe('the switches of "Your music"', () => {
     expect(await start().saved.read()).toEqual({ site: '{}', ...NOTHING });
   });
 });
+
+describe('a read that fails outright', () => {
+  const store = () => ({
+    read: () => Promise.reject(new Error('the text of /private/var/error')),
+    save: jest.fn<() => Promise<{ ok: true }>>(),
+    unreadable: () => false,
+  });
+
+  test('for the switches of a screen is reported, without its text', async () => {
+    createSaved(store()).switches.load();
+    await settle();
+    expect(jest.mocked(reportProblem).mock.calls).toEqual([
+      [{ code: 'read-failed', format: 'other' }],
+    ]);
+  });
+
+  test('before a switch is turned is reported, and nothing is written over the file', async () => {
+    const failing = store();
+    const { switches } = createSaved(failing);
+    switches.set({ buttons: true });
+    await settle();
+    expect(jest.mocked(reportProblem).mock.calls).toEqual([
+      [{ code: 'read-failed', format: 'other' }],
+    ]);
+    expect(failing.save).not.toHaveBeenCalled();
+    expect(switches.get().buttons).toBe(false);
+  });
+});

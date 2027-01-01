@@ -32,6 +32,7 @@ export function createPlaceKeeper(store: Pick<typeof documents, 'save'>) {
       Math.abs(seconds - kept.seconds) >= SECONDS_APART;
     if (!isDue) return;
     kept = { index, id, seconds };
+    // Never rejects: a save that fails answers `ok: false`.
     void store.save('place', { version: 1, ...kept }).then(({ ok }) => {
       if (ok || reported) return;
       reported = true;

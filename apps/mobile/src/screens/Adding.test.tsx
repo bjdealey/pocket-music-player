@@ -282,7 +282,9 @@ describe('at the end', () => {
     await begin();
     await call!.fail();
     expect(screen.queryByTestId('adding')).toBeNull();
-    expect(reportProblem).toHaveBeenCalledWith({ code: 'write-failed', format: 'other' });
+    expect(jest.mocked(reportProblem).mock.calls).toEqual([
+      [{ code: 'add-failed', format: 'other' }],
+    ]);
   });
 });
 
@@ -316,6 +318,25 @@ describe('the screen is kept awake', () => {
     await begin();
     await call!.end({ added: ids(25) });
     expect(screen.getByText('Added 25 songs.')).toBeTruthy();
+  });
+
+  test.each([
+    ['to stay awake', activateKeepAwakeAsync],
+    ['to let the screen sleep again', deactivateKeepAwake],
+  ])('a refusal %s is reported, without its text', async (_, refused) => {
+    jest.mocked(refused).mockRejectedValue(new Error('secret name.mp3'));
+    await begin();
+    await call!.end({ added: ids(25) });
+    expect(screen.getByText('Added 25 songs.')).toBeTruthy();
+    expect(jest.mocked(reportProblem).mock.calls).toEqual([
+      [{ code: 'awake-failed', format: 'other' }],
+    ]);
+  });
+
+  test('nothing is reported where the phone does as asked', async () => {
+    await begin();
+    await call!.end({ added: ids(25) });
+    expect(reportProblem).not.toHaveBeenCalled();
   });
 });
 

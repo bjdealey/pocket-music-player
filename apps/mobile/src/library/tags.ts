@@ -110,6 +110,7 @@ class HandleTokenizer extends AbstractRandomAccessTokenizer {
       this.read += bytes.length;
       return bytes;
     } catch (error) {
+      // Passed on to `parse`, whose caller reports it as a failed read.
       this.readFailed = true;
       throw error;
     }

@@ -12,6 +12,7 @@ let reading: Promise<string> | undefined;
 /** The text of assets/player.html. It is read once, and again only after a read that failed. */
 export function readPage(): Promise<string> {
   reading ??= read().catch((error: unknown) => {
+    // Passed on to the caller, which reports it (Player.tsx).
     reading = undefined;
     throw error;
   });

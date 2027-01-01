@@ -44,6 +44,34 @@ test.each(['battery-failed', 'motion-failed'] as const)(
   },
 );
 
+test.each(['awake-failed', 'add-failed', 'accessibility-failed'] as const)(
+  'reports %s by its code',
+  (code) => {
+    reportProblem({ code, format: 'other' });
+
+    expect(sent()).toContain(`Problem ${code} (other)`);
+  },
+);
+
+test('reports settings that can’t be read as settings-unreadable', () => {
+  reportProblem({ code: 'settings-unreadable', format: 'json' });
+
+  expect(sent()).toContain('Problem settings-unreadable (json)');
+});
+
+test('sends a problem that repeats only once, for each code and kind of file', () => {
+  // As for each song of a folder that can't be written.
+  for (let song = 0; song < 3; song++) reportProblem({ code: 'delete-failed', format: 'wav' });
+  reportProblem({ code: 'delete-failed', format: 'flac' });
+  reportProblem({ code: 'write-failed', format: 'wav' });
+
+  expect(jest.mocked(Sentry.captureMessage).mock.calls.map(([text]) => text)).toEqual([
+    'Problem delete-failed (wav)',
+    'Problem delete-failed (flac)',
+    'Problem write-failed (wav)',
+  ]);
+});
+
 test('reports how many with a problem, and takes nothing but a count for it', () => {
   reportProblem({ code: 'song-unplayable', format: 'flac' }, 3);
   reportProblem({ code: 'song-unplayable', format: 'flac' }, 'My Song' as unknown as number);

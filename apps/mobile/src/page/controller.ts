@@ -207,6 +207,7 @@ export function createController(parts: Parts): Controller {
         case 'cover': {
           const { id, ask } = message;
           // An invented song isn't among one's own: the page paints its cover itself.
+          // Never rejects: a cover that can't be read is reported there, and is null.
           void coverData(own.details(id)?.cover).then((data) => post({ type: 'cover', ask, data }));
           return;
         }
@@ -214,7 +215,8 @@ export function createController(parts: Parts): Controller {
           if (hasLibrary) kept.keep(message.site, message.state);
           return;
         case 'invented':
-          // The songs are there at once; only their covers take a while.
+          // The songs are there at once; only their covers take a while. Never rejects: a cover
+          // that can't be written is reported there.
           void songs().take(message.songs, message.covers);
           hasInvented = true;
           break;
@@ -226,6 +228,7 @@ export function createController(parts: Parts): Controller {
           waiting.push(message);
           break;
         case 'noises':
+          // Never rejects: sounds that can't be made ready are reported there.
           void parts.noises.load(message.model, message.wavs);
           return;
         case 'noise':

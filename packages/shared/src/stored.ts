@@ -187,6 +187,7 @@ function read<T>(json: string, steps: readonly Step[], check: Read<T>): ReadResu
     const file = upToDate(JSON.parse(json), steps);
     return { ok: true, value: asWritten(file, check(file)) as T };
   } catch {
+    // Passed on as `ok: false`: the app sets such a file aside, and reports it.
     return { ok: false };
   }
 }

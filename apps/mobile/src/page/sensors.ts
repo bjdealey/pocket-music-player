@@ -24,14 +24,14 @@ export type Sensors = {
 const EVERY_MS = 16;
 const DEGREES = 180 / Math.PI;
 
-/** What has been reported since the app started: the battery is read again and again. */
+/** What has been reported since the app started: the phone and the page are read again and again. */
 const reported = new Set<Problem['code']>();
 
-/** Reports a call the phone rejected, the first time alone, and goes on with `fallback`. */
-function failed<T>(code: 'battery-failed' | 'motion-failed', fallback: T): T {
+/** Reports what failed, the first time alone, and goes on with `fallback`. */
+function failed<T>(code: Problem['code'], fallback: T, format: Problem['format'] = 'other'): T {
   if (!reported.has(code)) {
     reported.add(code);
-    reportProblem({ code, format: 'other' });
+    reportProblem({ code, format });
   }
   return fallback;
 }
@@ -41,7 +41,8 @@ function isTiltOn(site: string): boolean {
   try {
     return JSON.parse(site)?.tilt !== false;
   } catch {
-    return true;
+    // The site writes them as JSON, so others are a fault. Tilt is then as the site starts it.
+    return failed('settings-unreadable', true, 'json');
   }
 }
 
@@ -104,6 +105,7 @@ export function createSensors(run: (script: string) => void): Sensors {
     post({ type: 'battery', level, charging });
   }
 
+  // Never rejects: both reads have their own fallback.
   const onBattery = () => void tellBattery();
 
   // Android tells of a level only when it gets low or well again, and of its state at each change.
@@ -122,10 +124,14 @@ export function createSensors(run: (script: string) => void): Sensors {
     }),
   ];
 
-  void AccessibilityInfo.isReduceMotionEnabled().then((on) => {
-    lessMotion = on;
-    follow();
-  });
+  void AccessibilityInfo.isReduceMotionEnabled().then(
+    (on) => {
+      lessMotion = on;
+      follow();
+    },
+    // Less motion stays wanted.
+    () => failed('accessibility-failed', undefined),
+  );
   void DeviceMotion.isAvailableAsync()
     .catch(() => failed('motion-failed', false))
     .then((available) => {

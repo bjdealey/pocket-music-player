@@ -57,6 +57,7 @@ function askToRemove(question: string, message: string, ids: ReadonlySet<SongId>
     message,
     [
       { text: 'Cancel', style: 'cancel' },
+      // `remove` never rejects for a file: the library answers false, and reports what failed.
       { text: 'Remove', style: 'destructive', onPress: () => void remove(ids) },
     ],
     // So that Android's Back closes it, as Cancel does.
@@ -141,6 +142,7 @@ export function Music() {
   const cutShort = useCutShort();
 
   useEffect(() => {
+    // `start` never rejects for a file: the library reports a start that fails.
     void library.start().then(() => setRead(library.isRead()));
   }, []);
 
@@ -169,6 +171,7 @@ export function Music() {
       <Button
         label="Add files"
         disabled={step === 'picking'}
+        // Never rejects: it reports what fails, and the screen says so.
         onPress={() => void addMusic()}
         testID="add-files"
       />
