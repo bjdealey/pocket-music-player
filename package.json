@@ -12,7 +12,7 @@
     "factory:check": "node scripts/factory-check.mjs"
   },
   "name": "pocket-music-player",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "An everyday music player for iPhone and Android, in the form of 3D models of early hard-drive players",
   "packageManager": "pnpm@12.29.0",
   "engines": {
