@@ -145,8 +145,11 @@ describe('the page', () => {
   test('a page that can’t be read is reported by a code, without the error', async () => {
     jest.mocked(readPage).mockRejectedValue(new Error('file:///music/A Song.mp3'));
     await show();
+    // Read and tried again, and given up: none of it with the error's text.
     expect(jest.mocked(Sentry.captureMessage).mock.calls.map(([text]) => text)).toEqual([
       'Problem read-failed (other)',
+      'Page failed (lost)',
+      'Page failed (gave-up)',
     ]);
     expect(mockWebView).not.toHaveBeenCalled();
   });
@@ -1166,5 +1169,117 @@ describe('a page that ends or doesn’t start', () => {
     // The new page still has its 20 seconds, and no more.
     await pass(20_000);
     expect(noView()).toBeNull();
+  });
+});
+
+describe('a start whose reading fails or never ends', () => {
+  const noView = () => screen.queryByTestId('web-view', { includeHiddenElements: true });
+  const cantStart = () => screen.queryByText('The player can’t start');
+  const tryAgain = () => fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+  const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  const reported = () => jest.mocked(Sentry.captureMessage).mock.calls.map(([text]) => text);
+  const ERROR = new Error('file:///music/A Song.mp3');
+  const NEVER = new Promise<never>(() => {});
+  /** The two readings a start waits for. */
+  const readings = [
+    ['the page’s text', () => jest.mocked(readPage)],
+    ['what it starts with', () => mockFromApp],
+  ] as const;
+
+  /** A reading that ends only when the test ends it. */
+  function held<T>() {
+    let resolve: (value: T) => void = () => {};
+    let reject: (error: Error) => void = () => {};
+    const promise = new Promise<T>((yes, no) => {
+      resolve = yes;
+      reject = no;
+    });
+    return { promise, resolve, reject };
+  }
+
+  beforeEach(() => {
+    AppState.currentState = 'active';
+  });
+
+  test.each(readings)('%s fails once: it is tried again, and shows', async (_, reading) => {
+    reading().mockRejectedValueOnce(ERROR);
+    await show();
+    expect(noView()).not.toBeNull();
+    expect(reading()).toHaveBeenCalledTimes(2);
+    // Counted as a lost page, which the watch reports.
+    expect(reported()).toContain('Page failed (lost)');
+    expect(reported()).not.toContain('Page failed (gave-up)');
+    await post(message('ready'));
+    expect(screen.getByTestId('player-ready')).toBeTruthy();
+    expect(mockDisconnect).not.toHaveBeenCalled();
+  });
+
+  test.each(readings)('%s fails twice: "Try again" starts the player', async (_, reading) => {
+    reading().mockRejectedValueOnce(ERROR).mockRejectedValueOnce(ERROR);
+    await show();
+    expect(cantStart()).not.toBeNull();
+    expect(noView()).toBeNull();
+    expect(reading()).toHaveBeenCalledTimes(2);
+    // The music goes on: the app's music is left as it is.
+    expect(mockDisconnect).not.toHaveBeenCalled();
+    expect(mockHear).not.toHaveBeenCalled();
+
+    await tryAgain();
+    expect(cantStart()).toBeNull();
+    expect(noView()).not.toBeNull();
+    await post(message('ready'));
+    expect(screen.getByTestId('player-ready')).toBeTruthy();
+  });
+
+  test.each(readings)('%s never ends: it comes to "Try again"', async (_, reading) => {
+    reading().mockReturnValueOnce(NEVER).mockReturnValueOnce(NEVER);
+    await show();
+    await pass(59_999);
+    expect(reading()).toHaveBeenCalledTimes(1);
+    await pass(1);
+    expect(reading()).toHaveBeenCalledTimes(2);
+    expect(cantStart()).toBeNull();
+    await pass(60_000);
+    expect(cantStart()).not.toBeNull();
+
+    await tryAgain();
+    expect(noView()).not.toBeNull();
+  });
+
+  test('a long reading that ends shows the player, which then has its 20 seconds', async () => {
+    const read = held<FromApp>();
+    mockFromApp.mockReturnValueOnce(read.promise);
+    await show();
+    await pass(59_000);
+    await act(() => read.resolve(FROM_APP));
+    const first = screen.getByTestId('web-view', { includeHiddenElements: true });
+    await pass(19_999);
+    expect(screen.getByTestId('web-view', { includeHiddenElements: true })).toBe(first);
+    await pass(1);
+    expect(screen.getByTestId('web-view', { includeHiddenElements: true })).not.toBe(first);
+  });
+
+  test('a failure of the reading for a page no longer watched is not counted', async () => {
+    const first = held<FromApp>();
+    mockFromApp.mockReturnValueOnce(first.promise).mockReturnValueOnce(NEVER);
+    await show();
+    // The first page is given up, and the second is being read.
+    await pass(60_000);
+    await act(() => first.reject(ERROR));
+    expect(cantStart()).toBeNull();
+    expect(mockFromApp).toHaveBeenCalledTimes(2);
+  });
+
+  test('a reading that ends for a page no longer watched leaves the new page there', async () => {
+    const first = held<FromApp>();
+    mockFromApp.mockReturnValueOnce(first.promise);
+    await show();
+    await pass(60_000);
+    await post(message('ready'));
+    const second = screen.getByTestId('web-view', { includeHiddenElements: true });
+    await act(() => first.resolve(FROM_APP));
+    expect(screen.getByTestId('web-view', { includeHiddenElements: true })).toBe(second);
+    await pass(60_000);
+    expect(screen.getByTestId('web-view', { includeHiddenElements: true })).toBe(second);
   });
 });

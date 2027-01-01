@@ -86,11 +86,47 @@ describe('a page that doesn’t start', () => {
     expect(told()).toEqual([2, 'failed']);
   });
 
-  // Until then the app reads the library, which can take long, and there is no page to wait for.
-  test('is not waited for before it is in the web view', () => {
+  test('is not waited for before it is read or in the web view', () => {
     const { told } = start();
     pass(120);
     expect(told()).toEqual([]);
+  });
+
+  // The app reads the library, which can take long, and there is no page yet.
+  test('has 60 seconds to be read, and so has the one after it', () => {
+    const { watch, told } = start();
+    watch.reading(1);
+    jest.advanceTimersByTime(59_999);
+    expect(told()).toEqual([]);
+    jest.advanceTimersByTime(1);
+    expect(told()).toEqual([2]);
+    watch.reading(2);
+    pass(60);
+    expect(told()).toEqual([2, 'failed']);
+  });
+
+  test('has its 20 seconds from when it is in the web view, however long its reading took', () => {
+    const { watch, told } = start();
+    watch.reading(1);
+    pass(59);
+    watch.loading(1);
+    jest.advanceTimersByTime(19_999);
+    expect(told()).toEqual([]);
+    jest.advanceTimersByTime(1);
+    expect(told()).toEqual([2]);
+  });
+
+  test('time in the background doesn’t count for its reading either', () => {
+    const { watch, told } = start();
+    watch.reading(1);
+    pass(5);
+    leave();
+    pass(600);
+    comeBack();
+    jest.advanceTimersByTime(54_999);
+    expect(told()).toEqual([]);
+    jest.advanceTimersByTime(1);
+    expect(told()).toEqual([2]);
   });
 
   test('one that has started is not waited for any more', () => {
@@ -217,6 +253,7 @@ describe('a page before', () => {
     watch.lost(1);
     watch.loading(2);
     watch.loading(1); // nor give the new one more time
+    watch.reading(1);
     pass(20);
     expect(told()).toEqual([2, 'failed']);
     expect(watch.has(2)).toBe(false);
