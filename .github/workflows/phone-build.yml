@@ -1,0 +1,44 @@
+name: phone-build
+
+# Temporary, and on this branch alone: makes an app file for the owner to try on a real Android phone.
+# It is the app as testers would get it, without the preview build's lighter drawing and made-up files.
+# It is signed with the public debug key, needs no secret, and goes to no store.
+on:
+  push:
+    branches: [chore/phone-build]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - name: Build the app
+        working-directory: apps/mobile
+        run: |
+          pnpm exec expo prebuild --platform android --no-install
+          cd android
+          ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+          mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/pocket-music-player.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: phone-build-android
+          path: ${{ runner.temp }}/pocket-music-player.apk
+          if-no-files-found: error
+          retention-days: 7
