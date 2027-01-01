@@ -2,8 +2,8 @@
 // it, when they are wanted, what its screen says and the app's own buttons, and the way to "Your
 // music". In Fill Screen the way is gone, and the page has the rest of the screen. The web view's
 // limits are a security boundary: the page is all it shows, and every message is checked. A page that
-// ends or doesn't start is replaced by a new one, in a web view of its own (page/watch.ts). When that
-// one fails too, the screen says so (PlayerFailed.tsx).
+// ends, doesn't start or can't be read is replaced by a new one, in a web view of its own
+// (page/watch.ts). When that one fails too, the screen says so (PlayerFailed.tsx).
 import { readFromPage, type ToPage } from '@pocket-music-player/shared';
 import { setStringAsync } from 'expo-clipboard';
 import { router, Stack, useFocusEffect } from 'expo-router';
@@ -172,15 +172,22 @@ export function Player() {
   useEffect(() => {
     if (typeof watched !== 'number') return;
     // The page starts with the library and what was kept in it, so it waits for all, and each new
-    // page is given them as they are by then. The error is not passed on: its text could name a file.
+    // page is given them as they are by then. A reading that fails, or never ends, loses the page as
+    // any other failure does. The error is not passed on: its text could name a file.
+    watch.current?.reading(watched);
     Promise.all([readPage(), controller.fromApp()]).then(
       ([text, fromApp]) => {
+        // One that was given up meanwhile must not take the new page's place.
+        if (!watch.current?.has(watched)) return;
         // A rehearsed start fails before there is a web view.
-        if (watch.current?.has(watched) && failsAsRehearsed()) return watch.current.lost(watched);
+        if (failsAsRehearsed()) return watch.current.lost(watched);
         setLoaded({ page: watched, html: withData(text, fromApp) });
-        watch.current?.loading(watched);
+        watch.current.loading(watched);
       },
-      () => reportProblem({ code: 'read-failed', format: 'other' }),
+      () => {
+        reportProblem({ code: 'read-failed', format: 'other' });
+        watch.current?.lost(watched);
+      },
     );
   }, [watched]);
   // None while the next page is read, and none once the player can't start.
