@@ -35,9 +35,17 @@ tags:
       id: player-failed
     timeout: 60000
 - takeScreenshot: player-failed
-- tapOn:
-    id: try-again
-- extendedWaitUntil:
-    visible:
-      id: player-ready
-    timeout: 60000
+# A busy simulator can start the page's process so late that both of the app's tries have ended, and
+# the failed screen is back. The tap is then made once more (#173).
+- retry:
+    maxRetries: 1
+    commands:
+      - tapOn:
+          id: try-again
+      - extendedWaitUntil:
+          visible:
+            id: player-ready
+          timeout: 60000
+# Again, outside the retry: the preview counts a screen only for a step of the flow itself.
+- assertVisible:
+    id: player-ready
