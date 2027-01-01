@@ -155,7 +155,28 @@ describe('the page that a build draws', () => {
   const LIGHTER = [
     ["getContext('webgl', { antialias: true })", "getContext('webgl', { antialias: false })"],
     ['Math.round(size * devicePixelRatio * finer)', 'Math.round(size)'],
+    // The shadows and the reflected room, which the shader spends most on.
+    [
+      'float sunlight(vec2 spot, float z, float low) {',
+      'float sunlight(vec2 spot, float z, float low) { return 1.;',
+    ],
+    ['float portLight(vec2 p, float z) {', 'float portLight(vec2 p, float z) { return 1.;'],
+    ['float printShadow() {', 'float printShadow() { return 0.;'],
+    ['vec3 seen(vec3 r, float level) {', 'vec3 seen(vec3 r, float level) { return vec3(.8);'],
+    // The clear layer over the front needs a second shader made, for its blending.
+    [
+      'if (isPlug && (!pose[name] || wider[0])) continue;',
+      "if (kind === 'clear' || (isPlug && (!pose[name] || wider[0]))) continue;",
+    ],
+    // The room's six pictures, an eighth as wide and as high, and not blurred.
+    ['{ width: SIZE, height: SIZE }', '{ width: SIZE / 8, height: SIZE / 8 }'],
+    ["c.filter = 'blur(2px)';", 'c.scale(1 / 8, 1 / 8);'],
   ] as const;
+
+  /** A preview build of either system has the page say when the model's first drawing is done. */
+  const TELLS = ['const TELLS_OF_DRAWING = false;', 'const TELLS_OF_DRAWING = true;'] as const;
+  const withChanges = (changes: readonly (readonly [string, string])[]) =>
+    changes.reduce((page, [from, to]) => page.replace(from, () => to), built);
 
   // A song may be named as the code is: the data is no place to change.
   const site = LIGHTER.map(([full]) => full).join(' ');
@@ -185,9 +206,17 @@ describe('the page that a build draws', () => {
     ['a production build on Android', 'android', 'production'],
     ['a build that names no environment, on Android', 'android', undefined],
     ['a production build on iOS', 'ios', 'production'],
-    ['a preview build on iOS', 'ios', 'preview'],
   ] as const)('is the page as it was built, in %s', (_, os, name) => {
     expect(apart(pageOf(os, name)).rest).toBe(built);
+  });
+
+  test('is built saying nothing of its drawing, as production has it', () => {
+    expect(built.split(TELLS[0])).toHaveLength(2);
+    expect(built).not.toContain(TELLS[1]);
+  });
+
+  test('differs in a preview build on iOS only in that it says when the model is drawn', () => {
+    expect(apart(pageOf('ios', 'preview')).rest).toBe(withChanges([TELLS]));
   });
 
   test.each([
@@ -205,11 +234,10 @@ describe('the page that a build draws', () => {
     for (const [full] of LIGHTER) expect(built.split(full)).toHaveLength(2);
   });
 
-  test('has fewer pixels and no antialiasing, in a preview build on Android', () => {
+  test('is drawn with less, and says when it is drawn, in a preview build on Android', () => {
     const { rest } = apart(pageOf('android', 'preview'));
-    const expected = LIGHTER.reduce((page, [full, light]) => page.replace(full, light), built);
     expect(rest).not.toBe(built);
-    expect(rest).toBe(expected);
+    expect(rest).toBe(withChanges([TELLS, ...LIGHTER]));
   });
 
   test("leaves the app's data as it is, in a preview build on Android", () => {

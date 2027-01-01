@@ -561,7 +561,7 @@ describe('"Your music" in front of the player', () => {
     await post(message('ready'));
     expect(toldOfDrawing()).toEqual([]);
     // No page was told to stop, so none is said to start again.
-    expect(lines()).toEqual([OPENED]);
+    expect(lines()).toEqual([OPENED, 'drawing: page ready']);
   });
 
   test('opens at once when the player can’t start: there is no page to tell', async () => {
@@ -634,6 +634,84 @@ describe('player-ready', () => {
     expect(screen.queryByTestId('player-ready')).toBeNull();
     await post(message('ready'));
     expect(screen.getByTestId('player-ready').type).toBe('View');
+  });
+
+  const environment = process.env.EXPO_PUBLIC_ENVIRONMENT;
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (environment === undefined) delete process.env.EXPO_PUBLIC_ENVIRONMENT;
+    else process.env.EXPO_PUBLIC_ENVIRONMENT = environment;
+  });
+
+  async function appOn(os: 'android' | 'ios', name: string) {
+    jest.replaceProperty(Platform, 'OS', os);
+    process.env.EXPO_PUBLIC_ENVIRONMENT = name;
+    await show();
+  }
+  const marker = () => screen.queryByTestId('player-ready');
+  const drawn = () => post(message('firstDrawing', { done: true }));
+
+  test.each(['android', 'ios'] as const)(
+    'in a preview build on %s is there only once the model is drawn',
+    async (os) => {
+      await appOn(os, 'preview');
+      await post(message('firstDrawing', { done: false }));
+      await post(message('ready'));
+      expect(marker()).toBeNull();
+      await drawn();
+      expect(marker()).not.toBeNull();
+    },
+  );
+
+  test('in a preview build is not there for a drawn model before ready', async () => {
+    await appOn('android', 'preview');
+    await drawn();
+    expect(marker()).toBeNull();
+    await post(message('ready'));
+    expect(marker()).not.toBeNull();
+  });
+
+  test('in a preview build is there at ready once the page has no 3D graphics', async () => {
+    await appOn('android', 'preview');
+    await post(message('ready'));
+    await post(message('failed', { reason: 'graphics' }));
+    expect(marker()).not.toBeNull();
+  });
+
+  test('in a preview build waits for the model of a new page', async () => {
+    await appOn('android', 'preview');
+    await post(message('ready'));
+    await drawn();
+    await act(() => webView().onRenderProcessGone?.({ nativeEvent: {} } as never));
+    await post(message('ready'));
+    expect(marker()).toBeNull();
+    await drawn();
+    expect(marker()).not.toBeNull();
+  });
+
+  test.each([
+    ['android', 'production'],
+    ['ios', 'production'],
+  ] as const)('on %s, a build for %s does not wait for the model', async (os, name) => {
+    await appOn(os, name);
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    await post(message('ready'));
+    expect(marker()).not.toBeNull();
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  test('a preview build on Android logs when the page is ready and the model drawn', async () => {
+    await appOn('android', 'preview');
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    await post(message('firstDrawing', { done: false }));
+    await post(message('ready'));
+    await drawn();
+    expect(log.mock.calls).toEqual([
+      ['drawing: first drawing of the model begins'],
+      ['drawing: page ready'],
+      ['drawing: first drawing of the model ends'],
+    ]);
   });
 });
 

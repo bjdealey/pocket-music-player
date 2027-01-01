@@ -128,6 +128,7 @@ const fromPage: Good<FromPage> = {
   copy: { type: 'copy', text: '{\n  "fastFrom": 4\n}' },
   atHome: { type: 'atHome' },
   drawingStopped: { type: 'drawingStopped' },
+  firstDrawing: { type: 'firstDrawing', done: true },
 };
 
 const { play, move, noise, noises, invented, save } = fromPage;
@@ -252,6 +253,10 @@ const badFromPage: Bad<FromPage> = {
   ],
   atHome: [['an unknown type', { type: 'home' }]],
   drawingStopped: [['an unknown type', { type: 'stopped' }]],
+  firstDrawing: [
+    ['text for a boolean', { type: 'firstDrawing', done: 'yes' }],
+    ['no word of begun or done', { type: 'firstDrawing' }],
+  ],
 };
 
 const toPage: Good<ToPage> = {

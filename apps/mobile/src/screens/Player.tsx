@@ -21,7 +21,7 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { createBack } from '../page/back';
-import { drawsLightly, readPage, withData } from '../page/boot';
+import { drawsLightly, isPreview, readPage, withData } from '../page/boot';
 import { controller } from '../page/controller';
 import { hearScript } from '../page/json';
 import { failsAsRehearsed, onRehearsal } from '../page/rehearsal';
@@ -80,6 +80,8 @@ export function Player() {
   const [watched, setWatched] = useState<Watched>(FIRST_PAGE);
   const [loaded, setLoaded] = useState<{ page: number; html: string } | null>(null);
   const [ready, setReady] = useState(false);
+  /** Whether the page's model is drawn, or it has no 3D graphics to draw it with. */
+  const [drawn, setDrawn] = useState(false);
   const [full, setFull] = useState(false);
   /** The switch "Show buttons" of "Your music", which lies over this screen. */
   const switchedOn = useSyncExternalStore(controller.switches.subscribe, controller.showsButtons);
@@ -153,6 +155,7 @@ export function Player() {
       setWatched(next);
       // The page that was lost shows nothing, so it says nothing and fills no screen either.
       setReady(false);
+      setDrawn(false);
       setFull(false);
       setSaid('');
     });
@@ -220,6 +223,7 @@ export function Player() {
     } else {
       switch (message.type) {
         case 'ready':
+          noteDrawing('page ready');
           setReady(true);
           watch.current.ready(page);
           // A page that was still loading, or a new one behind "Your music", has not heard it.
@@ -227,6 +231,7 @@ export function Player() {
           break;
         case 'failed':
           reportPageFailed(message.reason);
+          if (message.reason === 'graphics') setDrawn(true);
           // Without 3D graphics the page shows the site's picture and works, so it stays.
           if (message.reason === 'script') watch.current.lost(page);
           break;
@@ -238,6 +243,10 @@ export function Player() {
           break;
         case 'yourMusic':
           openMusic();
+          break;
+        case 'firstDrawing':
+          noteDrawing(`first drawing of the model ${message.done ? 'ends' : 'begins'}`);
+          if (message.done) setDrawn(true);
           break;
         case 'drawingStopped':
           noteDrawing('page stopped');
@@ -321,8 +330,11 @@ export function Player() {
           <Text style={[styles.buttonText, { color: colors.text }]}>Your music</Text>
         </Pressable>
       )}
-      {/* What the smoke flows wait for. It lies over the page and lets every touch through. */}
-      {ready && <View testID="player-ready" style={styles.marker} collapsable={false} />}
+      {/* What the smoke flows wait for. It lies over the page and lets every touch through. In a
+          preview build they also wait for the model, and so photograph it and not the site's picture. */}
+      {ready && (drawn || !isPreview()) && (
+        <View testID="player-ready" style={styles.marker} collapsable={false} />
+      )}
     </SafeAreaView>
   );
 }
