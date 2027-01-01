@@ -21,7 +21,7 @@ import {
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { createBack } from '../page/back';
-import { readPage, withData } from '../page/boot';
+import { drawsLightly, readPage, withData } from '../page/boot';
 import { controller } from '../page/controller';
 import { hearScript } from '../page/json';
 import { failsAsRehearsed, onRehearsal } from '../page/rehearsal';
@@ -43,9 +43,6 @@ const mayLoad = ({ url }: { url: string }) => url === BASE_URL;
 
 // With a handler of the app's own, the library opens no window that the page asks for.
 const openNoWindow = () => {};
-
-// `navigate`, so that a second press opens no second screen.
-const openMusic = () => router.navigate('/music');
 
 /** In Fill Screen the page goes on under the system's bars and the notch. */
 const NO_EDGES: readonly Edge[] = [];
@@ -83,6 +80,17 @@ export function Player() {
   // Left at its default, the library's type parameter makes every prop of a web view with a ref wrong.
   const web = useRef<WebView<object>>(null);
   const colors = COLORS[useColorScheme() === 'dark' ? 'dark' : 'light'];
+
+  // A preview build on Android draws no web view from when "Your music" is opened until the player
+  // is in front again: GitHub's emulator can take over 10 s for one frame that has it, and Android
+  // then closes the app. It keeps its size, so the page is not laid out anew.
+  const [covered, setCovered] = useState(false);
+  useFocusEffect(useCallback(() => setCovered(false), []));
+  function openMusic() {
+    if (drawsLightly()) setCovered(true);
+    // `navigate`, so that a second press opens no second screen.
+    router.navigate('/music');
+  }
 
   const watch = useRef<Watch>(null);
   useEffect(() => {
@@ -210,9 +218,10 @@ export function Player() {
       <Stack.Screen options={{ statusBarHidden: full }} />
       {/* A screen reader can't use the wheel. It gets native buttons in the page's place. */}
       <View
-        style={styles.model}
+        style={[styles.model, covered && styles.covered]}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
+        testID="model"
       >
         {shown !== null && (
           <WebView
@@ -244,10 +253,11 @@ export function Player() {
         <Pressable
           accessibilityRole="button"
           onPress={openMusic}
+          // A press that shows would have the web view drawn again (above).
           style={({ pressed }) => [
             styles.button,
             { backgroundColor: colors.surface },
-            pressed && styles.pressed,
+            pressed && !drawsLightly() && styles.pressed,
           ]}
           testID="open-music"
         >
@@ -264,6 +274,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   // The model gets what the buttons leave, and they leave it this much at any text size.
   model: { flex: 1, minHeight: '30%' },
+  covered: { opacity: 0 },
   // Until the page has drawn, the screen's color shows through it.
   web: { backgroundColor: 'transparent' },
   button: {

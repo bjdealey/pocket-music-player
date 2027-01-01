@@ -32,9 +32,13 @@ const LIGHTER = [
   ['Math.round(size * devicePixelRatio * finer)', 'Math.round(size)'],
 ] as const;
 
+/** Whether this is a preview build on Android, which GitHub's emulator runs: it draws with less. */
+export const drawsLightly = (): boolean =>
+  process.env.EXPO_PUBLIC_ENVIRONMENT === 'preview' && Platform.OS === 'android';
+
 /** The page as this build draws it: as it was built, in all but a preview build on Android. */
 function forThisBuild(page: string): string {
-  if (process.env.EXPO_PUBLIC_ENVIRONMENT !== 'preview' || Platform.OS !== 'android') return page;
+  if (!drawsLightly()) return page;
   return LIGHTER.reduce((text, [full, light]) => text.replace(full, light), page);
 }
 
