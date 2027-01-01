@@ -114,6 +114,7 @@ describe('the modules in the page', () => {
       'syncing.js',
       'asks.js',
       'controls.js',
+      'still.js',
     ];
     expect(Object.keys(modules).sort()).toEqual([...siteModules, ...added].sort());
   });
@@ -140,7 +141,15 @@ describe('the modules in the page', () => {
     const expected = JSON.parse(edited.stdout);
     for (const name of own) expect([name, modules[name]]).toEqual([name, expected[name]]);
     const changed = own.filter((name) => expected[name] !== withoutVersions(site(name)));
-    expect(changed).toEqual(['covers.js', 'ipod.js', 'library.js', 'screen.js', 'screen5.js']);
+    expect(changed).toEqual([
+      'body.js',
+      'covers.js',
+      'ipod.js',
+      'library.js',
+      'panel.js',
+      'screen.js',
+      'screen5.js',
+    ]);
     expect(modules['sound-site.js']).toBe(withoutVersions(site('sound.js')));
   });
 

@@ -8,6 +8,7 @@ import { active, ended, status } from './following.js';
 import { cover } from './own-covers.js';
 import { battery, motion } from './phone.js';
 import { saveNow } from './saved.js';
+import { drawing } from './still.js';
 import { sync } from './syncing.js';
 
 /** What takes each type of message from the app. A type that nothing takes is left alone. */
@@ -19,6 +20,7 @@ export const handlers = {
   },
   battery,
   cover,
+  drawing,
   ended,
   library: sync,
   motion,

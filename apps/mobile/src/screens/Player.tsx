@@ -49,6 +49,17 @@ const NO_EDGES: readonly Edge[] = [];
 /** The app's buttons stay clear of them also then. */
 const EDGES_BY_BUTTONS: readonly Edge[] = ['bottom', 'left', 'right'];
 
+/** How long the page is given to say that it draws no more, before "Your music" opens anyway. */
+const STOP_MS = 2000;
+
+/**
+ * Into the device's log, which a preview run keeps: which of these came first, beside Android's own
+ * lines about its frames. Never a name of a song or a file.
+ */
+function noteDrawing(what: string) {
+  if (drawsLightly()) console.log(`drawing: ${what}`);
+}
+
 /** For the player's Copy Values. */
 function copy(text: string) {
   // The error is not passed on: its text could hold what was to be copied.
@@ -81,15 +92,59 @@ export function Player() {
   const web = useRef<WebView<object>>(null);
   const colors = COLORS[useColorScheme() === 'dark' ? 'dark' : 'light'];
 
+  const send = useCallback((message: ToPage) => {
+    web.current?.injectJavaScript(hearScript(message));
+  }, []);
+
   // A preview build on Android draws no web view from when "Your music" is opened until the player
   // is in front again: GitHub's emulator can take over 10 s for one frame that has it, and Android
-  // then closes the app. It keeps its size, so the page is not laid out anew.
+  // then closes the app. It keeps its size, so the page is not laid out anew. Before that, the page
+  // is told to stop its own drawing, which goes on in a web view that isn't seen, and is waited for.
   const [covered, setCovered] = useState(false);
-  useFocusEffect(useCallback(() => setCovered(false), []));
-  function openMusic() {
+  /** Whether the page was told to stop drawing, and not since to start again. */
+  const stopped = useRef(false);
+  /** The limit for the page's answer, while "Your music" waits for it. */
+  const limit = useRef<ReturnType<typeof setTimeout>>(null);
+  const endWait = useCallback(() => {
+    if (limit.current !== null) clearTimeout(limit.current);
+    limit.current = null;
+  }, []);
+  useEffect(() => endWait, [endWait]);
+  useFocusEffect(
+    useCallback(() => {
+      setCovered(false);
+      if (!stopped.current) return;
+      stopped.current = false;
+      // With still no page, there is none to tell.
+      if (!web.current) return;
+      noteDrawing('page told to start again');
+      send({ type: 'drawing', on: true });
+    }, [send]),
+  );
+  function showMusic() {
+    endWait();
     if (drawsLightly()) setCovered(true);
+    noteDrawing('"Your music" opened');
     // `navigate`, so that a second press opens no second screen.
     router.navigate('/music');
+  }
+  function stopDrawing() {
+    stopped.current = true;
+    noteDrawing('page told to stop');
+    send({ type: 'drawing', on: false });
+  }
+  function openMusic() {
+    if (!drawsLightly()) return showMusic();
+    // No page to tell: the first or the next one is still being read, or the player can't start.
+    // Nothing is waited for, and a page that becomes ready behind "Your music" is told then.
+    if (!web.current) {
+      stopped.current = true;
+      return showMusic();
+    }
+    // Already waiting: one limit, and one screen.
+    if (limit.current !== null) return;
+    stopDrawing();
+    limit.current = setTimeout(showMusic, STOP_MS);
   }
 
   const watch = useRef<Watch>(null);
@@ -137,10 +192,6 @@ export function Player() {
     return () => started.stop();
   }, []);
 
-  const send = useCallback((message: ToPage) => {
-    web.current?.injectJavaScript(hearScript(message));
-  }, []);
-
   // Android's Back is the player's while it is in front and its page runs. Until then, on another
   // screen and once the player can't start, it is the system's.
   const [back] = useState(() => createBack(send));
@@ -171,6 +222,8 @@ export function Player() {
         case 'ready':
           setReady(true);
           watch.current.ready(page);
+          // A page that was still loading, or a new one behind "Your music", has not heard it.
+          if (stopped.current) stopDrawing();
           break;
         case 'failed':
           reportPageFailed(message.reason);
@@ -185,6 +238,10 @@ export function Player() {
           break;
         case 'yourMusic':
           openMusic();
+          break;
+        case 'drawingStopped':
+          noteDrawing('page stopped');
+          if (limit.current !== null) showMusic();
           break;
         case 'copy':
           copy(message.text);

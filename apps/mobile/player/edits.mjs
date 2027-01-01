@@ -167,7 +167,8 @@ export default [
   {
     file: 'index.html',
     find: 'if (CLIENT_ID && !before) connectSpotify();',
-    put: 'globalThis.host = { ipod, act, down, up, letGo, turnWheel, rotate, kept };\n  if (!before) {\n    restore();\n    takeNow();\n  }\n  keepSaved();',
+    // For still.js: what waits for WebGL, and what draws the player as it is by now, at once.
+    put: 'function drawNow() {\n    act();\n    panel.jump();\n    paintScreen();\n    cancelAnimationFrame(waiting);\n    paintBody();\n  }\n  globalThis.host = { ipod, act, down, up, letGo, turnWheel, rotate, kept, drawNow, finishDrawing: () => body?.finish() };\n  if (!before) {\n    restore();\n    takeNow();\n  }\n  keepSaved();',
     why: 'the running player is handed to the bridge, where Spotify would start. At the first start it gets back what was kept, and takes over what the app plays',
   },
   {
@@ -408,5 +409,50 @@ export default [
     find: "  if (!message && screen.id === 'spotify') enlarged(SPOTIFY_LOGO, WIDTH / 2 - (IS_NANO ? 40 : 60), HEIGHT - (IS_NANO ? 30 : 54), IS_NANO ? 1 : 1.5, BLACK);\n",
     put: '',
     why: 'no logo to draw on a color screen',
+  },
+
+  // While the app has the drawing stop, for another screen that lies over the player's (still.js).
+  // The clock, the sound and the messages go on: only the drawing is left out.
+  {
+    file: 'body.js',
+    find: 'latest = request;',
+    put: 'latest = request;\n    if (globalThis.page.still) return;',
+    why: 'no drawing of the model, also after the graphics are given back',
+  },
+  {
+    file: 'body.js',
+    find: 'pixels = image;',
+    put: 'pixels = image;\n    if (globalThis.page.still) return;',
+    why: 'no picture of the screen is handed to WebGL',
+  },
+  {
+    file: 'body.js',
+    find: 'return { draw, setScreen, repaint };',
+    put: 'const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));\n  return { draw, setScreen, repaint, finish };',
+    why: 'reading a pixel waits until all that was asked of WebGL is done',
+  },
+  {
+    file: 'index.html',
+    find: 'const box = stage.getBoundingClientRect();\n    const isPlugged',
+    put: 'if (globalThis.page.still) return;\n    const box = stage.getBoundingClientRect();\n    const isPlugged',
+    why: 'the canvas is not sized or drawn, and the cords are not moved: their noises are still heard',
+  },
+  {
+    file: 'index.html',
+    find: 'function paintScreen() {',
+    put: 'function paintScreen() {\n    if (globalThis.page.still) return;',
+    why: "nothing is put on the screen's canvas",
+  },
+  {
+    file: 'index.html',
+    find: 'const picture = HAS_COLOR ? draw(ipod) : colored(draw(ipod));\n    if (panel.offer(picture)) {',
+    put: 'const picture = !globalThis.page.still && (HAS_COLOR ? draw(ipod) : colored(draw(ipod)));\n    if (picture && panel.offer(picture)) {',
+    why: "the screen's picture is not made: making it can shrink a cover on a canvas",
+  },
+  {
+    file: 'panel.js',
+    find: 'step(seconds) {',
+    put: 'jump() {\n      target.set(drawn);\n      levels.set(goal);\n      bytes.set(levels);\n      isSent = isStill = true;\n      isWoken = false;\n    },\n    step(seconds) {',
+    why: 'after a stop the screen shows the picture of now at once, not one that fades in from the one before',
   },
 ];

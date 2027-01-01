@@ -90,6 +90,8 @@ describe('globalThis.host', () => {
     expect(got.parts).toEqual([
       'act',
       'down',
+      'drawNow',
+      'finishDrawing',
       'ipod',
       'kept',
       'letGo',
