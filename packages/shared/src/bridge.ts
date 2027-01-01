@@ -71,7 +71,9 @@ export type FromPage =
   | { type: 'save'; site: string; state: SavedPlayer }
   | { type: 'yourMusic' }
   | { type: 'copy'; text: string }
-  | { type: 'atHome' };
+  | { type: 'atHome' }
+  // The answer to `drawing` off: the page draws no more, and what it asked of WebGL is done.
+  | { type: 'drawingStopped' };
 
 export type Status = {
   seq: number;
@@ -93,7 +95,9 @@ export type ToPage =
   | { type: 'turn'; rows: number }
   | { type: 'volume'; steps: number }
   | { type: 'motion'; alpha: number; beta: number; gamma: number; at: number }
-  | { type: 'battery'; level: number; charging: boolean };
+  | { type: 'battery'; level: number; charging: boolean }
+  // Off while another screen lies over the player's, in a preview build on Android alone.
+  | { type: 'drawing'; on: boolean };
 
 /** What the app puts into the page before any of its scripts runs. It is not a message. */
 export type FromApp = {
@@ -406,6 +410,7 @@ const FROM_PAGE: Checks<FromPage> = {
   yourMusic: object({}),
   copy: object({ text: text(LIMITS.copy) }),
   atHome: object({}),
+  drawingStopped: object({}),
 };
 
 const TO_PAGE: Checks<ToPage> = {
@@ -426,6 +431,7 @@ const TO_PAGE: Checks<ToPage> = {
   volume: object({ steps: turned }),
   motion: object({ alpha: angle, beta: angle, gamma: angle, at: time }),
   battery: object({ level: between(0, 1), charging: flag }),
+  drawing: object({ on: flag }),
 };
 
 function read<M extends { type: string }>(checks: Checks<M>, value: unknown): M {

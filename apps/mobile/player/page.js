@@ -32,16 +32,20 @@
     /** 'gone' while the app is not in front, and then 'waiting' until it says where the music is. */
     away: false,
 
+    /** While the app has the drawing stop (still.js). It stays across a change of model. */
+    still: false,
+
     /**
      * To the app. A browser has none to send to, and keeps the messages for its tests. While the
-     * app is away, only `save` goes: the rest waits. So does `said` until `ready`.
+     * app is away, only `save` goes, and the answer to what the app has just asked: the rest waits.
+     * So does `said` until `ready`.
      */
     post(message) {
       if (message.type === 'said' && !said.has('ready')) {
         atStart = message;
         return;
       }
-      if (page.away && message.type !== 'save') {
+      if (page.away && message.type !== 'save' && message.type !== 'drawingStopped') {
         held.push(message);
         return;
       }

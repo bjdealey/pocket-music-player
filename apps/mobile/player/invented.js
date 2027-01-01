@@ -40,6 +40,8 @@ async function send() {
     if (Object.hasOwn(covers, song.album)) continue;
     // A cover takes a while to paint, so the player draws and answers before each.
     await new Promise((done) => setTimeout(done));
+    // A cover is painted on a canvas: not while the app has the drawing stop (still.js).
+    while (globalThis.page.still) await new Promise((done) => setTimeout(done, 200));
     covers[song.album] = jpegOf(song);
   }
   const songs = albumOrder.map((song, n) => ({

@@ -127,6 +127,7 @@ const fromPage: Good<FromPage> = {
   yourMusic: { type: 'yourMusic' },
   copy: { type: 'copy', text: '{\n  "fastFrom": 4\n}' },
   atHome: { type: 'atHome' },
+  drawingStopped: { type: 'drawingStopped' },
 };
 
 const { play, move, noise, noises, invented, save } = fromPage;
@@ -250,6 +251,7 @@ const badFromPage: Bad<FromPage> = {
     ['no text', { type: 'copy', text: null }],
   ],
   atHome: [['an unknown type', { type: 'home' }]],
+  drawingStopped: [['an unknown type', { type: 'stopped' }]],
 };
 
 const toPage: Good<ToPage> = {
@@ -271,6 +273,7 @@ const toPage: Good<ToPage> = {
   volume: { type: 'volume', steps: 1 },
   motion: { type: 'motion', alpha: 0.1, beta: -1.5, gamma: 3, at: 1_800_000_000_000 },
   battery: { type: 'battery', level: 0.8, charging: true },
+  drawing: { type: 'drawing', on: false },
 };
 
 const [first] = library.songs;
@@ -322,6 +325,10 @@ const badToPage: Bad<ToPage> = {
   battery: [
     ['a level that is not known', { ...toPage.battery, level: -1 }],
     ['a level above 1', { ...toPage.battery, level: 80 }],
+  ],
+  drawing: [
+    ['text for a boolean', { type: 'drawing', on: 'no' }],
+    ['no word of on or off', { type: 'drawing' }],
   ],
 };
 

@@ -361,6 +361,13 @@ describe('"Your music" in front of the player', () => {
   const webViewElement = () => screen.getByTestId('web-view', { includeHiddenElements: true });
   const button = () => screen.getByTestId('open-music', { includeHiddenElements: true });
   const back = () => fireEvent.press(screen.getByRole('button', { name: 'Back to player' }));
+  const pass = (ms: number) => act(() => jest.advanceTimersByTimeAsync(ms));
+  /** What the page was sent about its drawing: on or off. */
+  const toldOfDrawing = () =>
+    mockInject.mock.calls.flatMap(([script]) => {
+      if (script === hearScript({ type: 'drawing', on: false })) return ['off'];
+      return script === hearScript({ type: 'drawing', on: true }) ? ['on'] : [];
+    });
   const ways = [
     ['the button', () => fireEvent.press(button())],
     ['the player’s row', () => post(message('yourMusic'))],
@@ -374,6 +381,7 @@ describe('"Your music" in front of the player', () => {
       expect(flat(model().props.style).opacity).toBeUndefined();
 
       await open();
+      await post(message('drawingStopped'));
       expect(router.getPathname()).toBe('/music');
       expect(flat(model().props.style).opacity).toBe(0);
       // It is the same web view, as large as before: the page is not loaded or laid out anew.
@@ -387,6 +395,7 @@ describe('"Your music" in front of the player', () => {
       expect(webViewElement()).toBe(view);
 
       await open();
+      await post(message('drawingStopped'));
       expect(flat(model().props.style).opacity).toBe(0);
     },
   );
@@ -397,9 +406,125 @@ describe('"Your music" in front of the player', () => {
     ['a production build on iOS', 'ios', 'production'],
   ] as const)('is drawn as ever in %s', async (_, os, name) => {
     const router = await appOn(os, name);
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    for (const [, open] of ways) {
+      await open();
+      // At once: nothing is waited for.
+      expect(router.getPathname()).toBe('/music');
+      expect(flat(model().props.style).opacity).toBeUndefined();
+      // An answer that nobody asked for changes nothing.
+      await post(message('drawingStopped'));
+      await back();
+      expect(router.getPathname()).toBe('/');
+    }
+    expect(toldOfDrawing()).toEqual([]);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  /** The device's log, from here on. */
+  const deviceLog = () => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    return () => log.mock.calls.map((line) => line.join(' '));
+  };
+  const TOLD = 'drawing: page told to stop';
+  const STOPPED = 'drawing: page stopped';
+  const OPENED = 'drawing: "Your music" opened';
+  const AGAIN = 'drawing: page told to start again';
+
+  test.each(ways)(
+    'waits in a preview build on Android for the page to stop drawing, opened by %s',
+    async (_, open) => {
+      const router = await appOn('android', 'preview');
+      const lines = deviceLog();
+
+      await open();
+      expect(toldOfDrawing()).toEqual(['off']);
+      expect(router.getPathname()).toBe('/');
+      expect(flat(model().props.style).opacity).toBeUndefined();
+      expect(lines()).toEqual([TOLD]);
+
+      await post(message('drawingStopped'));
+      expect(router.getPathname()).toBe('/music');
+      expect(lines()).toEqual([TOLD, STOPPED, OPENED]);
+
+      await back();
+      expect(toldOfDrawing()).toEqual(['off', 'on']);
+      expect(lines()).toEqual([TOLD, STOPPED, OPENED, AGAIN]);
+    },
+  );
+
+  test('opens after 2 seconds without an answer, and a late one opens nothing', async () => {
+    const router = await appOn('android', 'preview');
+    const lines = deviceLog();
     await fireEvent.press(button());
+    await pass(1999);
+    expect(router.getPathname()).toBe('/');
+    await pass(1);
     expect(router.getPathname()).toBe('/music');
-    expect(flat(model().props.style).opacity).toBeUndefined();
+    expect(lines()).toEqual([TOLD, OPENED]);
+
+    // The log still says when the page stopped.
+    await post(message('drawingStopped'));
+    expect(lines()).toEqual([TOLD, OPENED, STOPPED]);
+    await back();
+    expect(router.getPathname()).toBe('/');
+    expect(toldOfDrawing()).toEqual(['off', 'on']);
+  });
+
+  test('opens one screen however often it is asked for in the meantime', async () => {
+    const router = await appOn('android', 'preview');
+    await fireEvent.press(button());
+    await fireEvent.press(button());
+    await post(message('yourMusic'));
+    expect(toldOfDrawing()).toEqual(['off']);
+    await post(message('drawingStopped'));
+    await post(message('drawingStopped'));
+    await pass(10_000);
+    expect(router.getPathname()).toBe('/music');
+    await back();
+    expect(router.getPathname()).toBe('/');
+    expect(screen.queryByTestId('music')).toBeNull();
+  });
+
+  test('a page that is still loading doesn’t keep the screen shut, and is told again', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    process.env.EXPO_PUBLIC_ENVIRONMENT = 'preview';
+    const router = await renderRouter(join(__dirname, '..', 'app'));
+    await fireEvent.press(button());
+    await pass(2000);
+    expect(router.getPathname()).toBe('/music');
+    // Only now does it hear the app, which it has missed.
+    await post(message('ready'));
+    expect(toldOfDrawing()).toEqual(['off', 'off']);
+  });
+
+  test('a page loaded anew behind "Your music" is told to stop too', async () => {
+    await appOn('android', 'preview');
+    await fireEvent.press(button());
+    await post(message('drawingStopped'));
+    mockInject.mockClear();
+    await act(() => webView().onRenderProcessGone?.({ nativeEvent: {} } as never));
+    await post(message('ready'));
+    expect(toldOfDrawing()).toEqual(['off']);
+  });
+
+  test('opens at once when the player can’t start: there is no page to tell', async () => {
+    const router = await appOn('android', 'preview');
+    for (let n = 0; n < 2; n += 1) {
+      await act(() => webView().onRenderProcessGone?.({ nativeEvent: {} } as never));
+    }
+    await fireEvent.press(screen.getByRole('button', { name: 'Your music' }));
+    expect(router.getPathname()).toBe('/music');
+    expect(toldOfDrawing()).toEqual([]);
+  });
+
+  test('waits no more once the screen is gone', async () => {
+    await appOn('android', 'preview');
+    const lines = deviceLog();
+    await fireEvent.press(button());
+    await act(() => screen.unmount());
+    await pass(10_000);
+    expect(lines()).toEqual([TOLD]);
   });
 
   /** A finger comes down on the button and stays, as the start of a tap does. */

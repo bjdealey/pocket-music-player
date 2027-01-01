@@ -1,7 +1,8 @@
 // Runs the built player page in Node, in place of a browser: the page's scripts in their order, on as
 // much of a document as they ask for. The site's modules are the ones in the page. A canvas has no
-// WebGL, as on a phone without 3D graphics. It is for tests, which start it in a process of its own
-// (run-node.ts): it takes over that process's globals.
+// WebGL, as on a phone without 3D graphics, unless a test asks for `graphics`: then every canvas takes
+// what is asked of it, and the page keeps a list of that. It is for tests, which start it in a
+// process of its own (run-node.ts): it takes over that process's globals.
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,8 +15,52 @@ const IMPORTED = /(?<=\bfrom ')[^']+(?=')/g;
 const BUTTONS = ['menu', 'next', 'play', 'previous', 'select'];
 const realTimeout = globalThis.setTimeout;
 
+/**
+ * A context of a canvas that takes any call and puts its name in `log`. `answers` is for those whose
+ * result the page reads.
+ */
+function recording(kind, log, answers) {
+  const ignore = () => {};
+  return new Proxy(
+    {},
+    {
+      get(_, name) {
+        if (typeof name !== 'string' || name === 'then') return undefined;
+        if (/^[A-Z][A-Z0-9_]*$/.test(name)) return name; // a constant of WebGL
+        return (...given) => {
+          log.push(`${kind}.${name}`);
+          // What else is made, such as a gradient or a shader, takes what is done with it.
+          return name in answers ? answers[name](...given) : { addColorStop: ignore };
+        };
+      },
+      set: () => true,
+    },
+  );
+}
+
+const webgl = (log) =>
+  recording('webgl', log, {
+    getProgramParameter: () => true,
+    isContextLost: () => false,
+    getExtension: () => null,
+    getAttribLocation: () => 0,
+  });
+
+const recordingDrawing = (canvas, log) =>
+  recording('2d', log, {
+    createImageData: (width, height) => ({ data: new Uint8ClampedArray(width * height * 4) }),
+    getImageData: (left, top, width, height) => ({
+      data: new Uint8ClampedArray(width * height * 4),
+    }),
+    measureText: () => ({ width: 1 }),
+    // A copy: the page goes on writing to its own.
+    putImageData(image) {
+      canvas.pixels = image.data.slice();
+    },
+  });
+
 /** An element that takes whatever the site's script does with one. */
-function element(tag = 'div') {
+function element(tag = 'div', graphics = null) {
   const classes = new Set();
   const attributes = new Map();
   const found = new Map();
@@ -60,14 +105,17 @@ function element(tag = 'div') {
     getAttribute: (name) => attributes.get(name) ?? null,
     removeAttribute: (name) => attributes.delete(name),
     querySelector(selector) {
-      if (!found.has(selector)) found.set(selector, element());
+      if (!found.has(selector)) found.set(selector, element('div', graphics));
       return found.get(selector);
     },
     get parentElement() {
-      return (parent ??= element());
+      return (parent ??= element('div', graphics));
     },
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 700 }),
-    getContext: (kind) => (kind === '2d' ? drawing(self) : null),
+    getContext(kind) {
+      if (graphics) return kind === '2d' ? recordingDrawing(self, graphics) : webgl(graphics);
+      return kind === '2d' ? drawing(self) : null;
+    },
     // In place of a browser's encoder: the first bytes of the type, then a hash of the pixels put.
     toDataURL(type = 'image/png') {
       const start = type === 'image/jpeg' ? [0xff, 0xd8, 0xff] : [0x89, 0x50, 0x4e, 0x47];
@@ -79,7 +127,7 @@ function element(tag = 'div') {
     append() {},
     remove() {},
     replaceWith() {},
-    cloneNode: () => element(tag),
+    cloneNode: () => element(tag, graphics),
     setPointerCapture() {},
     closest: () => null,
     matches: () => false,
@@ -105,6 +153,7 @@ const drawing = (canvas) => ({
  * @param {boolean} [options.webView] whether there is a ReactNativeWebView to send to
  * @param {boolean} [options.reducedMotion] whether the system asks for less motion
  * @param {Record<string, string>} [options.modules] other code for some of the page's modules
+ * @param {boolean} [options.graphics] whether canvases have WebGL, and `page.graphics` lists the calls
  */
 export async function openPage({
   out,
@@ -113,6 +162,7 @@ export async function openPage({
   webView = false,
   reducedMotion = false,
   modules: changed = {},
+  graphics = false,
 }) {
   let html = readFileSync(out, 'utf8');
   if (fromApp !== undefined) {
@@ -139,7 +189,11 @@ export async function openPage({
     warnings: [],
     reloads: 0,
     modules,
+    /** With `graphics`: each call of a canvas's context, as `webgl.drawArrays` or `2d.fillRect`. */
+    graphics: [],
   };
+  const calls = graphics ? page.graphics : null;
+  const create = (tag = 'div') => element(tag, calls);
 
   // A browser's parser: a script finds only what is before it, until the whole page is there.
   let parsed = 0;
@@ -170,17 +224,17 @@ export async function openPage({
   const newDocument = () => {
     elements = new Map();
     const buttons = BUTTONS.map((name) => {
-      const button = element('button');
+      const button = create('button');
       button.dataset.button = name;
       return button;
     });
-    const caption = element('p');
+    const caption = create('p');
     elements.set('.caption', caption);
     lists = new Map([
       ['[data-button]', buttons],
       ['.caption', [caption]],
     ]);
-    main = element('main');
+    main = create('main');
     main.replaceWith = newDocument; // a change of model starts from a new copy of the page
   };
   newDocument();
@@ -189,7 +243,7 @@ export async function openPage({
     if (selector === 'script[data-host]') {
       return scripts.find((script) => script.attributes.includes('data-host')) ?? null;
     }
-    if (!elements.has(selector)) elements.set(selector, element());
+    if (!elements.has(selector)) elements.set(selector, create());
     return elements.get(selector);
   };
 
@@ -202,12 +256,12 @@ export async function openPage({
     window: globalThis,
     document: {
       title: 'Music player',
-      documentElement: element('html'),
-      body: element('body'),
+      documentElement: create('html'),
+      body: create('body'),
       fullscreenElement: null,
       querySelector: select,
       querySelectorAll: (selector) => lists.get(selector) ?? [],
-      createElement: element,
+      createElement: create,
       getElementById: (id) => (byId(id) >= 0 && byId(id) < parsed ? scripts[byId(id)] : null),
       addEventListener: listen,
     },
@@ -244,6 +298,7 @@ export async function openPage({
       }
     },
     events: page.events,
+    ...(graphics && { Path2D: class {} }),
     ...(webView && {
       ReactNativeWebView: { postMessage: (text) => page.events.push(text) },
     }),

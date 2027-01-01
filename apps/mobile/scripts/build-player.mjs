@@ -41,6 +41,7 @@ const OWN = [
   'saved.js',
   'sound.js',
   'spotify.js',
+  'still.js',
   'syncing.js',
 ];
 const VERSIONS = /\?v=[0-9a-f]+/g;
