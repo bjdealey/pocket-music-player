@@ -1,1 +1,1 @@
-export { Home as default } from '../screens/Home';
+export { Player as default } from '../screens/Player';

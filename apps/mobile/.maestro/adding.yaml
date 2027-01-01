@@ -1,0 +1,44 @@
+# screens: adding
+appId: 'com.bjdealey.pocketmusicplayer'
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: player-ready
+    timeout: 60000
+# On a busy simulator a tap can be lost: iOS cancels it (#145).
+- waitForAnimationToEnd:
+    timeout: 15000
+# The wait doesn't always prevent it, so the tap is made once more if nothing opened (#148).
+- retry:
+    maxRetries: 1
+    commands:
+      - tapOn:
+          id: open-music
+      - assertVisible:
+          id: music
+# Again, outside the retry: the preview counts a screen only for a step of the flow itself.
+- assertVisible:
+    id: music
+# A preview build makes files of its own in the place of the system's picker.
+- tapOn:
+    id: add-files
+- extendedWaitUntil:
+    visible:
+      id: adding
+    timeout: 60000
+- takeScreenshot: adding
+# The end: what was added, and the way back to the list.
+- extendedWaitUntil:
+    visible:
+      id: close-adding
+    timeout: 180000
+- tapOn:
+    id: close-adding
+- extendedWaitUntil:
+    visible:
+      id: song-row
+    timeout: 10000
