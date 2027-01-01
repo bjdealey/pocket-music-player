@@ -35,13 +35,19 @@ beforeAll(() => {
   );
 });
 
-/** Starts the page, lets its frames pass, and gives what it sent and what was asked of WebGL. */
-function open(out: string, { graphics = true } = {}) {
+/**
+ * Starts the page, lets its frames pass, and gives what it sent and what was asked of WebGL. With
+ * `ends`, it first waits for the page to say that the drawing ended: on a busy machine the frames
+ * before that take longer than any fixed time.
+ */
+function open(out: string, { graphics = true, ends = false } = {}) {
   const ran = runNode(
     `
-      const { harness, options } = JSON.parse(process.argv[1]);
+      const { harness, options, ends } = JSON.parse(process.argv[1]);
       const { openPage } = await import(harness);
       const page = await openPage(options);
+      const ended = ({ type, done }) => type === 'firstDrawing' && done;
+      if (ends) await page.until(() => globalThis.posted.some(ended), 30_000);
       const end = Date.now() + 500;
       await page.until(() => Date.now() > end);
       // A turn of the wheel has the model drawn again.
@@ -51,7 +57,7 @@ function open(out: string, { graphics = true } = {}) {
       const order = page.graphics.filter((call) => /^webgl\\.(drawArrays|readPixels)$/.test(call));
       process.stdout.write(JSON.stringify({ posted: globalThis.posted, order }));
     `,
-    { harness, options: { graphics, out } },
+    { harness, options: { graphics, out }, ends },
   );
   expect(ran.stderr).toBe('');
   const got = JSON.parse(ran.stdout) as { posted: { type: string }[]; order: string[] };
@@ -73,7 +79,7 @@ describe('the page as it was built, which production has', () => {
 
 describe("the page of a preview build, told to say when it's drawn", () => {
   test("says once that the model's first drawing begins, before ready, and once that it ends", () => {
-    const { drawing, types } = open(telling);
+    const { drawing, types } = open(telling, { ends: true });
     expect(drawing).toEqual([
       { v: 1, type: 'firstDrawing', done: false },
       { v: 1, type: 'firstDrawing', done: true },
@@ -83,7 +89,7 @@ describe("the page of a preview build, told to say when it's drawn", () => {
   });
 
   test('waits for all that the first drawing asked of WebGL, once', () => {
-    const { order } = open(telling);
+    const { order } = open(telling, { ends: true });
     const read = order.indexOf('webgl.readPixels');
     expect(order.slice(0, read)).toContain('webgl.drawArrays');
     expect(order.filter((call) => call === 'webgl.readPixels')).toHaveLength(1);
