@@ -167,6 +167,47 @@ describe('"Your music"', () => {
   });
 });
 
+describe('player-failed.yaml', () => {
+  const steps = () => stepsOf(flows.find((f) => f.name === 'player-failed.yaml')?.text ?? '');
+  // A simulator can be so slow to start the page's process that both of the app's tries end first,
+  // and the failed screen comes back. So "Try again" is tapped once more (#173).
+  const tries = [
+    '- retry:',
+    '    maxRetries: 1',
+    '    commands:',
+    '      - tapOn:',
+    '          id: try-again',
+    '      - extendedWaitUntil:',
+    '          visible:',
+    '            id: player-ready',
+    '          timeout: 60000',
+  ].join('\n');
+
+  test('taps "Try again", and once more if the player has not started', () => {
+    expect(steps().filter((step) => step.includes('try-again'))).toEqual([tries]);
+  });
+
+  test('sees the failed screen before the two tries, and the player after them', () => {
+    expect(steps().slice(-4)).toEqual([
+      '- extendedWaitUntil:\n    visible:\n      id: player-failed\n    timeout: 60000',
+      '- takeScreenshot: player-failed',
+      tries,
+      // The preview counts a screen only for a step outside the `retry`.
+      '- assertVisible:\n    id: player-ready',
+    ]);
+  });
+
+  // The second tap needs its button: the failed screen must be back when the first wait ends.
+  test("waits longer for the player than the app's two tries take", () => {
+    const watch = readFileSync(join(app, 'src', 'page', 'watch.ts'), 'utf8');
+    const patience = /^const PATIENCE = ([\d_]+);$/m.exec(watch)?.[1]?.replaceAll('_', '');
+    expect(patience).toBeDefined();
+    const retry = steps().find((step) => step.startsWith('- retry:') && step.includes('try-again'));
+    const wait = /^ +timeout: (\d+)$/m.exec(retry ?? '')?.[1];
+    expect(Number(wait)).toBeGreaterThan(2 * Number(patience));
+  });
+});
+
 describe('play.yaml', () => {
   const play = () => flows.find((f) => f.name === 'play.yaml');
   const steps = () => stepsOf(play()?.text ?? '');
