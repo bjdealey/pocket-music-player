@@ -11,8 +11,7 @@
   "mobile": {
     "id": "com.bjdealey.pocketmusicplayer",
     "stores": [
-      "ios",
-      "android"
+      "ios"
     ],
     "expoProject": "f448bc64-049c-4b60-bd64-4ade8db0eea0",
     "ascApp": "6855211518"
