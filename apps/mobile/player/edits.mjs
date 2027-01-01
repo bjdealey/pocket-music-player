@@ -155,7 +155,7 @@ export default [
   {
     file: 'index.html',
     find: '<script type="module">',
-    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';\n  import { watch } from './playing.js';\n  import { takeNow } from './following.js';\n  import { keepSaved, restore } from './saved.js';\n  import { copyValues, openYourMusic, tellSize } from './asks.js';",
+    put: "<script type=\"module\">\n  import {} from './host.js';\n  import {} from './invented.js';\n  import { watch } from './playing.js';\n  import { takeNow } from './following.js';\n  import { keepSaved, restore } from './saved.js';\n  import { copyValues, openYourMusic, tellSize } from './asks.js';\n  import { drawingBegins, drawingDone } from './drawn.js';",
     why: 'the app is heard, and told the invented songs, what plays and what is to be kept, by modules of ours, made anew at each start',
   },
   {
@@ -266,6 +266,20 @@ export default [
     find: 'if (status.textContent !== spoken) status.textContent = spoken;',
     put: "if (status.textContent !== spoken) {\n      status.textContent = spoken;\n      globalThis.page.post({ type: 'said', text: spoken });\n    }",
     why: 'the app is told each change of what the screen says, for its screen reader',
+  },
+
+  // When the model's first drawing begins and ends, which a preview build's app is told (drawn.js).
+  {
+    file: 'index.html',
+    find: 'createBody(bodyCanvas).then((made) => {',
+    put: 'drawingBegins();\n  createBody(bodyCanvas).then((made) => {',
+    why: 'the setup of WebGL is a part of the first drawing, and comes with the call',
+  },
+  {
+    file: 'index.html',
+    find: 'below: below / millimetre(), cords });',
+    put: 'below: below / millimetre(), cords });\n    drawingDone(body);',
+    why: 'after a drawing of the model, not while there is none or the drawing is stopped',
   },
 
   // The phone's sensors are the app's to read.

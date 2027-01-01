@@ -5,6 +5,7 @@ import { File } from 'expo-file-system';
 import { Platform } from 'react-native';
 import playerPage from '../../assets/player.html';
 import { scriptJson } from './json';
+import { LIGHTER, TELLS } from './preview';
 
 let reading: Promise<string> | undefined;
 
@@ -23,23 +24,18 @@ async function read() {
   return new File(asset.localUri ?? asset.uri).text();
 }
 
-// What a preview build on Android draws with less, and what it draws instead: a canvas of one pixel
-// for each CSS pixel, without antialiasing. GitHub's emulator has no graphics chip, and drew the full
-// canvas so slowly that the app stopped answering. Neither text is in a script that the content
-// policy knows by its hash. Each is in the built page once (boot.test.ts).
-const LIGHTER = [
-  ["getContext('webgl', { antialias: true })", "getContext('webgl', { antialias: false })"],
-  ['Math.round(size * devicePixelRatio * finer)', 'Math.round(size)'],
-] as const;
+/** Whether this is a preview build, which GitHub makes for the smoke flows. */
+export const isPreview = (): boolean => process.env.EXPO_PUBLIC_ENVIRONMENT === 'preview';
 
 /** Whether this is a preview build on Android, which GitHub's emulator runs: it draws with less. */
-export const drawsLightly = (): boolean =>
-  process.env.EXPO_PUBLIC_ENVIRONMENT === 'preview' && Platform.OS === 'android';
+export const drawsLightly = (): boolean => isPreview() && Platform.OS === 'android';
 
-/** The page as this build draws it: as it was built, in all but a preview build on Android. */
+/** The page as this build has it: as it was built, in all but a preview build (preview.ts). */
 function forThisBuild(page: string): string {
-  if (!drawsLightly()) return page;
-  return LIGHTER.reduce((text, [full, light]) => text.replace(full, light), page);
+  if (!isPreview()) return page;
+  const changes = drawsLightly() ? [...TELLS, ...LIGHTER] : TELLS;
+  // From a function: in a replace pattern, a $ would be read.
+  return changes.reduce((text, [from, to]) => text.replace(from, () => to), page);
 }
 
 /**
@@ -50,6 +46,6 @@ export function withData(page: string, fromApp: FromApp): string {
   const json = scriptJson(fromApp);
   const block = `<script type="application/json" id="from-app">${json}</script>\n`;
   // From a function: in a replace pattern, the $ in a song's name would be read.
-  // Made lighter before the block is in, so that nothing in the app's data is taken for the code.
+  // Changed before the block is in, so that nothing in the app's data is taken for the code.
   return forThisBuild(page).replace('<script', (first) => block + first);
 }

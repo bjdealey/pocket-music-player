@@ -115,6 +115,7 @@ describe('the modules in the page', () => {
       'asks.js',
       'controls.js',
       'still.js',
+      'drawn.js',
     ];
     expect(Object.keys(modules).sort()).toEqual([...siteModules, ...added].sort());
   });

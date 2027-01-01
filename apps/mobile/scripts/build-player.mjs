@@ -31,6 +31,7 @@ const OWN = [
   'afresh.js',
   'asks.js',
   'controls.js',
+  'drawn.js',
   'following.js',
   'host.js',
   'invented.js',

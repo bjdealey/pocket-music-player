@@ -261,6 +261,9 @@ describe('a rehearsed failed start, in a preview build', () => {
     expect(mockFromApp).toHaveBeenCalledTimes(3);
     await fireEvent.press(tryAgain());
     await post('ready');
+    // A preview build waits for the new page's model too.
+    expect(screen.queryByTestId('player-ready')).toBeNull();
+    await post('firstDrawing', { done: true });
     expect(screen.getByTestId('player-ready')).toBeTruthy();
     expect(failsAsRehearsed()).toBe(false);
   });

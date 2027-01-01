@@ -73,7 +73,9 @@ export type FromPage =
   | { type: 'copy'; text: string }
   | { type: 'atHome' }
   // The answer to `drawing` off: the page draws no more, and what it asked of WebGL is done.
-  | { type: 'drawingStopped' };
+  | { type: 'drawingStopped' }
+  // The model's first drawing begins, and is done. A preview build alone has the page say it.
+  | { type: 'firstDrawing'; done: boolean };
 
 export type Status = {
   seq: number;
@@ -411,6 +413,7 @@ const FROM_PAGE: Checks<FromPage> = {
   copy: object({ text: text(LIMITS.copy) }),
   atHome: object({}),
   drawingStopped: object({}),
+  firstDrawing: object({ done: flag }),
 };
 
 const TO_PAGE: Checks<ToPage> = {
