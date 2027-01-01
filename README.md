@@ -4,7 +4,7 @@ A working 3D model of an early hard-drive music player, for the browser. No depe
 
     python3 serve.py
 
-Then open http://127.0.0.1:8012. Run the tests with `npm test`.
+Then open http://127.0.0.1:8012. Run the site's tests with `npm run original:test`. The phone app's commands are in `CLAUDE.md`.
 
 The body is built in code from measurements of photographs. The songs are invented and their tunes are generated.
 Settings, then Simulator, holds what the real one lacks: model, color, versions, size, view, controls and Spotify.
