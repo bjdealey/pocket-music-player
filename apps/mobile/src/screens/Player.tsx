@@ -69,7 +69,9 @@ function copy(text: string) {
 function useScreenReader() {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    void AccessibilityInfo.isScreenReaderEnabled().then(setOn);
+    void AccessibilityInfo.isScreenReaderEnabled().then(setOn, () =>
+      reportProblem({ code: 'accessibility-failed', format: 'other' }),
+    );
     const subscription = AccessibilityInfo.addEventListener('screenReaderChanged', setOn);
     return () => subscription.remove();
   }, []);

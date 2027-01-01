@@ -276,6 +276,7 @@ export function createPlayer(
     const mine = ++seeks;
     seeking = mine;
     seconds = to;
+    // Never rejects: the playlist reports a seek that fails.
     void playlist.seekTo(to).then(() => {
       if (seeking === mine) seeking = null;
     });
@@ -403,6 +404,7 @@ export function createPlayer(
   function skip(queue: Held): void {
     const index = placeOf(queue);
     const id = queue.list[index] as SongId;
+    // No mark rejects: the library reports what it can't write.
     void marks.markUnplayable(id);
     if (!reported) {
       failures ??= { format: kindOf(sourceOf(id).uri), count: 0 };
@@ -433,12 +435,14 @@ export function createPlayer(
     const id = queue.list[placeOf(queue)] as SongId;
     if (state.duration > 0 && state.duration !== told) {
       told = state.duration;
+      // Never rejects, as above.
       void marks.correctSeconds(id, told);
     }
     if (!state.playing || played) return;
     played = true;
     tried.clear();
     report();
+    // Never rejects, as above.
     void marks.markPlayable(id);
   }
 

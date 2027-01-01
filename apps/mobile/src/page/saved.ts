@@ -47,8 +47,15 @@ export function createSaved(store: Store) {
     for (const hear of hearers) hear();
   }
 
+  /**
+   * For a read that fails where nothing else waits for it. The words are those of the player, which
+   * reports the same failure of its own read (Player.tsx), so that it is sent once.
+   */
+  const unread = () => reportProblem({ code: 'read-failed', format: 'other' });
+
   /** A write that fails is left to the next one, and the first is reported. */
   function write(): void {
+    // Never rejects: a save that fails answers `ok: false`.
     void store.save('player', { version: 1, ...ofPage, ...on }).then(({ ok }) => {
       if (ok || reported) return;
       reported = true;
@@ -81,7 +88,7 @@ export function createSaved(store: Store) {
       return () => void hearers.delete(hear);
     },
     load() {
-      if (!taken) void look();
+      if (!taken) void look().catch(unread);
     },
     set(change) {
       const apply = () => {
@@ -90,7 +97,7 @@ export function createSaved(store: Store) {
       };
       if (taken) apply();
       // Read first, or the write would take the place of what the page had saved.
-      else void look().then(apply);
+      else void look().then(apply, unread);
     },
   };
 

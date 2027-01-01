@@ -72,6 +72,7 @@ export function createNoises(): Noises {
         await prepare(name, wav);
         ready.add(name);
       } catch {
+        // Reported below, once for all of the model's sounds.
         complete = false;
       }
     }
@@ -81,6 +82,7 @@ export function createNoises(): Noises {
   return {
     // One after the other, since every model's sounds go to the same files.
     load(_model, wavs) {
+      // Never rejects: `fill` reports what fails.
       last = last.then(() => fill(wavs));
       return last;
     },

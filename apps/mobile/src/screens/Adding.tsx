@@ -91,12 +91,14 @@ const addedOf = ({ added }: AddResult) => `Added ${songs(added.length)}.`;
 const skippedOf = ({ skipped }: AddResult) =>
   skipped.length === 1 ? '1 file was skipped' : `${skipped.length} files were skipped`;
 
+const awakeFailed = () => reportProblem({ code: 'awake-failed', format: 'other' });
+
 async function add(files: readonly PickedFile[]): Promise<void> {
   const stop = new AbortController();
   set({ step: 'adding', done: 0, all: files.length, stop });
   writeNote();
   // Where the phone refuses, the screen may sleep, and the files are added all the same.
-  await activateKeepAwakeAsync(KEEP_AWAKE).catch(() => false);
+  await activateKeepAwakeAsync(KEEP_AWAKE).catch(awakeFailed);
 
   /** The tenths of the way that a screen reader has heard of. */
   let told = 0;
@@ -120,7 +122,7 @@ async function add(files: readonly PickedFile[]): Promise<void> {
     );
   } finally {
     if (ownNote) deleteNote();
-    await deactivateKeepAwake(KEEP_AWAKE).catch(() => false);
+    await deactivateKeepAwake(KEEP_AWAKE).catch(awakeFailed);
   }
 }
 
@@ -150,7 +152,8 @@ export async function addMusic(): Promise<void> {
   try {
     await add(files);
   } catch {
-    reportProblem({ code: 'write-failed', format: 'other' });
+    // What can fail for a file is answered or reported where it happens, so this one is a bug.
+    reportProblem({ code: 'add-failed', format: 'other' });
     failed();
   }
 }

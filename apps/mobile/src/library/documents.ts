@@ -44,6 +44,7 @@ async function parsed<T>(name: string, parse: Kind<T>['parse']): Promise<{ value
     const result = parse(await at(name).text());
     return result.ok ? result : null;
   } catch {
+    // No file, or one that can't be read: `settle` sets that one aside, which reports it.
     return null;
   }
 }
@@ -57,6 +58,7 @@ function setAside(name: string): boolean {
     at(name).rename(kept);
     return true;
   } catch {
+    // The file is reported above. That it is still in the way is passed on: `safe` is false.
     return false;
   }
 }
@@ -81,6 +83,8 @@ async function settle<T>({ file, old, parse }: Kind<T>) {
     try {
       await at(`${file}.new`).move(at(file));
     } catch {
+      // The document is read all the same. The next save tries the move again, and if it still
+      // fails it answers `ok: false`, which its caller reports.
       safe = false;
     }
     return answer({ value: next.value, from: 'newest' });
@@ -105,14 +109,16 @@ async function takeBack({ file, old }: Kind<unknown>, hadFile: boolean): Promise
   try {
     if (old && hadFile && !at(file).exists && at(old).exists) await at(old).move(at(file));
   } catch {
-    // Without <file>, <old> is read once <file>.new is gone.
+    // The save that failed is what counts, and `replace` sees to it. Without <file>, <old> is read
+    // once <file>.new is gone.
   }
   try {
     const next = at(`${file}.new`);
     if (next.exists) next.delete();
     return true;
   } catch {
-    // While <file> is there, it is what is read.
+    // While <file> is there, it is what is read, and `replace` passes the save's failure on.
+    // Without it, <file>.new is the document: the save has not failed.
     return at(file).exists;
   }
 }
@@ -128,7 +134,8 @@ async function replace(kind: Kind<unknown>, text: string, orNothing: boolean): P
   try {
     await at(next).write(text);
   } catch (error) {
-    // The old file is as it was. What was begun would only take up room.
+    // Passed on to `write`, which answers `ok: false`. The old file is as it was, and what was
+    // begun would only take up room.
     if (at(next).exists) at(next).delete();
     throw error;
   }
@@ -139,6 +146,7 @@ async function replace(kind: Kind<unknown>, text: string, orNothing: boolean): P
     await at(next).move(at(file), { overwrite: true });
     return true;
   } catch (error) {
+    // Passed on to `write`. Where it can't be taken back, the new document is saved all the same.
     if (!orNothing || (await takeBack(kind, hadFile))) throw error;
     return false;
   }
@@ -149,6 +157,7 @@ export function createDocuments() {
   let last: Promise<unknown> = Promise.resolve();
   function inTurn<T>(work: () => Promise<T>): Promise<T> {
     const done = last.then(work);
+    // The caller has `done`, and its failure. This only lets the next turn come.
     last = done.catch(() => {});
     return done;
   }
@@ -166,6 +175,7 @@ export function createDocuments() {
       else ready.delete(name);
       return { ok: true };
     } catch {
+      // Passed on as `ok: false`, which each caller of `save` reports.
       // It may have ended between two moves, so the next save looks at the folder again.
       ready.delete(name);
       return { ok: false };
@@ -222,6 +232,7 @@ export function createDocuments() {
           answers: [...(before?.answers.splice(0) ?? []), resolve],
         };
         waiting.set(name, job);
+        // Never rejects: `write` answers what fails.
         void inTurn(async () => {
           if (waiting.get(name) === job) waiting.delete(name);
           // None left: a newer save has taken them.

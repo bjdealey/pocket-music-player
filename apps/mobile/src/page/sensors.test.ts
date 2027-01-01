@@ -307,6 +307,7 @@ describe('a call that fails', () => {
     level?: () => Promise<number>;
     state?: () => Promise<BatteryState>;
     available?: () => Promise<boolean>;
+    lessMotion?: () => Promise<boolean>;
   };
 
   const rejects = () => Promise.reject(new Error('the text of /private/var/error'));
@@ -319,8 +320,15 @@ describe('a call that fails', () => {
     level = async () => 0.5,
     state = async () => BatteryState.UNPLUGGED,
     available = async () => true,
+    lessMotion = async () => false,
   }: Answers) {
-    let found: { create: typeof createSensors; report: typeof reportProblem } | undefined;
+    let found:
+      | {
+          create: typeof createSensors;
+          report: typeof reportProblem;
+          listen: typeof DeviceMotion.addListener;
+        }
+      | undefined;
     jest.isolateModules(() => {
       const phone = jest.requireMock<typeof import('expo-battery')>('expo-battery');
       jest.mocked(phone.getBatteryLevelAsync).mockImplementation(level);
@@ -329,14 +337,21 @@ describe('a call that fails', () => {
         jest.requireMock<typeof import('expo-sensors')>('expo-sensors');
       jest.mocked(sensor.isAvailableAsync).mockImplementation(available);
       jest.mocked(sensor.addListener).mockReturnValue({ remove: () => {} });
+      const { AccessibilityInfo: system } =
+        jest.requireActual<typeof import('react-native')>('react-native');
+      jest.mocked(system.isReduceMotionEnabled).mockImplementation(lessMotion);
       found = {
+        listen: sensor.addListener,
         create: jest.requireActual<typeof import('./sensors')>('./sensors').createSensors,
         report: jest.requireMock<typeof import('../report')>('../report').reportProblem,
       };
     });
-    const { create, report } = found!;
+    const { create, report, listen } = found!;
 
     return {
+      create: () => create(run),
+      /** How often the motion sensor was listened to. */
+      listened: () => jest.mocked(listen).mock.calls.length,
       /** A screen with a page that starts over and over, so the battery is read each time. */
       async screen() {
         const sensors = create(run);
@@ -353,6 +368,7 @@ describe('a call that fails', () => {
     ['the battery’s level', { level: rejects }, 'battery-failed'],
     ['the battery’s state', { state: rejects }, 'battery-failed'],
     ['whether there is a motion sensor', { available: rejects }, 'motion-failed'],
+    ['whether less motion is wanted', { lessMotion: rejects }, 'accessibility-failed'],
   ])('to tell %s is reported once, without its text', async (_, answers, code) => {
     const app = startApp(answers);
     await app.screen();
@@ -368,6 +384,26 @@ describe('a call that fails', () => {
       expect.arrayContaining(['battery-failed', 'motion-failed']),
     );
     expect(app.reports()).toHaveLength(2);
+  });
+
+  test('to tell whether less motion is wanted leaves the model still', async () => {
+    const app = startApp({ lessMotion: rejects });
+    await app.screen();
+    expect(app.listened()).toBe(0);
+  });
+
+  test('to read the saved settings is reported once, though each save brings them', async () => {
+    const app = startApp({});
+    for (let screens = 0; screens < 2; screens++) {
+      const sensors = app.create();
+      sensors.hear(ready);
+      sensors.hear(save('{"tilt": secret name'));
+      sensors.hear(save('{"tilt": secret name'));
+      await settle();
+    }
+    expect(app.reports()).toEqual([[{ code: 'settings-unreadable', format: 'json' }]]);
+    // Tilt is then as the site starts it: on.
+    expect(app.listened()).toBe(2);
   });
 
   test.each([

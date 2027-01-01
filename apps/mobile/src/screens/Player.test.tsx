@@ -7,6 +7,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  AccessibilityInfo,
   AppState,
   type AppStateStatus,
   BackHandler,
@@ -148,6 +149,17 @@ describe('the page', () => {
       'Problem read-failed (other)',
     ]);
     expect(mockWebView).not.toHaveBeenCalled();
+  });
+
+  test('a phone that can’t tell of a screen reader is reported, and gets no buttons', async () => {
+    jest
+      .mocked(AccessibilityInfo.isScreenReaderEnabled)
+      .mockRejectedValueOnce(new Error('file:///music/A Song.mp3'));
+    await show();
+    expect(jest.mocked(Sentry.captureMessage).mock.calls.map(([text]) => text)).toEqual([
+      'Problem accessibility-failed (other)',
+    ]);
+    expect(screen.queryByTestId('buttons')).toBeNull();
   });
 });
 
