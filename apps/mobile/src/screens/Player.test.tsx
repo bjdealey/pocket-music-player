@@ -508,6 +508,62 @@ describe('"Your music" in front of the player', () => {
     expect(toldOfDrawing()).toEqual(['off']);
   });
 
+  /** From here on, the page's text is read only when the function given back is called. */
+  function holdTheRead() {
+    let read: (text: string) => void = () => {};
+    jest.mocked(readPage).mockReturnValue(
+      new Promise((resolve) => {
+        read = resolve;
+      }),
+    );
+    return () => act(() => read(PAGE));
+  }
+
+  test('a page not there yet at the first start is told to stop once it is ready', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    process.env.EXPO_PUBLIC_ENVIRONMENT = 'preview';
+    const read = holdTheRead();
+    const router = await renderRouter(join(__dirname, '..', 'app'));
+    await fireEvent.press(button());
+    // At once: there is no page to wait for.
+    expect(router.getPathname()).toBe('/music');
+    expect(mockWebView).not.toHaveBeenCalled();
+
+    await read();
+    await post(message('ready'));
+    expect(toldOfDrawing()).toEqual(['off']);
+  });
+
+  test('a next page not there yet after a loss is told to stop once it is ready', async () => {
+    const router = await appOn('android', 'preview');
+    const read = holdTheRead();
+    await act(() => webView().onRenderProcessGone?.({ nativeEvent: {} } as never));
+    expect(screen.queryByTestId('web-view', { includeHiddenElements: true })).toBeNull();
+    await fireEvent.press(button());
+    expect(router.getPathname()).toBe('/music');
+
+    await read();
+    await post(message('ready'));
+    expect(toldOfDrawing()).toEqual(['off']);
+  });
+
+  test('a player back in front before its page is there leaves the page to draw', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    process.env.EXPO_PUBLIC_ENVIRONMENT = 'preview';
+    const read = holdTheRead();
+    const router = await renderRouter(join(__dirname, '..', 'app'));
+    const lines = deviceLog();
+    await fireEvent.press(button());
+    await back();
+    expect(router.getPathname()).toBe('/');
+
+    await read();
+    await post(message('ready'));
+    expect(toldOfDrawing()).toEqual([]);
+    // No page was told to stop, so none is said to start again.
+    expect(lines()).toEqual([OPENED]);
+  });
+
   test('opens at once when the player can’t start: there is no page to tell', async () => {
     const router = await appOn('android', 'preview');
     for (let n = 0; n < 2; n += 1) {

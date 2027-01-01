@@ -115,6 +115,8 @@ export function Player() {
       setCovered(false);
       if (!stopped.current) return;
       stopped.current = false;
+      // With still no page, there is none to tell.
+      if (!web.current) return;
       noteDrawing('page told to start again');
       send({ type: 'drawing', on: true });
     }, [send]),
@@ -132,8 +134,13 @@ export function Player() {
     send({ type: 'drawing', on: false });
   }
   function openMusic() {
-    // A player that can't start has no page to tell.
-    if (!drawsLightly() || !web.current) return showMusic();
+    if (!drawsLightly()) return showMusic();
+    // No page to tell: the first or the next one is still being read, or the player can't start.
+    // Nothing is waited for, and a page that becomes ready behind "Your music" is told then.
+    if (!web.current) {
+      stopped.current = true;
+      return showMusic();
+    }
     // Already waiting: one limit, and one screen.
     if (limit.current !== null) return;
     stopDrawing();
