@@ -11,7 +11,7 @@ and 2D canvas and take most sizes from the chosen model when they load. The page
 
 A script builds one HTML file from the site's files. It replaces three of the site's modules by the app's own of the same name (`afresh.js`, `sound.js` and
 `spotify.js`), keeping the site's `sound.js` under another name for the tunes' notes, and adds modules that the site hasn't got. It also makes the edits listed in
-`apps/mobile/player/edits.mjs`, each of which must find its place exactly once: 45 edits to 7 of the site's files on 2027-01-01. One of them replaces `loadSongs` in
+`apps/mobile/player/edits.mjs`, each of which must find its place exactly once. One of them replaces `loadSongs` in
 `brands.js`, which `spec/interfaces.md` counts as a fourth replaced module. The page runs in
 `react-native-webview`, offline. Modules are loaded from memory as `blob:` addresses, which is how the site itself already changes models.
 
@@ -34,3 +34,6 @@ A trial in Chromium on 2026-12-30 drew three models, changed one into another, a
 
 Corrected 2027-01-01: the Decision said "four modules replaced and a short list of edits". Verify's docs check found that the build replaces three of the site's modules
 by name, the fourth being one function changed by an edit, and that the list of edits is not short (#158).
+
+Corrected 2027-01-01: the number of edits and of edited files was taken out of the Decision. Any count goes out of date with the next edit, and
+`apps/mobile/player/edits.mjs` is the list (#166).
